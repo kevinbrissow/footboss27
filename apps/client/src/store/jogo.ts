@@ -1,0 +1,91 @@
+import {
+  definirEscalacao,
+  encerrarTemporada,
+  jogarRodada,
+  novoJogo,
+  temporadaEncerrada,
+  type Escalacao,
+  type EstadoJogo,
+} from '@footboss/engine';
+import { criarBancoDeDados } from '@footboss/data';
+import { create } from 'zustand';
+import { armazenamentoLocal as armazenamento } from '../lib/armazenamento';
+
+export type Tela = 'menu' | 'escolher-clube' | 'painel';
+
+interface JogoStore {
+  tela: Tela;
+  estado: EstadoJogo | null;
+  slot: number;
+  erro: string | null;
+  irPara(tela: Tela): void;
+  /** Escolhe o slot e vai para a escolha de clube. */
+  novoJogoNoSlot(slot: number): void;
+  iniciar(clubeId: string, nomeTecnico: string): Promise<void>;
+  carregar(slot: number): Promise<void>;
+  jogarRodada(): Promise<void>;
+  encerrarTemporada(): Promise<void>;
+  escalar(esc: Escalacao): void;
+}
+
+// O banco inicial é gerado uma única vez por sessão.
+let banco: ReturnType<typeof criarBancoDeDados> | null = null;
+export const bancoInicial = () => (banco ??= criarBancoDeDados());
+
+export const useJogo = create<JogoStore>((set, get) => {
+  /** Toda mudança de estado do jogo passa por aqui e é salva automaticamente no slot. */
+  const atualizar = async (estado: EstadoJogo) => {
+    set({ estado, erro: null });
+    await armazenamento.salvar(get().slot, estado);
+  };
+  const comEstado = (): EstadoJogo => {
+    const e = get().estado;
+    if (!e) throw new Error('Nenhum jogo em andamento');
+    return e;
+  };
+
+  return {
+    tela: 'menu',
+    estado: null,
+    slot: 1,
+    erro: null,
+
+    irPara: (tela) => set({ tela, erro: null }),
+
+    novoJogoNoSlot: (slot) => set({ slot, tela: 'escolher-clube', erro: null }),
+
+    async iniciar(clubeId, nomeTecnico) {
+      const estado = novoJogo(bancoInicial(), { clubeId, nomeTecnico, seed: Date.now() });
+      set({ tela: 'painel' });
+      await atualizar(estado);
+    },
+
+    async carregar(slot) {
+      try {
+        const estado = await armazenamento.carregar(slot);
+        if (!estado) return set({ erro: 'Slot vazio' });
+        set({ estado, slot, tela: 'painel', erro: null });
+      } catch (e) {
+        set({ erro: (e as Error).message });
+      }
+    },
+
+    async jogarRodada() {
+      const e = comEstado();
+      if (temporadaEncerrada(e)) return;
+      await atualizar(jogarRodada(e));
+    },
+
+    async encerrarTemporada() {
+      await atualizar(encerrarTemporada(comEstado()));
+    },
+
+    escalar(esc) {
+      try {
+        void atualizar(definirEscalacao(comEstado(), comEstado().clubeUsuarioId, esc));
+      } catch (e) {
+        set({ erro: (e as Error).message });
+      }
+    },
+  };
+});

@@ -1,0 +1,105 @@
+import { SETOR_DA_POSICAO, type Escalacao, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
+
+export const FORMACOES: Record<Formacao, readonly Posicao[]> = {
+  '4-4-2': ['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MC', 'MEI', 'ATA', 'ATA'],
+  '4-3-3': ['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'],
+  '3-5-2': ['GOL', 'ZAG', 'ZAG', 'ZAG', 'LD', 'LE', 'VOL', 'MC', 'MEI', 'ATA', 'ATA'],
+  '4-2-3-1': ['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'VOL', 'PE', 'MEI', 'PD', 'ATA'],
+  '5-3-2': ['GOL', 'LD', 'ZAG', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'ATA', 'ATA'],
+};
+
+export function disponivel(j: Jogador): boolean {
+  return j.lesao === 0 && j.suspensao === 0;
+}
+
+/** Quanto da força do jogador é aproveitada ao atuar numa posição. */
+export function fatorPosicao(j: Jogador, posicao: Posicao): number {
+  if (j.posicao === posicao) return 1;
+  if (j.posicoesSecundarias.includes(posicao)) return 0.95;
+  if (posicao === 'GOL' || j.posicao === 'GOL') return 0.3;
+  if (SETOR_DA_POSICAO[j.posicao] === SETOR_DA_POSICAO[posicao]) return 0.85;
+  return 0.65;
+}
+
+export function rendimento(j: Jogador, posicao: Posicao): number {
+  return j.forca * fatorPosicao(j, posicao);
+}
+
+/** Ordem de preenchimento: posições mais "raras" primeiro, para não desperdiçar especialistas. */
+const PRIORIDADE: Posicao[] = ['GOL', 'LD', 'LE', 'ZAG', 'ATA', 'VOL', 'PE', 'PD', 'MEI', 'MC'];
+
+/** Monta automaticamente o melhor time possível numa formação. */
+export function escalarAutomatico(elenco: readonly Jogador[], formacao: Formacao): Escalacao {
+  const vagas = FORMACOES[formacao]
+    .map((pos, slot) => ({ pos, slot }))
+    .sort((a, b) => PRIORIDADE.indexOf(a.pos) - PRIORIDADE.indexOf(b.pos));
+  const livres = elenco.filter(disponivel);
+  const titulares: string[] = new Array(11);
+  const usados = new Set<string>();
+
+  for (const { pos, slot } of vagas) {
+    let melhor: Jogador | undefined;
+    let melhorValor = -1;
+    for (const j of livres) {
+      if (usados.has(j.id)) continue;
+      const v = rendimento(j, pos);
+      if (v > melhorValor) {
+        melhor = j;
+        melhorValor = v;
+      }
+    }
+    if (melhor) {
+      usados.add(melhor.id);
+      titulares[slot] = melhor.id;
+    }
+  }
+  return { formacao, titulares: titulares.filter(Boolean) };
+}
+
+/** Escalação válida = 11 jogadores distintos, do elenco e disponíveis. */
+export function escalacaoValida(esc: Escalacao, elenco: readonly Jogador[]): boolean {
+  const porId = new Map(elenco.map((j) => [j.id, j]));
+  return (
+    esc.titulares.length === 11 &&
+    new Set(esc.titulares).size === 11 &&
+    esc.titulares.every((id) => {
+      const j = porId.get(id);
+      return j !== undefined && disponivel(j);
+    })
+  );
+}
+
+export interface ForcaTime {
+  ataque: number;
+  defesa: number;
+  geral: number;
+  setores: Record<Setor, number>;
+}
+
+/** Força efetiva de um time em campo, por setor, a partir da escalação. */
+export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>): ForcaTime {
+  const posicoes = FORMACOES[esc.formacao];
+  const soma: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+  const qtd: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+
+  esc.titulares.forEach((id, i) => {
+    const j = jogadores[id];
+    const pos = posicoes[i];
+    if (!j || !pos) return;
+    const setor = SETOR_DA_POSICAO[pos];
+    soma[setor] += rendimento(j, pos);
+    qtd[setor]++;
+  });
+
+  const media = (s: Setor) => (qtd[s] ? soma[s] / qtd[s] : 20);
+  const setores: Record<Setor, number> = { GOL: media('GOL'), DEF: media('DEF'), MEI: media('MEI'), ATA: media('ATA') };
+  // Time com menos de 11 perde força proporcionalmente.
+  const completo = Math.min(1, esc.titulares.length / 11);
+
+  const modAtaque = 1 + 0.04 * (qtd.ATA - 2) + 0.015 * (qtd.MEI - 4);
+  const modDefesa = 1 + 0.04 * (qtd.DEF - 4) + 0.015 * (qtd.MEI - 4);
+
+  const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo;
+  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo;
+  return { ataque, defesa, geral: (ataque + defesa) / 2, setores };
+}

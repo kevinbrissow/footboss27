@@ -1,0 +1,21 @@
+{
+  "name": "footboss",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Manager de futebol brasileiro moderno, com modo offline e (em breve) online",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @footboss/client",
+    "build": "npm run build -w @footboss/client",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0"
+  }
+}
