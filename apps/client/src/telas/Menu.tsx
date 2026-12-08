@@ -7,6 +7,7 @@ import { useJogo } from '../store/jogo';
 export function Menu() {
   const { novoJogoNoSlot, carregar, erro } = useJogo();
   const [saves, setSaves] = useState<ResumoSave[]>([]);
+  const [apagando, setApagando] = useState<number | null>(null);
 
   const atualizar = () => void armazenamentoLocal.listar().then(setSaves);
   useEffect(atualizar, []);
@@ -34,18 +35,27 @@ export function Menu() {
                       <button className="botao primario" onClick={() => carregar(slot)}>
                         <Play size={20} /> CONTINUAR
                       </button>
-                      <button
-                        className="botao perigo"
-                        title="Apagar"
-                        onClick={async () => {
-                          if (confirm(`Apagar o jogo salvo no slot ${slot}?`)) {
-                            await armazenamentoLocal.apagar(slot);
-                            atualizar();
-                          }
-                        }}
-                      >
-                        <Trash2 size={20} />
-                      </button>
+                      {apagando === slot ? (
+                        <>
+                          <button
+                            className="botao perigo"
+                            onClick={async () => {
+                              await armazenamentoLocal.apagar(slot);
+                              setApagando(null);
+                              atualizar();
+                            }}
+                          >
+                            APAGAR?
+                          </button>
+                          <button className="botao" onClick={() => setApagando(null)}>
+                            NÃO
+                          </button>
+                        </>
+                      ) : (
+                        <button className="botao perigo" title="Apagar" onClick={() => setApagando(slot)}>
+                          <Trash2 size={20} />
+                        </button>
+                      )}
                     </div>
                   </>
                 ) : (

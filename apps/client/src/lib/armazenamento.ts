@@ -22,13 +22,39 @@ export interface ResumoSave {
 }
 
 export const SLOTS = [1, 2, 3] as const;
+/** localStorage pode não existir (ex.: página em sandbox); nesse caso os saves ficam só na memória. */
+const memoria = new Map<string, string>();
+const disco = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return memoria.get(k) ?? null;
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      memoria.set(k, v);
+    }
+  },
+  del(k: string) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      memoria.delete(k);
+    }
+  },
+};
+
 const chave = (slot: number) => `footboss:save:${slot}`;
 const chaveResumo = (slot: number) => `footboss:resumo:${slot}`;
 
 export const armazenamentoLocal: Armazenamento = {
   async listar() {
     return SLOTS.flatMap((slot) => {
-      const r = localStorage.getItem(chaveResumo(slot));
+      const r = disco.get(chaveResumo(slot));
       return r ? [JSON.parse(r) as ResumoSave] : [];
     });
   },
@@ -41,15 +67,15 @@ export const armazenamentoLocal: Armazenamento = {
       rodada: estado.rodadaAtual,
       salvoEm: new Date().toISOString(),
     };
-    localStorage.setItem(chave(slot), serializar(estado));
-    localStorage.setItem(chaveResumo(slot), JSON.stringify(resumo));
+    disco.set(chave(slot), serializar(estado));
+    disco.set(chaveResumo(slot), JSON.stringify(resumo));
   },
   async carregar(slot) {
-    const texto = localStorage.getItem(chave(slot));
+    const texto = disco.get(chave(slot));
     return texto ? desserializar(texto) : null;
   },
   async apagar(slot) {
-    localStorage.removeItem(chave(slot));
-    localStorage.removeItem(chaveResumo(slot));
+    disco.del(chave(slot));
+    disco.del(chaveResumo(slot));
   },
 };
