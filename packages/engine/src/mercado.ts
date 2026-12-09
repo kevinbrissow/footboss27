@@ -1,5 +1,6 @@
 import { ehUsuario } from './confianca';
 import { forcaMediaPorReputacao, salarioPara } from './gerador';
+import { rodadaEquivalente } from './copa';
 import { dinheiroCurto, janelaAberta, NOME_POSICAO, publicar } from './noticias';
 import type { Rng } from './rng';
 import type { EstadoJogo, Jogador, Mensagem } from './tipos';
@@ -36,7 +37,7 @@ export const naoLidas = (estado: EstadoJogo, tecnico: number) =>
 /** A janela de transferências está aberta? (sem clube, dá para contratar sempre) */
 export function podeTransferir(estado: EstadoJogo): boolean {
   const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
-  return janelaAberta(estado.rodadaAtual) || estado.rodadaAtual > ultima;
+  return janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual)) || estado.rodadaAtual > ultima;
 }
 
 /** Quanto o clube pede pelo jogador: titular e craque custam mais caro. */

@@ -1,3 +1,4 @@
+import { rodadaEquivalente } from './copa';
 import { calcularArtilharia, calcularClassificacao } from './classificacao';
 import { ehUsuario } from './confianca';
 import { COMPOSICAO_ELENCO, salarioPara } from './gerador';
@@ -117,8 +118,7 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
     }
 
     // Definições matemáticas: título, acesso e rebaixamento.
-    const ultima = doCamp.reduce((m, p) => Math.max(m, p.rodada), 0);
-    const restantes = ultima - rodada;
+    const restantes = new Set(doCamp.filter((p) => p.rodada > rodada).map((p) => p.rodada)).size;
     const segundo = tabela[1];
     if (lider && segundo && lider.pontos > segundo.pontos + 3 * restantes && !jaPublicada(estado, 'titulo', lider.clubeId)) {
       publicar(estado, {
@@ -187,7 +187,8 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
       }
     }
 
-    if (rodada % 10 === 0) {
+    const rodadaCamp = daRodada[0]!.rodadaCamp ?? rodada;
+    if (rodadaCamp % 10 === 0) {
       const top = calcularArtilharia(doCamp, 1)[0];
       if (top) {
         publicar(estado, {
@@ -195,7 +196,7 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
           tipo: 'artilharia',
           clubeIds: [top.clubeId],
           titulo: `${nomeJogador(estado, top.jogadorId)} lidera a artilharia com ${top.gols} gols`,
-          texto: `O ${NOME_POSICAO[estado.jogadores[top.jogadorId]?.posicao ?? 'ATA']} ${doClube(estado, top.clubeId)} é o principal goleador da ${nomeCamp(camp)} após ${rodada} rodadas.`,
+          texto: `O ${NOME_POSICAO[estado.jogadores[top.jogadorId]?.posicao ?? 'ATA']} ${doClube(estado, top.clubeId)} é o principal goleador da ${nomeCamp(camp)} após ${rodadaCamp} rodadas.`,
         });
       }
     }
@@ -235,7 +236,7 @@ function noticiasDaPartida(estado: EstadoJogo, p: Partida, camp: Campeonato, meu
       tipo: 'goleada',
       clubeIds: [venc, perd],
       titulo: `${nomeClube(estado, venc)} atropela ${oClube(estado, perd)}: ${placar}`,
-      texto: `Goleada ${venc === p.mandanteId ? 'em casa' : 'fora de casa'} pela ${p.rodada}ª rodada da ${nomeCamp(camp)}.`,
+      texto: `Goleada ${venc === p.mandanteId ? 'em casa' : 'fora de casa'} pela ${p.rodadaCamp ?? p.rodada}ª rodada da ${nomeCamp(camp)}.`,
     });
   }
 
@@ -286,7 +287,7 @@ export function janelaAberta(rodada: number): boolean {
 
 /** Mercado entre clubes da IA: compram reforços para a posição mais fraca. */
 export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
-  if (!janelaAberta(estado.rodadaAtual)) return;
+  if (!janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual))) return;
   const elencos = new Map<string, Jogador[]>();
   for (const j of Object.values(estado.jogadores)) {
     const l = elencos.get(j.clubeId);

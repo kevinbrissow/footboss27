@@ -1,4 +1,4 @@
-import { classificacaoDe, completarEscalacao, elencoDo, escalacaoValida, forcaDoTime, type EstadoJogo, type Partida } from '@footboss/engine';
+import { campeonatoDo, classificacaoDe, nomeDaData, completarEscalacao, elencoDo, escalacaoValida, forcaDoTime, type EstadoJogo, type Partida } from '@footboss/engine';
 import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
@@ -29,7 +29,8 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
   const adv = advId ? estado.clubes[advId] : undefined;
   const escAdv = advId ? estado.escalacoes[advId] : undefined;
   const forcaAdv = escAdv ? forcaDoTime(escAdv, estado.jogadores) : undefined;
-  const tabela = partida ? classificacaoDe(estado, partida.campeonatoId) : [];
+  const campAdv = advId ? campeonatoDo(estado, advId) : undefined;
+  const tabela = campAdv ? classificacaoDe(estado, campAdv.id) : [];
   const posAdv = tabela.findIndex((l) => l.clubeId === advId) + 1;
   const emCasa = partida?.mandanteId === meuId;
   const classico = !!advId && (estado.clubes[meuId]?.rivais?.includes(advId) ?? false);
@@ -44,7 +45,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
       <div className="modal-caixa pre-jogo">
         <header className="pre-jogo-topo">
           <div>
-            <small>Rodada {estado.rodadaAtual} · {emCasa ? 'em casa' : 'fora de casa'}</small>
+            <small>{nomeDaData(estado, estado.rodadaAtual)} · {emCasa ? 'em casa' : 'fora de casa'}</small>
             <h2>{varios ? `${tecnico.nome}, escale ${estado.clubes[meuId]!.feminino ? 'a' : 'o'} ${estado.clubes[meuId]!.nome}` : 'Escale o seu time'}</h2>
           </div>
           {adv && (
@@ -55,7 +56,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
                   {adv.nome} {classico && <span className="tag-classico">CLÁSSICO</span>}
                 </strong>
                 <small>
-                  {posAdv > 0 && tabela[posAdv - 1]!.jogos > 0 ? `${posAdv}º lugar · ` : ''}
+                  {posAdv > 0 && tabela[posAdv - 1]!.jogos > 0 ? `${posAdv}º lugar${campAdv && campAdv.id !== campeonatoDo(estado, meuId)?.id ? ` na ${campAdv.nome.replace('Brasileirão ', '')}` : ''} · ` : ''}
                   {escAdv?.formacao} · Ataque {forcaAdv?.ataque.toFixed(0)} · Defesa {forcaAdv?.defesa.toFixed(0)}
                 </small>
               </div>

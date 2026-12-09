@@ -1,4 +1,4 @@
-import { campeonatoDo, totalRodadas, type EstadoJogo, type Noticia, type TipoNoticia } from '@footboss/engine';
+import { campeonatoDo, nomeDaData, totalRodadas, type EstadoJogo, type Noticia, type TipoNoticia } from '@footboss/engine';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -14,6 +14,7 @@ import {
   Trophy,
   UserRoundX,
   type LucideIcon,
+  Swords,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -32,6 +33,7 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   sequencia: TrendingUp,
   virada: RotateCcw,
   'hat-trick': Star,
+  copa: Swords,
 };
 
 const FILTROS = {
@@ -81,7 +83,7 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
           const Icone = ICONES[n.tipo];
           const clube = estado.clubes[n.clubeIds[0] ?? ''];
           // Notícias publicadas depois da última rodada são do encerramento da temporada.
-          const quando = n.rodada > fimDaTemporada ? `Fim de temporada ${n.ano}` : `${n.rodada}ª rodada · ${n.ano}`;
+          const quando = n.rodada > fimDaTemporada ? `Fim de temporada ${n.ano}` : `${n.ano === estado.ano ? nomeDaData(estado, n.rodada) : `${n.rodada}ª data`} · ${n.ano}`;
           return (
             <li
               key={n.id}

@@ -1,4 +1,4 @@
-import { marcarLida, responderOferta } from '@footboss/engine';
+import { marcarLida, nomeDaData, responderOferta } from '@footboss/engine';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { FichaJogador } from '../../components/FichaJogador';
@@ -30,7 +30,7 @@ export function AbaMensagens() {
           {minhas.map((x) => (
             <li key={x.id} className={`${x.id === selecionada ? 'ativa' : ''} ${x.lida ? '' : 'nao-lida'}`} onClick={() => abrir(x.id)}>
               <small>
-                {x.rodada > 0 ? `Rodada ${x.rodada}` : 'Pré-temporada'} · {x.ano}
+                {x.rodada > 0 ? (x.ano === estado.ano ? nomeDaData(estado, x.rodada) : `${x.rodada}ª data`) : 'Pré-temporada'} · {x.ano}
               </small>
               <span>
                 {x.oferta && !x.respondida && '💰 '}

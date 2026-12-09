@@ -2,6 +2,7 @@ import { encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mer
 import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
 import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
+import { avancarCopa, COPA_ID, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico } from './escalacao';
 import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
@@ -157,6 +158,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     p.golsVisitante = pa.visitante.gols;
     p.publico = pa.publico;
     p.eventos = pa.eventos;
+    if (pa.penaltis) p.penaltis = pa.penaltis;
     p.notas = calcularNotas(pa, estado, rng);
     registrarEstatisticas(estado, p);
     estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
@@ -183,9 +185,13 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     }
   }
 
+  avancarCopa(estado);
+
   // 4) Quem estava fora cumpriu mais uma rodada; depois aplica as novas punições.
+  // Suspensão só é cumprida por quem tinha jogo na data (o clube jogou e ele ficou de fora).
+  const jogaram = new Set(ao.partidas.flatMap((p) => [p.mandante.clubeId, p.visitante.clubeId]));
   for (const j of Object.values(estado.jogadores)) {
-    if (j.suspensao > 0) j.suspensao--;
+    if (j.suspensao > 0 && jogaram.has(j.clubeId)) j.suspensao--;
     if (j.lesao > 0) j.lesao--;
     // Energia: termina o jogo como saiu de campo e recupera até a próxima rodada.
     const fim = ao.energia[j.id] ?? j.energia ?? ENERGIA_CHEIA;
@@ -196,8 +202,9 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     j[pu.tipo] = Math.max(j[pu.tipo], pu.rodadas);
   }
 
-  // 5) Folha salarial (aprox. 4 rodadas por mês).
-  for (const [clubeId, elenco] of elencos) {
+  // 5) Folha salarial (aprox. 4 rodadas por mês; datas só de copa não contam).
+  const soCopa = ao.partidas.length > 0 && ao.partidas.every((p) => p.campeonatoId === COPA_ID);
+  if (!soCopa) for (const [clubeId, elenco] of elencos) {
     const clube = estado.clubes[clubeId];
     if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
   }
@@ -266,6 +273,13 @@ function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
   estado.partidas = estado.campeonatos.flatMap((c) =>
     gerarCalendario(c.id, rng.embaralhar([...c.clubeIds]), !c.turnoUnico),
   );
+  // Rodadas dos campeonatos viram datas no calendário, abrindo espaço para a copa no meio de semana.
+  for (const p of estado.partidas) {
+    p.rodadaCamp = p.rodada;
+    p.rodada = dataDaRodada(p.rodada);
+  }
+  delete estado.copa;
+  gerarCopa(estado, rng);
   for (const j of Object.values(estado.jogadores)) {
     j.amarelos = 0;
     j.suspensao = 0;

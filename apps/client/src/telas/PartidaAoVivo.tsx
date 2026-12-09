@@ -1,4 +1,6 @@
 import {
+  COPA_ID,
+  nomeDaData,
   campeonatoDo,
   ladoDe,
   MAX_SUBSTITUICOES,
@@ -59,7 +61,8 @@ export function PartidaAoVivo() {
   // No intervalo, cada técnico faz as suas alterações, um de cada vez.
   const [prontosIntervalo, setProntosIntervalo] = useState<string[]>([]);
   const meuJogo = ao.partidas.find((p) => p.mandante.clubeId === assistindo || p.visitante.clubeId === assistindo)!;
-  const camp = campeonatoDo(estado, assistindo)!;
+  const grupo = meuJogo.campeonatoId;
+  const nomeGrupo = grupo === COPA_ID ? nomeDaData(estado, ao.rodada) : campeonatoDo(estado, assistindo)!.nome;
   const tempo = tempoDeJogo(ao);
   const tecnicoDe = (clubeId: string) => estado.tecnicos.find((t) => !t.demissao && t.clubeId === clubeId)?.nome;
 
@@ -195,11 +198,11 @@ export function PartidaAoVivo() {
           </div>
           <div className="cartao">
             <h2>
-              {camp.nome} · {tempo.texto}
+              {nomeGrupo} · {tempo.texto}
             </h2>
             <ul className="lista-jogos ao-vivo">
               {ao.partidas
-                .filter((p) => p.campeonatoId === camp.id)
+                .filter((p) => p.campeonatoId === grupo)
                 .map((p) => (
                   <li key={p.partidaId} className={p === meuJogo ? 'destaque' : golRecente(p, ao) ? 'gol-agora' : ''}>
                     <PlacarLinha estado={estado} jogo={p} />
@@ -383,6 +386,15 @@ function PlacarLinha({ estado, jogo }: { estado: EstadoJogo; jogo: Jogo }) {
       </strong>
       <Escudo clube={v} tamanho={24} />
       <span className="nome">{v.nome}</span>
+      {jogo.penaltis ? (
+        <small className="extra-placar">
+          pên. {jogo.penaltis[0]} × {jogo.penaltis[1]}
+        </small>
+      ) : jogo.vantagem && (jogo.vantagem[0] || jogo.vantagem[1]) ? (
+        <small className="extra-placar">
+          agregado {jogo.mandante.gols + jogo.vantagem[0]} × {jogo.visitante.gols + jogo.vantagem[1]}
+        </small>
+      ) : null}
     </div>
   );
 }

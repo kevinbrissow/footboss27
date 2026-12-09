@@ -376,7 +376,7 @@ describe('temporada completa', () => {
   it('joga todas as rodadas, faz acesso/rebaixamento e começa a nova temporada', () => {
     let e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 5 });
     const original = e;
-    expect(totalRodadas(e)).toBe(10);
+    expect(totalRodadas(e)).toBe(12); // 10 rodadas + 2 datas da copa
     while (!temporadaEncerrada(e)) e = jogarRodada(e);
     expect(original.rodadaAtual).toBe(1); // imutabilidade
     expect(e.partidas.every((p) => p.golsMandante !== null)).toBe(true);
@@ -472,8 +472,11 @@ describe('temporada completa', () => {
     expect(banco.every((j) => ao.energia[j.id] === 100)).toBe(true);
 
     const depois = finalizarRodada(e, ao);
-    const cansados = titulares.filter((id) => depois.jogadores[id]!.energia < 100);
-    expect(cansados.length).toBeGreaterThan(0);
+    // Termina o jogo como saiu de campo e recupera até a próxima data.
+    for (const id of titulares) {
+      const j = depois.jogadores[id]!;
+      expect(j.energia).toBe(Math.round(Math.min(100, ao.energia[id]! + recuperacaoPorRodada(j, e.ano))));
+    }
     expect(titulares.every((id) => depois.jogadores[id]!.energia >= ao.energia[id]!)).toBe(true);
   });
 

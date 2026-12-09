@@ -456,3 +456,25 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .corpo-mensagem h3 { margin: 0 0 8px; }
 .oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
 .link { background: none; border: 0; color: #7dd3fc; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ---------------------------------------------------------------- Copa do Brasil */
+.extra-placar { grid-column: 1 / -1; text-align: center; color: #f5c542; font-family: var(--numeros); font-size: 0.85rem; }
+.cal-rodada.copa { color: #f5c542; font-weight: 700; cursor: help; }
+.cal-placar small { color: #f5c542; font-family: var(--numeros); }
+.filtros-fase { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+.filtros-fase .botao { padding: 6px 12px; font-size: 1rem; }
+.filtros-fase .botao.ativa { background: var(--verde); border-color: var(--verde-claro); }
+.fase-info { display: block; color: var(--texto-suave); margin-bottom: 12px; }
+.copa-situacao { color: var(--texto-suave); font-size: 1.05rem; }
+.campeao-copa { display: flex; align-items: center; gap: 10px; }
+.chave-copa { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.chave-copa li { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--borda); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.chave-copa li.meu { border-color: var(--verde-claro); box-shadow: 0 0 0 1px var(--verde-claro) inset; }
+.chave-copa .time { display: flex; align-items: center; gap: 8px; }
+.chave-copa .time .nome { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chave-copa .time strong { font-family: var(--numeros); min-width: 1.5em; text-align: right; }
+.chave-copa .time.vencedor .nome { font-weight: 700; color: #fff; }
+.chave-copa .time.eliminado { opacity: 0.45; }
+.chave-copa .time.vazio { color: var(--texto-suave); font-style: italic; font-size: 0.9rem; }
+.jogos-copa { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--texto-suave); font-family: var(--numeros); font-size: 0.8rem; }
+.clube-celula { display: inline-flex; align-items: center; gap: 6px; }

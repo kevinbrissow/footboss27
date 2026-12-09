@@ -150,7 +150,14 @@ export interface EventoPartida {
 export interface Partida {
   id: string;
   campeonatoId: string;
+  /** Data no calendário da temporada (rodadas do campeonato e datas da copa intercaladas). */
   rodada: number;
+  /** Rodada dentro do próprio campeonato (pontos corridos). Ausente = igual a `rodada`. */
+  rodadaCamp?: number;
+  /** Jogo de copa: índice da fase e se é ida (1) ou volta (2). */
+  copa?: { fase: number; jogo: 1 | 2 };
+  /** Disputa de pênaltis (mandante, visitante), quando houve. */
+  penaltis?: [number, number];
   mandanteId: string;
   visitanteId: string;
   golsMandante: number | null;
@@ -172,6 +179,7 @@ export type TipoNoticia =
   | 'tecnico'
   | 'contratacao'
   | 'titulo'
+  | 'copa'
   | 'acesso'
   | 'rebaixamento';
 
@@ -232,6 +240,31 @@ export interface EstadoJogo {
   /** Central de mensagens de cada técnico humano. */
   mensagens: Mensagem[];
   seqMensagem: number;
+  /** Copa (mata-mata) da temporada atual. */
+  copa?: Copa;
+}
+
+export interface ConfrontoCopa {
+  /** Time de melhor campanha/reputação (decide em casa). */
+  a: string;
+  /** Adversário; null = classificado direto (sem adversário). */
+  b: string | null;
+  partidas: string[];
+  vencedorId?: string;
+}
+
+export interface FaseCopa {
+  nome: string;
+  idaEVolta: boolean;
+  datas: number[];
+  confrontos: ConfrontoCopa[];
+}
+
+export interface Copa {
+  id: string;
+  nome: string;
+  fases: FaseCopa[];
+  campeaoId?: string;
 }
 
 export interface Mensagem {

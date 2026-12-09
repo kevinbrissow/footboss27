@@ -1,4 +1,4 @@
-import { campeonatoDo, metaDaDiretoria, naoLidas, partidasDaRodada, temporadaEncerrada, totalRodadas } from '@footboss/engine';
+import { campeonatoDo, metaDaDiretoria, momentoDaData, naoLidas, partidasDaRodada, temporadaEncerrada } from '@footboss/engine';
 import { Home, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
@@ -10,6 +10,7 @@ import { Configuracoes } from './Configuracoes';
 import { PreJogo } from './painel/PreJogo';
 import { AbaArtilharia } from './painel/AbaArtilharia';
 import { AbaClassificacao } from './painel/AbaClassificacao';
+import { AbaCopa } from './painel/AbaCopa';
 import { AbaElenco } from './painel/AbaElenco';
 import { AbaMensagens } from './painel/AbaMensagens';
 import { AbaMercado } from './painel/AbaMercado';
@@ -22,6 +23,7 @@ const ABAS = {
   tatica: { titulo: 'Tática', Componente: AbaTatica },
   classificacao: { titulo: 'Classificação', Componente: AbaClassificacao },
   artilharia: { titulo: 'Artilharia', Componente: AbaArtilharia },
+  copa: { titulo: 'Copa do Brasil', Componente: AbaCopa },
   mercado: { titulo: 'Mercado', Componente: AbaMercado },
   mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },
 } as const;
@@ -38,6 +40,8 @@ export function Painel() {
   const camp = campeonatoDo(estado, clube.id);
   const { Componente } = ABAS[aba];
   const meta = metaDaDiretoria(estado, clube.id);
+  const momento = momentoDaData(estado, estado.rodadaAtual);
+  const rodadasDoCamp = estado.partidas.reduce((m, p) => (p.campeonatoId === camp?.id ? Math.max(m, p.rodadaCamp ?? p.rodada) : m), 0);
   const proxima = fila
     ? partidasDaRodada(estado, estado.rodadaAtual).find((p) => p.mandanteId === clubeId || p.visitanteId === clubeId)
     : undefined;
@@ -97,9 +101,13 @@ export function Painel() {
             <strong>{estado.ano}</strong>
           </div>
           <div>
-            <small>Rodada</small>
+            <small>{momento.tipo === 'copa' ? 'Meio de semana' : 'Rodada'}</small>
             <strong>
-              {temporadaEncerrada(estado) ? 'Fim' : `${estado.rodadaAtual}/${totalRodadas(estado)}`}
+              {temporadaEncerrada(estado)
+                ? 'Fim'
+                : momento.tipo === 'copa'
+                  ? 'Copa'
+                  : `${Math.min(momento.rodada, rodadasDoCamp)}/${rodadasDoCamp}`}
             </strong>
           </div>
           <div>

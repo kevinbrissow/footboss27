@@ -1,6 +1,7 @@
 import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
 import { pesoAssistencia, pesoGol } from './caracteristicas';
 import { clubesHumanos } from './confianca';
+import { disputarPenaltis, vantagemTrazida } from './copa';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
 import { golsEsperados } from './simulacao';
@@ -75,6 +76,10 @@ export interface PartidaAoVivo {
   /** Narração lance a lance (só nos jogos narrados). */
   lances: Lance[];
   narrar: boolean;
+  /** Jogo decisivo de copa: gols que mandante e visitante trazem da ida (jogo único = [0, 0]). */
+  vantagem?: [number, number];
+  /** Resultado da disputa de pênaltis, quando houve. */
+  penaltis?: [number, number];
 }
 
 export type Fase = 'pre' | 'primeiro' | 'intervalo' | 'segundo' | 'fim';
@@ -150,6 +155,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
       eventos: [],
       lances: [],
       narrar,
+      vantagem: vantagemTrazida(estado, p),
     });
   }
   const ao: RodadaAoVivo = {
@@ -211,6 +217,7 @@ export function avancarMinuto(ao: RodadaAoVivo, estado: EstadoJogo): boolean {
       const placar = placarTexto(p, estado);
       narrar(p, ao, primeiro ? 'intervalo' : 'fim', primeiro ? `Fim do primeiro tempo: ${placar}.` : `Fim de jogo! ${placar}.`);
     }
+    if (!primeiro) for (const p of ao.partidas) decidirNosPenaltis(p, ao, estado, rng);
     ao.fase = primeiro ? 'intervalo' : 'fim';
   }
   ao.rng = rng.estado;
@@ -220,6 +227,39 @@ export function avancarMinuto(ao: RodadaAoVivo, estado: EstadoJogo): boolean {
 /** Joga a rodada até o fim, sem pausas (IA comanda todos os times sem controle). */
 export function simularAteOFim(ao: RodadaAoVivo, estado: EstadoJogo) {
   while (ao.fase !== 'fim') avancarMinuto(ao, estado);
+}
+
+/** Mata-mata empatado no agregado: disputa de pênaltis com quem terminou em campo. */
+function decidirNosPenaltis(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng: Rng) {
+  if (!p.vantagem) return;
+  const totalM = p.mandante.gols + p.vantagem[0];
+  const totalV = p.visitante.gols + p.vantagem[1];
+  if (totalM !== totalV) return;
+  const lado = (l: LadoAoVivo) => {
+    const jogadores = emCampo(l, estado).map((x) => x.j);
+    return { clubeId: l.clubeId, batedores: jogadores, goleiro: jogadores.find((j) => j.posicao === 'GOL') };
+  };
+  const { placar, cobrancas } = disputarPenaltis(rng, [lado(p.mandante), lado(p.visitante)]);
+  p.penaltis = placar;
+  const nome = (id: string) => estado.clubes[id]!.nome;
+  const agregado = p.vantagem[0] || p.vantagem[1] ? ` no agregado (${totalM} x ${totalV})` : '';
+  narrar(p, ao, 'fim', `Empate${agregado}! A vaga será decidida nos pênaltis.`, undefined, 'Pên');
+  const parcial: [number, number] = [0, 0];
+  for (const c of cobrancas) {
+    const i = c.clubeId === p.mandante.clubeId ? 0 : 1;
+    if (c.convertida) parcial[i]++;
+    const j = estado.jogadores[c.jogadorId]!;
+    narrar(
+      p,
+      ao,
+      c.convertida ? 'gol' : 'defesa',
+      `${j.nome} (${nome(c.clubeId)}) ${c.convertida ? 'converte' : rng.chance(0.6) ? 'para no goleiro' : 'manda para fora'}! ${parcial[0]} x ${parcial[1]}.`,
+      c.clubeId,
+      'Pên',
+    );
+  }
+  const venc = placar[0] > placar[1] ? p.mandante.clubeId : p.visitante.clubeId;
+  narrar(p, ao, 'fim', `${nome(venc)} vence nos pênaltis por ${Math.max(...placar)} a ${Math.min(...placar)} e se classifica!`, venc, 'Pên');
 }
 
 function placarTexto(p: PartidaAoVivo, estado: EstadoJogo) {

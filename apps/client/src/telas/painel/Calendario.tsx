@@ -1,4 +1,4 @@
-import { campeonatoDo, type EstadoJogo } from '@footboss/engine';
+import { campeonatoDo, COPA_ID, nomeDaData, type EstadoJogo } from '@footboss/engine';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -10,7 +10,7 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
   const camp = campeonatoDo(estado, meuId);
   const lista = useRef<HTMLOListElement>(null);
   const jogos = estado.partidas
-    .filter((p) => p.campeonatoId === camp?.id && (p.mandanteId === meuId || p.visitanteId === meuId))
+    .filter((p) => (p.campeonatoId === camp?.id || p.campeonatoId === COPA_ID) && (p.mandanteId === meuId || p.visitanteId === meuId))
     .sort((a, b) => a.rodada - b.rodada);
 
   // Mantém a próxima rodada visível (rolando só a lista, não a página).
@@ -23,7 +23,7 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
   return (
     <div className="cartao">
       <h2 className="com-icone">
-        <CalendarDays size={22} /> Calendário · {camp?.nome.replace('Brasileirão ', '')} {estado.ano}
+        <CalendarDays size={22} /> Calendário {estado.ano}
       </h2>
       <ol className="calendario" ref={lista}>
         {jogos.map((p) => {
@@ -35,7 +35,13 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
           const r = !jogado ? null : pro! > contra! ? 'V' : pro === contra ? 'E' : 'D';
           return (
             <li key={p.id} className={p.rodada === estado.rodadaAtual ? 'atual' : jogado ? 'jogado' : ''}>
-              <span className="cal-rodada">{p.rodada}ª</span>
+              {p.campeonatoId === COPA_ID ? (
+                <span className="cal-rodada copa" title={nomeDaData(estado, p.rodada)}>
+                  CB
+                </span>
+              ) : (
+                <span className="cal-rodada">{p.rodadaCamp ?? p.rodada}ª</span>
+              )}
               <span className={`cal-mando ${emCasa ? 'casa' : 'fora'}`} title={emCasa ? 'Em casa' : 'Fora de casa'}>
                 {emCasa ? 'C' : 'F'}
               </span>
@@ -45,6 +51,12 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
                 <>
                   <span className="cal-placar">
                     {pro} × {contra}
+                    {p.penaltis && (
+                      <small>
+                        {' '}
+                        ({emCasa ? p.penaltis[0] : p.penaltis[1]}–{emCasa ? p.penaltis[1] : p.penaltis[0]} pên.)
+                      </small>
+                    )}
                   </span>
                   <span className={`cal-res r-${r}`}>{r}</span>
                 </>

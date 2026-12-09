@@ -1,6 +1,9 @@
 import {
   campeonatoDo,
   classificacaoDe,
+  COPA_ID,
+  momentoDaData,
+  nomeDaData,
   partidasDaRodada,
   temporadaEncerrada,
   type EstadoJogo,
@@ -22,12 +25,14 @@ export function AbaRodada() {
   const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
 
-  const proxima = partidasDaRodada(estado, estado.rodadaAtual, camp.id).find(
-    (p) => p.mandanteId === meuId || p.visitanteId === meuId,
-  );
+  const doMeu = (p: Partida) => p.mandanteId === meuId || p.visitanteId === meuId;
+  const proxima = partidasDaRodada(estado, estado.rodadaAtual).find(doMeu);
+  const ehCopa = momentoDaData(estado, estado.rodadaAtual).tipo === 'copa';
   const ultimaRodada = estado.rodadaAtual - 1;
-  const resultados = ultimaRodada > 0 ? partidasDaRodada(estado, ultimaRodada, camp.id) : [];
-  const meuJogo = resultados.find((p) => p.mandanteId === meuId || p.visitanteId === meuId);
+  const daUltima = ultimaRodada > 0 ? partidasDaRodada(estado, ultimaRodada) : [];
+  const meuJogo = daUltima.find(doMeu);
+  const grupo = meuJogo?.campeonatoId ?? (daUltima.some((p) => p.campeonatoId === camp.id) ? camp.id : COPA_ID);
+  const resultados = daUltima.filter((p) => p.campeonatoId === grupo);
 
   const simularTudo = async () => {
     setSimulando(true);
@@ -58,11 +63,15 @@ export function AbaRodada() {
     <div className="pilha">
       <div className="grade-2">
         <div className="cartao">
-          <h2>Próximo jogo · rodada {estado.rodadaAtual}</h2>
-          {proxima ? <Confronto estado={estado} partida={proxima} /> : <p>Seu clube folga nesta rodada.</p>}
+          <h2>Próximo jogo · {nomeDaData(estado, estado.rodadaAtual)}</h2>
+          {proxima ? (
+            <Confronto estado={estado} partida={proxima} />
+          ) : (
+            <p>{ehCopa ? 'Seu clube não joga nesta data da Copa do Brasil.' : 'Seu clube folga nesta rodada.'}</p>
+          )}
           <div className="acoes">
             <button className="botao primario grande" disabled={simulando} onClick={() => void comecarRodada()}>
-              <Play size={22} /> JOGAR RODADA
+              <Play size={22} /> {ehCopa ? (proxima ? 'JOGAR PELA COPA' : 'AVANÇAR DATA') : 'JOGAR RODADA'}
             </button>
             <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
               <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular até o fim'}
@@ -71,7 +80,7 @@ export function AbaRodada() {
         </div>
 
         <div className="cartao">
-          <h2>{ultimaRodada > 0 ? `Resultados · rodada ${ultimaRodada}` : 'Resultados'}</h2>
+          <h2>{resultados.length ? `Resultados · ${nomeDaData(estado, ultimaRodada)}` : 'Resultados'}</h2>
           {meuJogo && <Sumula estado={estado} partida={meuJogo} />}
           <ul className="lista-jogos">
             {resultados.map((p) => (
@@ -94,11 +103,12 @@ export function AbaRodada() {
 function Confronto({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
   const m = estado.clubes[partida.mandanteId]!;
   const v = estado.clubes[partida.visitanteId]!;
-  const tabela = classificacaoDe(estado, partida.campeonatoId);
   const momento = (id: string) => {
+    const tabela = classificacaoDe(estado, campeonatoDo(estado, id)!.id);
     const i = tabela.findIndex((l) => l.clubeId === id);
     return { posicao: i + 1, linha: tabela[i] };
   };
+  const vantagem = partida.copa?.jogo === 2 ? idaDe(estado, partida) : undefined;
   return (
     <div className="confronto">
       {[m, v].map((c, k) => {
@@ -125,7 +135,15 @@ function Confronto({ estado, partida }: { estado: EstadoJogo; partida: Partida }
       })}
       <span className="x">×</span>
       <small>
+        {partida.copa && <strong>{nomeDaData(estado, partida.rodada)} · </strong>}
         {m.estadio} · capacidade {numero(m.capacidade)}
+        {vantagem && (
+          <>
+            {' '}
+            · Ida: {vantagem.golsVisitante} × {vantagem.golsMandante}
+          </>
+        )}
+        {partida.copa && !vantagem && partida.copa.jogo === 1 && !estado.copa?.fases[partida.copa.fase]?.idaEVolta && ' · Jogo único: empate leva aos pênaltis'}
       </small>
     </div>
   );
@@ -143,8 +161,20 @@ function Placar({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
       </strong>
       <Escudo clube={v} tamanho={24} />
       <span className="nome">{v.nome}</span>
+      {partida.penaltis && (
+        <small className="extra-placar">
+          pên. {partida.penaltis[0]} × {partida.penaltis[1]}
+        </small>
+      )}
     </div>
   );
+}
+
+/** Jogo de ida de um confronto de copa. */
+function idaDe(estado: EstadoJogo, volta: Partida): Partida | undefined {
+  const c = estado.copa?.fases[volta.copa!.fase]?.confrontos.find((x) => x.partidas.includes(volta.id));
+  const ida = c && estado.partidas.find((p) => p.id === c.partidas[0]);
+  return ida && ida.golsMandante !== null ? ida : undefined;
 }
 
 const ICONE = { gol: '⚽', amarelo: '🟨', vermelho: '🟥', lesao: '✚', substituicao: '🔄' } as const;
@@ -190,8 +220,11 @@ function FimDeTemporada({ estado, onProxima }: { estado: EstadoJogo; onProxima: 
         {cai && ' — rebaixado.'}
       </p>
       <ul className="campeoes">
-        {estado.campeonatos.map((c) => {
-          const campeao = estado.clubes[classificacaoDe(estado, c.id)[0]!.clubeId]!;
+        {[
+          ...estado.campeonatos.map((c) => ({ id: c.id, nome: c.nome, campeaoId: classificacaoDe(estado, c.id)[0]!.clubeId })),
+          ...(estado.copa?.campeaoId ? [{ id: COPA_ID, nome: estado.copa.nome, campeaoId: estado.copa.campeaoId }] : []),
+        ].map((c) => {
+          const campeao = estado.clubes[c.campeaoId]!;
           return (
             <li key={c.id}>
               <Escudo clube={campeao} tamanho={40} />
