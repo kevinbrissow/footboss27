@@ -3,6 +3,7 @@ import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
 import { Escudo } from '../../components/Escudo';
+import { sonsDaPartida } from '../../lib/sons';
 import { useJogo } from '../../store/jogo';
 
 /** Antes de cada rodada: escala o time no campinho e confirma. */
@@ -33,7 +34,14 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
 
   const jogar = async () => {
     setJogando(true);
+    const rodada = estado.rodadaAtual;
     await escalarEJogar(esc);
+    const depois = useJogo.getState().estado;
+    const p = depois?.partidas.find((x) => x.rodada === rodada && (x.mandanteId === meuId || x.visitanteId === meuId));
+    if (p && p.golsMandante !== null && p.golsVisitante !== null) {
+      const casa = p.mandanteId === meuId;
+      sonsDaPartida(casa ? p.golsMandante : p.golsVisitante, casa ? p.golsVisitante : p.golsMandante);
+    }
     onFechar();
   };
 

@@ -1,6 +1,7 @@
 import { Play, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Fundo } from '../components/Fundo';
+import { BotaoSom, Tocador } from '../components/Tocador';
 import { armazenamentoLocal, SLOTS, type ResumoSave } from '../lib/armazenamento';
 import { useJogo } from '../store/jogo';
 
@@ -71,6 +72,10 @@ export function Menu() {
           })}
         </div>
         {erro && <p className="erro">{erro}</p>}
+        <div className="barra-som">
+          <Tocador />
+          <BotaoSom />
+        </div>
       </main>
     </Fundo>
   );

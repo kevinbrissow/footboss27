@@ -3,6 +3,7 @@ import { Home } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
 import { Escudo } from '../components/Escudo';
+import { BotaoSom, Tocador } from '../components/Tocador';
 import { Demissao } from './Demissao';
 import { dinheiro } from '../lib/formato';
 import { useJogo } from '../store/jogo';
@@ -68,6 +69,10 @@ export function Painel() {
             {ABAS[a].titulo}
           </button>
         ))}
+        <div className="barra-som">
+          <Tocador />
+          <BotaoSom />
+        </div>
       </nav>
 
       {erro && <p className="erro">{erro}</p>}
