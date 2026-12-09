@@ -34,6 +34,11 @@ const SECUNDARIAS: Record<Posicao, Posicao[]> = {
   ATA: ['PE', 'PD'],
 };
 
+/** Nome de pessoa (usado para técnicos). */
+export function gerarNomePessoa(rng: Rng): string {
+  return `${rng.pick(PRENOMES)} ${rng.pick(SOBRENOMES)}`;
+}
+
 export const limitar = (v: number, min = 1, max = 99) => Math.max(min, Math.min(max, Math.round(v)));
 
 /** Valor de mercado (R$) a partir de força e idade. */

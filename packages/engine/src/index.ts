@@ -6,4 +6,5 @@ export * from './escalacao';
 export * from './simulacao';
 export * from './gerador';
 export * from './temporada';
+export * from './noticias';
 export * from './salvar';

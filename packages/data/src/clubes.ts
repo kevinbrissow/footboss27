@@ -1,6 +1,6 @@
 import type { Clube } from '@footboss/engine';
 
-export type ClubeSeed = Omit<Clube, 'caixa'>;
+export type ClubeSeed = Omit<Clube, 'caixa' | 'tecnico' | 'tecnicoDesde'>;
 
 /**
  * Cadastro de todos os clubes. Reputação (1–100) define a força do elenco
@@ -38,14 +38,14 @@ export const CLUBES: ClubeSeed[] = [
   { id: 'botafogo', nome: 'Botafogo', sigla: 'BOT', cidade: 'Rio de Janeiro', estadio: 'Nilton Santos', capacidade: 44600, reputacao: 72, cores: ['#000000', '#ffffff'] },
   { id: 'botafogo-sp', nome: 'Botafogo-SP', sigla: 'BFC', cidade: 'Ribeirão Preto', estadio: 'Santa Cruz', capacidade: 29200, reputacao: 40, cores: ['#e30613', '#000000'] },
   { id: 'ceara', nome: 'Ceará', sigla: 'CEA', cidade: 'Fortaleza', estadio: 'Castelão', capacidade: 63900, reputacao: 58, cores: ['#000000', '#ffffff'] },
-  { id: 'chapecoense', nome: 'Chapecoense', sigla: 'CHA', cidade: 'Chapecó', estadio: 'Arena Condá', capacidade: 20000, reputacao: 50, cores: ['#00843d', '#ffffff'] },
+  { id: 'chapecoense', nome: 'Chapecoense', sigla: 'CHA', cidade: 'Chapecó', estadio: 'Arena Condá', capacidade: 20000, reputacao: 50, cores: ['#00843d', '#ffffff'], feminino: true },
   { id: 'crb', nome: 'CRB', sigla: 'CRB', cidade: 'Maceió', estadio: 'Rei Pelé', capacidade: 17000, reputacao: 42, cores: ['#e30613', '#ffffff'] },
   { id: 'criciuma', nome: 'Criciúma', sigla: 'CRI', cidade: 'Criciúma', estadio: 'Heriberto Hülse', capacidade: 19300, reputacao: 48, cores: ['#ffd700', '#000000'] },
   { id: 'cuiaba', nome: 'Cuiabá', sigla: 'CUI', cidade: 'Cuiabá', estadio: 'Arena Pantanal', capacidade: 44000, reputacao: 50, cores: ['#00843d', '#ffd700'] },
-  { id: 'ferroviaria', nome: 'Ferroviária', sigla: 'FER', cidade: 'Araraquara', estadio: 'Fonte Luminosa', capacidade: 20000, reputacao: 40, cores: ['#7a0026', '#ffffff'] },
+  { id: 'ferroviaria', nome: 'Ferroviária', sigla: 'FER', cidade: 'Araraquara', estadio: 'Fonte Luminosa', capacidade: 20000, reputacao: 40, cores: ['#7a0026', '#ffffff'], feminino: true },
   { id: 'goias', nome: 'Goiás', sigla: 'GOI', cidade: 'Goiânia', estadio: 'Serrinha', capacidade: 14500, reputacao: 52, cores: ['#00843d', '#ffffff'] },
   { id: 'internacional', nome: 'Internacional', sigla: 'INT', cidade: 'Porto Alegre', estadio: 'Beira-Rio', capacidade: 50100, reputacao: 70, cores: ['#e30613', '#ffffff'] },
-  { id: 'inter-de-limeira', nome: 'Inter de Limeira', sigla: 'INL', cidade: 'Limeira', estadio: 'Limeirão', capacidade: 18000, reputacao: 36, cores: ['#000000', '#ffffff'] },
+  { id: 'inter-de-limeira', nome: 'Inter de Limeira', sigla: 'INL', cidade: 'Limeira', estadio: 'Limeirão', capacidade: 18000, reputacao: 36, cores: ['#000000', '#ffffff'], feminino: true },
   { id: 'maringa', nome: 'Maringá', sigla: 'MAR', cidade: 'Maringá', estadio: 'Willie Davids', capacidade: 21600, reputacao: 36, cores: ['#000000', '#ffffff'] },
   { id: 'nautico', nome: 'Náutico', sigla: 'NAU', cidade: 'Recife', estadio: 'Aflitos', capacidade: 22800, reputacao: 40, cores: ['#e30613', '#ffffff'] },
   { id: 'operario-pr', nome: 'Operário-PR', sigla: 'OPE', cidade: 'Ponta Grossa', estadio: 'Germano Krüger', capacidade: 10600, reputacao: 42, cores: ['#000000', '#ffffff'] },
@@ -75,7 +75,7 @@ export const CLUBES: ClubeSeed[] = [
   { id: 'maranhao', nome: 'Maranhão', sigla: 'MAC', cidade: 'São Luís', estadio: 'Castelão (MA)', capacidade: 40000, reputacao: 20, cores: ['#e30613', '#0052a5'] },
   { id: 'nacional-am', nome: 'Nacional', sigla: 'NAC', cidade: 'Manaus', estadio: 'Arena da Amazônia', capacidade: 44000, reputacao: 22, cores: ['#0052a5', '#ffffff'] },
   { id: 'paysandu', nome: 'Paysandu', sigla: 'PAY', cidade: 'Belém', estadio: 'Curuzu', capacidade: 16200, reputacao: 38, cores: ['#0099d8', '#ffffff'] },
-  { id: 'ponte-preta', nome: 'Ponte Preta', sigla: 'PON', cidade: 'Campinas', estadio: 'Moisés Lucarelli', capacidade: 19700, reputacao: 36, cores: ['#000000', '#ffffff'] },
+  { id: 'ponte-preta', nome: 'Ponte Preta', sigla: 'PON', cidade: 'Campinas', estadio: 'Moisés Lucarelli', capacidade: 19700, reputacao: 36, cores: ['#000000', '#ffffff'], feminino: true },
   { id: 'uberlandia', nome: 'Uberlândia', sigla: 'UEC', cidade: 'Uberlândia', estadio: 'Parque do Sabiá', capacidade: 53000, reputacao: 22, cores: ['#00843d', '#ffffff'] },
   { id: 'volta-redonda', nome: 'Volta Redonda', sigla: 'VRE', cidade: 'Volta Redonda', estadio: 'Raulino de Oliveira', capacidade: 18200, reputacao: 30, cores: ['#ffd700', '#000000'] },
   { id: 'ypiranga', nome: 'Ypiranga', sigla: 'YPI', cidade: 'Erechim', estadio: 'Colosso da Lagoa', capacidade: 22000, reputacao: 26, cores: ['#00843d', '#ffd700'] },

@@ -1,4 +1,4 @@
-import { gerarElenco, Rng, type BancoDeDados, type Campeonato, type Clube, type Jogador } from '@footboss/engine';
+import { gerarElenco, Rng, type BancoDeDados, type Campeonato, type ClubeBase, type Jogador } from '@footboss/engine';
 import { CLUBES } from './clubes';
 import { ANO_INICIAL, DIVISOES_2027 } from './divisoes';
 
@@ -17,7 +17,7 @@ export function criarBancoDeDados(seed = ANO_INICIAL): BancoDeDados {
   const proximoId = () => `j${seq++}`;
   const porId = new Map(CLUBES.map((c) => [c.id, c]));
 
-  const clubes: Clube[] = [];
+  const clubes: ClubeBase[] = [];
   const campeonatos: Campeonato[] = [];
   const jogadores: Jogador[] = [];
 

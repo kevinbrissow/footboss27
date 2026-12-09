@@ -11,6 +11,8 @@ import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { numero } from '../../lib/formato';
 import { useJogo } from '../../store/jogo';
+import { Calendario } from './Calendario';
+import { Noticias } from './Noticias';
 
 export function AbaRodada() {
   const estado = useJogo((s) => s.estado)!;
@@ -37,34 +39,50 @@ export function AbaRodada() {
     setSimulando(false);
   };
 
-  if (encerrada) return <FimDeTemporada estado={estado} onProxima={encerrarTemporada} />;
-
-  return (
-    <div className="grade-2">
-      <div className="cartao">
-        <h2>Próximo jogo · rodada {estado.rodadaAtual}</h2>
-        {proxima ? <Confronto estado={estado} partida={proxima} /> : <p>Seu clube folga nesta rodada.</p>}
-        <div className="acoes">
-          <button className="botao primario grande" disabled={simulando} onClick={() => void jogarRodada()}>
-            <Play size={22} /> JOGAR RODADA
-          </button>
-          <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
-            <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular até o fim'}
-          </button>
+  if (encerrada) {
+    return (
+      <div className="pilha">
+        <FimDeTemporada estado={estado} onProxima={encerrarTemporada} />
+        <div className="grade-2">
+          <Calendario estado={estado} />
+          <Noticias estado={estado} />
         </div>
       </div>
+    );
+  }
 
-      <div className="cartao">
-        <h2>{ultimaRodada > 0 ? `Resultados · rodada ${ultimaRodada}` : 'Resultados'}</h2>
-        {meuJogo && <Sumula estado={estado} partida={meuJogo} />}
-        <ul className="lista-jogos">
-          {resultados.map((p) => (
-            <li key={p.id} className={p === meuJogo ? 'destaque' : ''}>
-              <Placar estado={estado} partida={p} />
-            </li>
-          ))}
-          {resultados.length === 0 && <li className="vazio">Nenhum jogo disputado ainda.</li>}
-        </ul>
+  return (
+    <div className="pilha">
+      <div className="grade-2">
+        <div className="cartao">
+          <h2>Próximo jogo · rodada {estado.rodadaAtual}</h2>
+          {proxima ? <Confronto estado={estado} partida={proxima} /> : <p>Seu clube folga nesta rodada.</p>}
+          <div className="acoes">
+            <button className="botao primario grande" disabled={simulando} onClick={() => void jogarRodada()}>
+              <Play size={22} /> JOGAR RODADA
+            </button>
+            <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
+              <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular até o fim'}
+            </button>
+          </div>
+        </div>
+
+        <div className="cartao">
+          <h2>{ultimaRodada > 0 ? `Resultados · rodada ${ultimaRodada}` : 'Resultados'}</h2>
+          {meuJogo && <Sumula estado={estado} partida={meuJogo} />}
+          <ul className="lista-jogos">
+            {resultados.map((p) => (
+              <li key={p.id} className={p === meuJogo ? 'destaque' : ''}>
+                <Placar estado={estado} partida={p} />
+              </li>
+            ))}
+            {resultados.length === 0 && <li className="vazio">Nenhum jogo disputado ainda.</li>}
+          </ul>
+        </div>
+      </div>
+      <div className="grade-2">
+        <Calendario estado={estado} />
+        <Noticias estado={estado} />
       </div>
     </div>
   );
@@ -73,17 +91,36 @@ export function AbaRodada() {
 function Confronto({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
   const m = estado.clubes[partida.mandanteId]!;
   const v = estado.clubes[partida.visitanteId]!;
+  const tabela = classificacaoDe(estado, partida.campeonatoId);
+  const momento = (id: string) => {
+    const i = tabela.findIndex((l) => l.clubeId === id);
+    return { posicao: i + 1, linha: tabela[i] };
+  };
   return (
     <div className="confronto">
-      <div>
-        <Escudo clube={m} tamanho={96} />
-        <strong>{m.nome}</strong>
-      </div>
+      {[m, v].map((c, k) => {
+        const { posicao, linha } = momento(c.id);
+        return (
+          <div key={c.id} style={{ gridColumn: k === 0 ? 1 : 3 }}>
+            <Escudo clube={c} tamanho={96} />
+            <strong>{c.nome}</strong>
+            <span className="momento">
+              {linha && linha.jogos > 0 ? `${posicao}º lugar · ${linha.pontos} pts` : 'Estreia na temporada'}
+            </span>
+            {linha && linha.ultimos.length > 0 && (
+              <span className="ultimos">
+                {linha.ultimos.map((r, i) => (
+                  <span key={i} className={`r-${r}`}>
+                    {r}
+                  </span>
+                ))}
+              </span>
+            )}
+            <span className="momento tecnico">Téc. {c.tecnico}</span>
+          </div>
+        );
+      })}
       <span className="x">×</span>
-      <div>
-        <Escudo clube={v} tamanho={96} />
-        <strong>{v.nome}</strong>
-      </div>
       <small>
         {m.estadio} · capacidade {numero(m.capacidade)}
       </small>

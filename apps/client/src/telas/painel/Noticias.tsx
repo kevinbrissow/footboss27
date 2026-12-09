@@ -1,0 +1,115 @@
+import { campeonatoDo, totalRodadas, type EstadoJogo, type Noticia, type TipoNoticia } from '@footboss/engine';
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Crown,
+  Flame,
+  HeartPulse,
+  Newspaper,
+  RotateCcw,
+  Star,
+  Target,
+  TrendingUp,
+  Trophy,
+  UserRoundX,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Escudo } from '../../components/Escudo';
+
+const ICONES: Record<TipoNoticia, LucideIcon> = {
+  titulo: Trophy,
+  acesso: ArrowUp,
+  rebaixamento: ArrowDown,
+  tecnico: UserRoundX,
+  contratacao: ArrowLeftRight,
+  goleada: Flame,
+  lesao: HeartPulse,
+  lideranca: Crown,
+  artilharia: Target,
+  sequencia: TrendingUp,
+  virada: RotateCcw,
+  'hat-trick': Star,
+};
+
+const FILTROS = {
+  todas: 'Todas',
+  campeonato: 'Meu campeonato',
+  clube: 'Meu clube',
+} as const;
+type Filtro = keyof typeof FILTROS;
+
+const POR_PAGINA = 25;
+
+export function Noticias({ estado }: { estado: EstadoJogo }) {
+  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [limite, setLimite] = useState(POR_PAGINA);
+  const camp = campeonatoDo(estado, estado.clubeUsuarioId);
+
+  const visivel = (n: Noticia) =>
+    filtro === 'todas' ||
+    (filtro === 'clube' && n.clubeIds.includes(estado.clubeUsuarioId)) ||
+    (filtro === 'campeonato' && (n.campeonatoId === camp?.id || n.clubeIds.some((id) => camp?.clubeIds.includes(id))));
+
+  const lista = estado.noticias.filter(visivel).reverse();
+  const fimDaTemporada = totalRodadas(estado);
+
+  return (
+    <div className="cartao">
+      <h2 className="com-icone">
+        <Newspaper size={22} /> Notícias
+      </h2>
+      <nav className="abas pequenas">
+        {(Object.keys(FILTROS) as Filtro[]).map((f) => (
+          <button
+            key={f}
+            className={f === filtro ? 'ativa' : ''}
+            onClick={() => {
+              setFiltro(f);
+              setLimite(POR_PAGINA);
+            }}
+          >
+            {FILTROS[f]}
+          </button>
+        ))}
+      </nav>
+      <ul className="noticias">
+        {lista.slice(0, limite).map((n) => {
+          const Icone = ICONES[n.tipo];
+          const clube = estado.clubes[n.clubeIds[0] ?? ''];
+          // Notícias publicadas depois da última rodada são do encerramento da temporada.
+          const quando = n.rodada > fimDaTemporada ? `Fim de temporada ${n.ano}` : `${n.rodada}ª rodada · ${n.ano}`;
+          return (
+            <li
+              key={n.id}
+              className={`noticia tipo-${n.tipo} ${n.clubeIds.includes(estado.clubeUsuarioId) ? 'minha' : ''}`}
+            >
+              <span className="noticia-icone">
+                <Icone size={18} />
+              </span>
+              <div className="noticia-corpo">
+                <small>{quando}</small>
+                <strong>{n.titulo}</strong>
+                <p>{n.texto}</p>
+              </div>
+              {clube && <Escudo clube={clube} tamanho={36} />}
+            </li>
+          );
+        })}
+        {lista.length === 0 && (
+          <li className="vazio">
+            {estado.noticias.length === 0
+              ? 'As notícias aparecem a partir da primeira rodada.'
+              : 'Nenhuma notícia neste filtro.'}
+          </li>
+        )}
+      </ul>
+      {lista.length > limite && (
+        <button className="botao ver-mais" onClick={() => setLimite((l) => l + POR_PAGINA)}>
+          Ver mais notícias
+        </button>
+      )}
+    </div>
+  );
+}

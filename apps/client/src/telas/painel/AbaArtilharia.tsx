@@ -5,7 +5,10 @@ import { useJogo } from '../../store/jogo';
 export function AbaArtilharia() {
   const estado = useJogo((s) => s.estado)!;
   const camp = campeonatoDo(estado, estado.clubeUsuarioId)!;
-  const artilheiros = calcularArtilharia(estado.partidas.filter((p) => p.campeonatoId === camp.id), 20);
+  const artilheiros = calcularArtilharia(
+    estado.partidas.filter((p) => p.campeonatoId === camp.id),
+    20,
+  );
 
   return (
     <div className="cartao">

@@ -58,9 +58,18 @@ export interface Clube {
   /** Reputação 1–100: influencia geração de elenco, torcida e finanças. */
   reputacao: number;
   cores: [string, string];
+  /** Nome feminino ("a Chapecoense"), para concordância nas notícias. */
+  feminino?: boolean;
   /** Caixa em R$. */
   caixa: number;
+  /** Nome do técnico atual. */
+  tecnico: string;
+  /** Desde quando o técnico está no cargo (marco = ano * 100 + rodada). */
+  tecnicoDesde: number;
 }
+
+/** Clube como vem do banco de dados inicial: o técnico é sorteado ao começar o jogo. */
+export type ClubeBase = Omit<Clube, 'tecnico' | 'tecnicoDesde'> & Partial<Pick<Clube, 'tecnico'>>;
 
 export interface Campeonato {
   id: string;
@@ -97,6 +106,33 @@ export interface Partida {
   eventos: EventoPartida[];
 }
 
+export type TipoNoticia =
+  | 'goleada'
+  | 'virada'
+  | 'hat-trick'
+  | 'lideranca'
+  | 'sequencia'
+  | 'lesao'
+  | 'artilharia'
+  | 'tecnico'
+  | 'contratacao'
+  | 'titulo'
+  | 'acesso'
+  | 'rebaixamento';
+
+export interface Noticia {
+  id: number;
+  ano: number;
+  /** Rodada em que aconteceu (rodadas além da última = fim de temporada). */
+  rodada: number;
+  tipo: TipoNoticia;
+  titulo: string;
+  texto: string;
+  /** Clubes envolvidos (o primeiro é o protagonista). */
+  clubeIds: string[];
+  campeonatoId?: string;
+}
+
 export type Formacao = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2';
 
 export interface Escalacao {
@@ -108,7 +144,7 @@ export interface Escalacao {
 /** Banco de dados inicial: o que é carregado ao começar um jogo novo. */
 export interface BancoDeDados {
   ano: number;
-  clubes: Clube[];
+  clubes: ClubeBase[];
   jogadores: Jogador[];
   campeonatos: Campeonato[];
 }
@@ -131,4 +167,7 @@ export interface EstadoJogo {
   escalacoes: Record<string, Escalacao>;
   /** Campeões das temporadas anteriores. */
   historico: { ano: number; campeonatoId: string; campeaoId: string }[];
+  /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */
+  noticias: Noticia[];
+  seqNoticia: number;
 }

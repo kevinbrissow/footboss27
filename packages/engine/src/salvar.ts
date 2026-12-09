@@ -1,3 +1,6 @@
+import { gerarNomePessoa } from './gerador';
+import { marco } from './noticias';
+import { Rng } from './rng';
 import { VERSAO_ESTADO } from './temporada';
 import type { EstadoJogo } from './tipos';
 
@@ -15,6 +18,17 @@ export function desserializar(texto: string): EstadoJogo {
   if (dados.versao > VERSAO_ESTADO) {
     throw new Error(`Jogo salvo em uma versão mais nova (${dados.versao}). Atualize o FootBoss.`);
   }
-  // Migrações entre versões entram aqui: if (dados.versao < 2) { ... }
-  return dados as EstadoJogo;
+  const estado = dados as EstadoJogo;
+  // v1 → v2: técnicos nos clubes e feed de notícias.
+  if (estado.versao < 2) {
+    const rng = new Rng(estado.rng ^ 0x5eed);
+    for (const c of Object.values(estado.clubes)) {
+      c.tecnico ??= c.id === estado.clubeUsuarioId ? estado.nomeTecnico : gerarNomePessoa(rng);
+      c.tecnicoDesde ??= marco(estado.ano, 0);
+    }
+    estado.noticias ??= [];
+    estado.seqNoticia ??= 1;
+    estado.versao = 2;
+  }
+  return estado;
 }

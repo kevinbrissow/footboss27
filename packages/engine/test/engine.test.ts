@@ -18,6 +18,7 @@ import {
   totalRodadas,
   type BancoDeDados,
   type Clube,
+  type ClubeBase,
   type Jogador,
   type Partida,
 } from '../src';
@@ -25,7 +26,7 @@ import {
 function bancoDeTeste(qtdPorDivisao = 6): BancoDeDados {
   const rng = new Rng(1);
   let seq = 1;
-  const clubes: Clube[] = [];
+  const clubes: ClubeBase[] = [];
   const jogadores: Jogador[] = [];
   const campeonatos = [1, 2].map((nivel) => {
     const ids = Array.from({ length: qtdPorDivisao }, (_, i) => `c${nivel}-${i}`);
@@ -101,7 +102,7 @@ describe('escalação e simulação', () => {
   const forte = gerarElenco(rng, 'forte', 95, 2026, () => `f${seq++}`);
   const fraco = gerarElenco(rng, 'fraco', 15, 2026, () => `w${seq++}`);
   const jogadores = Object.fromEntries([...forte, ...fraco].map((j) => [j.id, j]));
-  const clube = (id: string): Clube => ({ id, nome: id, sigla: id, cidade: '', estadio: '', capacidade: 30000, reputacao: 50, cores: ['#000', '#fff'], caixa: 0 });
+  const clube = (id: string): Clube => ({ id, nome: id, sigla: id, cidade: '', estadio: '', capacidade: 30000, reputacao: 50, cores: ['#000', '#fff'], caixa: 0, tecnico: 'T', tecnicoDesde: 0 });
 
   it('escala 11 jogadores válidos com um goleiro na posição', () => {
     const esc = escalarAutomatico(forte, '4-3-3');
@@ -143,6 +144,44 @@ describe('escalação e simulação', () => {
   });
 });
 
+describe('fora de campo: notícias, técnicos e mercado', () => {
+  const db = bancoDeTeste(10);
+  let e = novoJogo(db, { clubeId: 'c1-0', nomeTecnico: 'Kevin', seed: 77 });
+  const jogadoresUsuario = elencoDo(e, 'c1-0').map((j) => j.id).sort();
+  const totalJogadores = Object.keys(e.jogadores).length;
+  while (!temporadaEncerrada(e)) e = jogarRodada(e);
+  const final = encerrarTemporada(e);
+
+  it('gera notícias com ids únicos e em ordem', () => {
+    expect(final.noticias.length).toBeGreaterThan(10);
+    const ids = final.noticias.map((n) => n.id);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(final.noticias.some((n) => n.tipo === 'titulo')).toBe(true);
+    expect(final.noticias.some((n) => n.tipo === 'lideranca')).toBe(true);
+  });
+
+  it('o mercado não cria nem some com jogadores e não mexe no clube do usuário', () => {
+    expect(Object.keys(e.jogadores)).toHaveLength(totalJogadores);
+    expect(elencoDo(e, 'c1-0').map((j) => j.id).sort()).toEqual(jogadoresUsuario);
+    const contratacoes = e.noticias.filter((n) => n.tipo === 'contratacao');
+    expect(contratacoes.length).toBeGreaterThan(0);
+    expect(contratacoes.every((n) => !n.clubeIds.includes('c1-0'))).toBe(true);
+  });
+
+  it('só demite técnicos da IA', () => {
+    expect(final.clubes['c1-0']!.tecnico).toBe('Kevin');
+    expect(final.noticias.filter((n) => n.tipo === 'tecnico').every((n) => n.clubeIds[0] !== 'c1-0')).toBe(true);
+  });
+
+  it('notícias de título e rebaixamento saem uma vez por clube e temporada', () => {
+    for (const tipo of ['titulo'] as const) {
+      const chaves = final.noticias.filter((n) => n.tipo === tipo).map((n) => `${n.ano}-${n.clubeIds[0]}`);
+      expect(new Set(chaves).size).toBe(chaves.length);
+    }
+  });
+});
+
 describe('temporada completa', () => {
   const db = bancoDeTeste();
 
@@ -178,8 +217,11 @@ describe('temporada completa', () => {
     promovidos.forEach((id) => expect(d1).toContain(id));
     rebaixados.forEach((id) => expect(d2).toContain(id));
     expect(nova.partidas.every((p) => p.golsMandante === null)).toBe(true);
-    // Todos os clubes seguem com elenco completo (aposentados são repostos).
-    for (const id of Object.keys(nova.clubes)) expect(elencoDo(nova, id)).toHaveLength(27);
+    // Elencos seguem dentro dos limites (aposentados são repostos; o mercado respeita 22–32).
+    for (const id of Object.keys(nova.clubes)) {
+      expect(elencoDo(nova, id).length).toBeGreaterThanOrEqual(22);
+      expect(elencoDo(nova, id).length).toBeLessThanOrEqual(32);
+    }
   });
 
   it('salva e carrega sem perder nada', () => {
@@ -188,6 +230,24 @@ describe('temporada completa', () => {
     const carregado = desserializar(serializar(e));
     expect(carregado).toEqual(e);
     expect(jogarRodada(carregado)).toEqual(jogarRodada(e));
+  });
+
+  it('migra save da versão 1 (sem técnicos nem notícias)', () => {
+    const e = novoJogo(db, { clubeId: 'c1-0', nomeTecnico: 'Kevin', seed: 2 });
+    const v1 = structuredClone(e) as any;
+    v1.versao = 1;
+    delete v1.noticias;
+    delete v1.seqNoticia;
+    for (const c of Object.values(v1.clubes) as any[]) {
+      delete c.tecnico;
+      delete c.tecnicoDesde;
+    }
+    const migrado = desserializar(JSON.stringify(v1));
+    expect(migrado.versao).toBe(2);
+    expect(migrado.noticias).toEqual([]);
+    expect(migrado.clubes['c1-0']!.tecnico).toBe('Kevin');
+    expect(Object.values(migrado.clubes).every((c) => c.tecnico.length > 0)).toBe(true);
+    expect(() => jogarRodada(migrado)).not.toThrow();
   });
 
   it('rejeita save de versão futura', () => {

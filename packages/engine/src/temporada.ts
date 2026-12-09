@@ -1,12 +1,21 @@
 import { gerarCalendario } from './calendario';
 import { calcularClassificacao } from './classificacao';
 import { escalacaoValida, escalarAutomatico } from './escalacao';
-import { gerarJogador, limitar, salarioPara, valorDeMercado, forcaMediaPorReputacao } from './gerador';
+import { forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
+import {
+  demitirTecnicos,
+  lideresAtuais,
+  marco,
+  movimentarMercado,
+  noticiasDaRodada,
+  noticiasFimDeTemporada,
+  type LesaoRodada,
+} from './noticias';
 import { Rng } from './rng';
 import { simularPartida } from './simulacao';
 import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
 
-export const VERSAO_ESTADO = 1;
+export const VERSAO_ESTADO = 2;
 
 export interface OpcoesNovoJogo {
   clubeId: string;
@@ -27,12 +36,23 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     rng: 0,
     clubeUsuarioId: opcoes.clubeId,
     nomeTecnico: opcoes.nomeTecnico,
-    clubes: Object.fromEntries(db.clubes.map((c) => [c.id, structuredClone(c)])),
+    clubes: Object.fromEntries(
+      db.clubes.map((c) => [
+        c.id,
+        {
+          ...structuredClone(c),
+          tecnico: c.id === opcoes.clubeId ? opcoes.nomeTecnico : (c.tecnico ?? gerarNomePessoa(rng)),
+          tecnicoDesde: marco(db.ano, 0),
+        },
+      ]),
+    ),
     jogadores: Object.fromEntries(db.jogadores.map((j) => [j.id, structuredClone(j)])),
     campeonatos: structuredClone(db.campeonatos),
     partidas: [],
     escalacoes: {},
     historico: [],
+    noticias: [],
+    seqNoticia: 1,
   };
   iniciarTemporada(estado, rng);
   estado.rng = rng.estado;
@@ -84,6 +104,8 @@ export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
   const estado = structuredClone(anterior);
   const rng = new Rng(estado.rng);
   const elencos = agruparElencos(estado);
+  const lideresAntes = lideresAtuais(estado);
+  const lesoes: LesaoRodada[] = [];
 
   // 1) Ajusta escalações: IA sempre escala o melhor; usuário só é corrigido se ficou inválida.
   for (const clubeId of Object.keys(estado.clubes)) {
@@ -130,7 +152,9 @@ export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
       } else if (e.tipo === 'vermelho') {
         punicoes.push({ jogadorId: j.id, tipo: 'suspensao', rodadas: 1 });
       } else if (e.tipo === 'lesao') {
-        punicoes.push({ jogadorId: j.id, tipo: 'lesao', rodadas: rng.int(1, 6) });
+        const rodadas = rng.int(1, 6);
+        punicoes.push({ jogadorId: j.id, tipo: 'lesao', rodadas });
+        lesoes.push({ jogadorId: j.id, rodadas });
       }
     }
   }
@@ -151,6 +175,11 @@ export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
     if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
   }
 
+  // 6) Fora de campo: notícias, demissões de técnicos e mercado da IA.
+  noticiasDaRodada(estado, lideresAntes, lesoes);
+  demitirTecnicos(estado, rng);
+  movimentarMercado(estado, rng);
+
   estado.rodadaAtual++;
   estado.rng = rng.estado;
   return estado;
@@ -161,6 +190,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   if (!temporadaEncerrada(anterior)) throw new Error('A temporada ainda não terminou');
   const estado = structuredClone(anterior);
   const rng = new Rng(estado.rng);
+  noticiasFimDeTemporada(estado);
 
   // Campeões e acesso/rebaixamento entre níveis consecutivos.
   const tabelas = new Map(estado.campeonatos.map((c) => [c.id, classificacaoDe(estado, c.id).map((l) => l.clubeId)]));

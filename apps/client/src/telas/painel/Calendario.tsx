@@ -1,0 +1,59 @@
+import { campeonatoDo, type EstadoJogo } from '@footboss/engine';
+import { CalendarDays } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Escudo } from '../../components/Escudo';
+
+/** Todos os jogos do clube do usuário na temporada, com resultado ou "a jogar". */
+export function Calendario({ estado }: { estado: EstadoJogo }) {
+  const meuId = estado.clubeUsuarioId;
+  const camp = campeonatoDo(estado, meuId);
+  const lista = useRef<HTMLOListElement>(null);
+  const jogos = estado.partidas
+    .filter((p) => p.campeonatoId === camp?.id && (p.mandanteId === meuId || p.visitanteId === meuId))
+    .sort((a, b) => a.rodada - b.rodada);
+
+  // Mantém a próxima rodada visível (rolando só a lista, não a página).
+  useEffect(() => {
+    const el = lista.current;
+    const atual = el?.querySelector<HTMLElement>('.atual');
+    if (el && atual) el.scrollTop = atual.offsetTop - el.offsetTop - el.clientHeight / 2 + atual.clientHeight / 2;
+  }, [estado.rodadaAtual]);
+
+  return (
+    <div className="cartao">
+      <h2 className="com-icone">
+        <CalendarDays size={22} /> Calendário · {camp?.nome.replace('Brasileirão ', '')} {estado.ano}
+      </h2>
+      <ol className="calendario" ref={lista}>
+        {jogos.map((p) => {
+          const emCasa = p.mandanteId === meuId;
+          const adv = estado.clubes[emCasa ? p.visitanteId : p.mandanteId]!;
+          const jogado = p.golsMandante !== null;
+          const pro = emCasa ? p.golsMandante : p.golsVisitante;
+          const contra = emCasa ? p.golsVisitante : p.golsMandante;
+          const r = !jogado ? null : pro! > contra! ? 'V' : pro === contra ? 'E' : 'D';
+          return (
+            <li key={p.id} className={p.rodada === estado.rodadaAtual ? 'atual' : jogado ? 'jogado' : ''}>
+              <span className="cal-rodada">{p.rodada}ª</span>
+              <span className={`cal-mando ${emCasa ? 'casa' : 'fora'}`} title={emCasa ? 'Em casa' : 'Fora de casa'}>
+                {emCasa ? 'C' : 'F'}
+              </span>
+              <Escudo clube={adv} tamanho={22} />
+              <span className="cal-adv">{adv.nome}</span>
+              {r ? (
+                <>
+                  <span className="cal-placar">
+                    {pro} × {contra}
+                  </span>
+                  <span className={`cal-res r-${r}`}>{r}</span>
+                </>
+              ) : (
+                <span className="cal-pendente">{p.rodada === estado.rodadaAtual ? 'próximo' : '—'}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
