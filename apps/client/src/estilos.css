@@ -273,7 +273,7 @@ h2 { margin: 0 0 12px; font-size: 1.6rem; }
 .adversario div { display: grid; }
 .adversario strong { font-family: var(--titulo); font-weight: 400; font-size: 1.4rem; }
 .tag-classico { font-family: system-ui, sans-serif; font-size: 0.7rem; font-weight: 800; background: #b91c1c; padding: 2px 6px; border-radius: 4px; vertical-align: 3px; }
-.pre-jogo footer { margin-top: 14px; align-items: center; justify-content: flex-end; }
+.pre-jogo footer { margin: 14px -20px -20px; padding: 12px 20px; align-items: center; justify-content: flex-end; position: sticky; bottom: -20px; background: #0b130e; border-top: 1px solid var(--borda); z-index: 2; }
 .aviso { color: #facc15; margin-right: auto; }
 
 /* ---------- editor de escalação ---------- */
@@ -405,3 +405,14 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .energia-em-campo .nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .energia-em-campo small { color: var(--texto-suave); font-size: 0.72rem; }
 .lance-cansaco { border-left: 3px solid #f97316; }
+
+/* Escalação durante o jogo: lesionado em campo e o que cada um fez */
+.vaga .cruz-lesao { position: absolute; top: -6px; right: 22px; width: 22px; height: 22px; border-radius: 50%; background: #dc2626; color: #fff; font-weight: 900; font-size: 0.9rem; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; animation: pulsar 1s ease-in-out infinite; }
+@keyframes pulsar { 50% { transform: scale(1.15); } }
+.vaga .marcas-jogo { position: absolute; top: -8px; left: 18px; font-size: 0.8rem; letter-spacing: -2px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.reserva .marcas-jogo { font-size: 0.8rem; letter-spacing: -2px; }
+.aviso-bloco { white-space: pre-line; }
+.nome-time { background: none; border: none; color: inherit; font-family: var(--titulo); font-weight: 400; font-size: 1.8rem; cursor: pointer; padding: 0 6px; border-bottom: 2px dashed rgba(255, 255, 255, 0.35); }
+.nome-time:hover { border-bottom-color: #fff; }
+.fora-do-jogo { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 0.85rem; color: var(--texto-suave); }
+.fora-do-jogo .saiu { background: rgba(255, 255, 255, 0.07); border-radius: 4px; padding: 2px 8px; color: #e5e7eb; }

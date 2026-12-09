@@ -44,6 +44,10 @@ export function Configuracoes({ onFechar }: { onFechar: () => void }) {
             <input type="checkbox" checked={cfg.somBotoes} onChange={(e) => config.mudar({ somBotoes: e.target.checked })} />
             Som de clique nos botões
           </label>
+          <label className="opcao-check">
+            <input type="checkbox" checked={cfg.somPartida} onChange={(e) => config.mudar({ somPartida: e.target.checked })} />
+            Apito e grito de gol nas partidas
+          </label>
         </fieldset>
 
         <footer className="acoes">

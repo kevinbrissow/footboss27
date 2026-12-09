@@ -53,6 +53,15 @@ export interface LadoAoVivo {
   gols: number;
   /** Controlado pelo usuário (a IA não substitui por ele). */
   controlado: boolean;
+  /** Lesionados ainda em campo esperando o técnico (só times controlados). */
+  lesionados: string[];
+}
+
+/** Algo que para o jogo até o técnico humano mexer no time. */
+export interface Parada {
+  motivo: 'lesao' | 'expulsao';
+  jogadorId: string;
+  clubeId: string;
 }
 
 export interface PartidaAoVivo {
@@ -80,8 +89,8 @@ export interface RodadaAoVivo {
   rng: number;
   /** Energia de cada jogador dos times em campo nesta rodada (0–100). */
   energia: Record<string, number>;
-  /** O jogo do usuário pede uma parada (ex.: jogador lesionado). */
-  parada: { motivo: 'lesao'; jogadorId: string; clubeId: string } | null;
+  /** Lesões e expulsões nos times dos usuários: o jogo para até eles ajustarem. */
+  paradas: Parada[];
 }
 
 // ------------------------------------------------------------------ início
@@ -121,6 +130,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
       amarelos: {},
       gols: 0,
       controlado: controlados.has(clubeId),
+      lesionados: [],
     };
   };
 
@@ -154,7 +164,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
         .flatMap((p) => [...(elencos.get(p.mandante.clubeId) ?? []), ...(elencos.get(p.visitante.clubeId) ?? [])])
         .map((j) => [j.id, j.energia ?? 100]),
     ),
-    parada: null,
+    paradas: [],
   };
   return ao;
 }
@@ -223,7 +233,7 @@ function narrar(p: PartidaAoVivo, ao: RodadaAoVivo, tipo: TipoLance, texto: stri
 const emCampo = (l: LadoAoVivo, estado: EstadoJogo): { j: Jogador; pos: Posicao; i: number }[] =>
   l.esc.titulares.flatMap((id, i) => {
     const j = estado.jogadores[id];
-    return j ? [{ j, pos: FORMACOES[l.esc.formacao][i]!, i }] : [];
+    return j && !l.lesionados.includes(id) ? [{ j, pos: FORMACOES[l.esc.formacao][i]!, i }] : [];
   });
 
 function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng: Rng) {
@@ -270,6 +280,7 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       if (n >= 2) {
         evento({ tipo: 'vermelho', jogadorId: x.j.id });
         retirar(l, x.j.id, true);
+        if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
         narrar(p, ao, 'vermelho', `Segundo amarelo para ${x.j.nome}! Está expulso e o ${nome(l)} fica com um a menos.`, l.clubeId);
       } else {
         narrar(p, ao, 'amarelo', rng.pick(AMARELOS).replace('{j}', x.j.nome).replace('{t}', nome(l)), l.clubeId);
@@ -278,6 +289,7 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       const x = rng.pick(linha);
       evento({ tipo: 'vermelho', jogadorId: x.j.id });
       retirar(l, x.j.id, true);
+      if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
       narrar(p, ao, 'vermelho', `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`, l.clubeId);
     }
 
@@ -299,8 +311,9 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       evento({ tipo: 'lesao', jogadorId: x.j.id });
       narrar(p, ao, 'lesao', `${x.j.nome} sente uma lesão e não tem condições de continuar.`, l.clubeId);
       if (l.controlado) {
-        retirar(l, x.j.id, false);
-        ao.parada ??= { motivo: 'lesao', jogadorId: x.j.id, clubeId: l.clubeId };
+        // Fica caído em campo (com o "+") até o técnico decidir quem entra.
+        l.lesionados.push(x.j.id);
+        ao.paradas.push({ motivo: 'lesao', jogadorId: x.j.id, clubeId: l.clubeId });
       } else if (!substituirIA(p, ao, l, estado, x.i)) {
         retirar(l, x.j.id, false);
       }
@@ -403,6 +416,8 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   const l = ladoDe(ao, clubeId);
   const p = ao.partidas.find((x) => x.mandante === l || x.visitante === l);
   if (!l || !p) return { ok: false, erro: 'Seu time não joga nesta rodada.' };
+  // Lesionado que não foi trocado sai de campo e o time fica com um a menos.
+  nova = { ...nova, titulares: nova.titulares.map((id) => (l.lesionados.includes(id) ? '' : id)) };
   const ids = nova.titulares.filter(Boolean);
   if (new Set(ids).size !== ids.length) return { ok: false, erro: 'Jogador repetido na escalação.' };
   if (ids.length > maximoEmCampo(l)) return { ok: false, erro: `Com ${l.expulsos.length} expulso(s), só ${maximoEmCampo(l)} podem estar em campo.` };
@@ -434,7 +449,8 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
     const partes = [esquemaMudou && `passa a jogar no ${nova.formacao}`, posturaMudou && `adota postura ${ESTILOS[nova.estilo ?? 'equilibrado'].nome.toLowerCase()}`].filter(Boolean);
     narrar(p, ao, 'tatica', `O técnico ${estado.clubes[clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[clubeId]!.nome} mexe no time: ${partes.join(' e ')}.`, clubeId);
   }
-  if (ao.parada?.clubeId === clubeId) ao.parada = null;
+  l.lesionados = [];
+  ao.paradas = ao.paradas.filter((x) => x.clubeId !== clubeId);
   return { ok: true };
 }
 

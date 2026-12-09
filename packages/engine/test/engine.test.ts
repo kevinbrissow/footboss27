@@ -275,11 +275,35 @@ describe('partida ao vivo', () => {
   const db = bancoDeTeste(10);
   const inicio = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'Kevin' }], seed: 44 });
 
+  it('lesionado do usuário fica em campo até ser trocado; se não for, o time fica com um a menos', () => {
+    const ao = iniciarRodada(inicio, { usuarioIds: ['c1-0'] });
+    avancarMinuto(ao, inicio);
+    const lado = ladoDe(ao, 'c1-0')!;
+    const caido = lado.esc.titulares[5]!;
+    lado.lesionados.push(caido);
+    ao.paradas.push({ motivo: 'lesao', jogadorId: caido, clubeId: 'c1-0' });
+
+    // Trocado por um reserva: conta como substituição.
+    const reserva = reservasDoLado(ao, 'c1-0', inicio)[0]!;
+    const troca = { ...lado.esc, titulares: lado.esc.titulares.map((id) => (id === caido ? reserva.id : id)) };
+    const copia = structuredClone(ao);
+    expect(alterarEscalacao(copia, inicio, 'c1-0', troca).ok).toBe(true);
+    expect(ladoDe(copia, 'c1-0')!.substituicoes).toBe(1);
+    expect(copia.paradas).toEqual([]);
+
+    // Sem troca: sai de campo, ninguém entra.
+    expect(alterarEscalacao(ao, inicio, 'c1-0', lado.esc).ok).toBe(true);
+    expect(lado.esc.titulares.filter(Boolean)).toHaveLength(10);
+    expect(lado.sairam).toContain(caido);
+    expect(lado.substituicoes).toBe(0);
+    expect(lado.lesionados).toEqual([]);
+  });
+
   it('para no intervalo, narra só o jogo do usuário e aceita substituições', () => {
     const ao = iniciarRodada(inicio, { usuarioIds: ['c1-0'] });
     while (ao.fase !== 'intervalo') {
       avancarMinuto(ao, inicio);
-      ao.parada = null;
+      for (const x of ao.paradas) alterarEscalacao(ao, inicio, x.clubeId, ladoDe(ao, x.clubeId)!.esc);
     }
     expect(ao.minuto).toBeGreaterThanOrEqual(45);
     const meu = ao.partidas.find((p) => p.narrar)!;

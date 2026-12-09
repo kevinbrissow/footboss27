@@ -14,10 +14,12 @@ export interface Config {
   velocidade: Velocidade;
   /** Som de clique nos botões. */
   somBotoes: boolean;
+  /** Apito e grito de gol nas partidas. */
+  somPartida: boolean;
 }
 
 const CHAVE = 'footboss:config';
-const PADRAO: Config = { velocidade: 'normal', somBotoes: true };
+const PADRAO: Config = { velocidade: 'normal', somBotoes: true, somPartida: true };
 
 function ler(): Config {
   try {
@@ -25,6 +27,7 @@ function ler(): Config {
     return {
       velocidade: salvo.velocidade && salvo.velocidade in VELOCIDADES ? salvo.velocidade : PADRAO.velocidade,
       somBotoes: salvo.somBotoes ?? PADRAO.somBotoes,
+      somPartida: salvo.somPartida ?? PADRAO.somPartida,
     };
   } catch {
     return PADRAO;

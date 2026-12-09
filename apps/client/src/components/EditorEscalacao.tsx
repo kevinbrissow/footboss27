@@ -59,6 +59,10 @@ export interface ModoPartida {
   reorganizar: (formacao: Formacao) => Escalacao;
   /** Energia de cada jogador neste momento do jogo. */
   energia: Record<string, number>;
+  /** Machucados ainda em campo, esperando substituição (aparecem com ✚). */
+  lesionados: string[];
+  /** Ícones do que cada um fez no jogo (⚽ 🟨 🟥 ✚). */
+  marcas: Record<string, string>;
 }
 
 /** Barrinha de energia (verde → amarelo → vermelho). */
@@ -236,12 +240,14 @@ export function EditorEscalacao({
               <button
                 key={i}
                 data-vaga={i}
-                className={`vaga${marcado(o)}${j && !disponivel(j) ? ' fora' : ''}`}
+                className={`vaga${marcado(o)}${j && (!disponivel(j) || partida?.lesionados.includes(j.id)) ? ' fora' : ''}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onPointerDown={iniciar(o)}
                 title={j ? `${j.nome} — ${pos} (força ${j.forca}, energia ${Math.round(energiaDe(j))}%)` : pos}
               >
                 <span className={`bola ${j ? classeEncaixe(j, pos) : ''}`}>{j ? Math.round(rendimento(j, pos)) : '?'}</span>
+                {j && partida?.lesionados.includes(j.id) && <span className="cruz-lesao" title="Lesionado: troque por um reserva">✚</span>}
+                {j && partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
                 <span className="nome-vaga">{j ? apelido(j.nome) : 'vazio'}</span>
                 {j && <BarraEnergia valor={energiaDe(j)} />}
                 <span className="pos-vaga">{pos}</span>
@@ -265,6 +271,7 @@ export function EditorEscalacao({
                 >
                   <span className="pos">{j.posicao}</span>
                   <span className="nome">{j.nome}</span>
+                  {partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
                   {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
                   {j.suspensao > 0 && <span className="situacao">🟥</span>}
                   <BarraEnergia valor={energiaDe(j)} comNumero />

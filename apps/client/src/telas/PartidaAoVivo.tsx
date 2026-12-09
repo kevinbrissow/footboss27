@@ -11,29 +11,30 @@ import {
   type Lance,
   type PartidaAoVivo as Jogo,
   type RodadaAoVivo,
-} from "@footboss/engine";
-import { ArrowRight, Pause, Play, Repeat } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BarraEnergia, EditorEscalacao } from "../components/EditorEscalacao";
-import { Escudo } from "../components/Escudo";
-import { config, VELOCIDADES, type Velocidade } from "../lib/config";
-import { numero } from "../lib/formato";
-import { useJogo } from "../store/jogo";
+} from '@footboss/engine';
+import { ArrowRight, Pause, Play, Repeat } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BarraEnergia, EditorEscalacao } from '../components/EditorEscalacao';
+import { Escudo } from '../components/Escudo';
+import { config, VELOCIDADES, type Velocidade } from '../lib/config';
+import { numero } from '../lib/formato';
+import { apito, gritoDeGol } from '../lib/sons';
+import { useJogo } from '../store/jogo';
 
-const ICONE: Record<Lance["tipo"], string> = {
-  inicio: "📣",
-  gol: "⚽",
-  amarelo: "🟨",
-  vermelho: "🟥",
-  lesao: "✚",
-  substituicao: "🔄",
-  tatica: "📋",
-  chance: "💨",
-  defesa: "🧤",
-  trave: "🥅",
-  intervalo: "⏱️",
-  cansaco: "🥵",
-  fim: "🏁",
+const ICONE: Record<Lance['tipo'], string> = {
+  inicio: '📣',
+  gol: '⚽',
+  amarelo: '🟨',
+  vermelho: '🟥',
+  lesao: '✚',
+  substituicao: '🔄',
+  tatica: '📋',
+  chance: '💨',
+  defesa: '🧤',
+  trave: '🥅',
+  intervalo: '⏱️',
+  cansaco: '🥵',
+  fim: '🏁',
 };
 
 /** A rodada ao vivo: placar, relógio, narração e os outros jogos da divisão. */
@@ -57,18 +58,14 @@ export function PartidaAoVivo() {
   });
   // No intervalo, cada técnico faz as suas alterações, um de cada vez.
   const [prontosIntervalo, setProntosIntervalo] = useState<string[]>([]);
-  const meuJogo = ao.partidas.find(
-    (p) =>
-      p.mandante.clubeId === assistindo || p.visitante.clubeId === assistindo,
-  )!;
+  const meuJogo = ao.partidas.find((p) => p.mandante.clubeId === assistindo || p.visitante.clubeId === assistindo)!;
   const camp = campeonatoDo(estado, assistindo)!;
   const tempo = tempoDeJogo(ao);
-  const tecnicoDe = (clubeId: string) =>
-    estado.tecnicos.find((t) => !t.demissao && t.clubeId === clubeId)?.nome;
+  const tecnicoDe = (clubeId: string) => estado.tecnicos.find((t) => !t.demissao && t.clubeId === clubeId)?.nome;
 
   // Intervalo e lesão abrem as alterações automaticamente.
-  const intervalo = ao.fase === "intervalo";
-  const parada = ao.parada;
+  const intervalo = ao.fase === 'intervalo';
+  const parada = ao.paradas[0];
   const alvo = intervalo
     ? controlados.find((c) => !prontosIntervalo.includes(c))
     : parada
@@ -77,14 +74,11 @@ export function PartidaAoVivo() {
         ? assistindo
         : undefined;
   const abrir = !!alvo;
-  const rodando = !pausado && !abrir && ao.fase !== "fim";
+  const rodando = !pausado && !abrir && ao.fase !== 'fim';
 
   useEffect(() => {
     if (!rodando) return;
-    const id = window.setInterval(
-      avancarMinuto,
-      VELOCIDADES[cfg.velocidade].msPorMinuto,
-    );
+    const id = window.setInterval(avancarMinuto, VELOCIDADES[cfg.velocidade].msPorMinuto);
     return () => window.clearInterval(id);
   }, [rodando, cfg.velocidade, avancarMinuto]);
 
@@ -93,14 +87,32 @@ export function PartidaAoVivo() {
   abrirRef.current = abrir;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || e.repeat) return;
-      if ((e.target as HTMLElement).closest("input, select, textarea")) return;
+      if ((e.code !== 'Space' && e.code !== 'Enter' && e.code !== 'NumpadEnter') || e.repeat) return;
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return;
       e.preventDefault();
-      if (!abrirRef.current && ao.fase !== "fim") setAlteracoes(true);
+      if (!abrirRef.current && ao.fase !== 'fim') setAlteracoes(true);
     };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
   }, [ao.fase]);
+
+  // Sons: apito no início, no intervalo e no fim; grito da torcida a cada gol do jogo assistido.
+  const faseAnterior = useRef(ao.fase);
+  useEffect(() => {
+    const antes = faseAnterior.current;
+    faseAnterior.current = ao.fase;
+    if (antes === ao.fase) return;
+    if (ao.fase === 'primeiro' || (antes === 'intervalo' && ao.fase === 'segundo')) apito('inicio');
+    else if (ao.fase === 'intervalo') apito('intervalo');
+    else if (ao.fase === 'fim') apito('fim');
+  }, [ao.fase]);
+  const golsAssistidos = meuJogo.mandante.gols + meuJogo.visitante.gols;
+  const golsAntes = useRef({ jogo: meuJogo.partidaId, gols: golsAssistidos });
+  useEffect(() => {
+    const g = golsAntes.current;
+    golsAntes.current = { jogo: meuJogo.partidaId, gols: golsAssistidos };
+    if (g.jogo === meuJogo.partidaId && golsAssistidos > g.gols) gritoDeGol();
+  }, [golsAssistidos, meuJogo.partidaId]);
 
   const continuar = async () => {
     setEncerrando(true);
@@ -109,32 +121,29 @@ export function PartidaAoVivo() {
 
   return (
     <div className="painel partida-ao-vivo">
-      <Placar estado={estado} ao={ao} jogo={meuJogo} />
+      <Placar
+        estado={estado}
+        ao={ao}
+        jogo={meuJogo}
+        onTime={(clubeId) => {
+          if (ao.fase === 'fim' || abrir || !controlados.includes(clubeId)) return;
+          setAssistindo(clubeId);
+          setAlteracoes(true);
+        }}
+        controlados={controlados}
+      />
 
       <div className="controles-partida">
-        {ao.fase === "fim" ? (
-          <button
-            className="botao primario grande"
-            disabled={encerrando}
-            onClick={() => void continuar()}
-          >
+        {ao.fase === 'fim' ? (
+          <button className="botao primario grande" disabled={encerrando} onClick={() => void continuar()}>
             CONTINUAR <ArrowRight size={22} />
           </button>
         ) : (
           <>
-            <button
-              className="botao"
-              onClick={() => setPausado((p) => !p)}
-              disabled={abrir}
-            >
-              {pausado ? <Play size={18} /> : <Pause size={18} />}{" "}
-              {pausado ? "Continuar" : "Pausar"}
+            <button className="botao" onClick={() => setPausado((p) => !p)} disabled={abrir}>
+              {pausado ? <Play size={18} /> : <Pause size={18} />} {pausado ? 'Continuar' : 'Pausar'}
             </button>
-            <button
-              className="botao primario"
-              onClick={() => setAlteracoes(true)}
-              disabled={abrir}
-            >
+            <button className="botao primario" onClick={() => setAlteracoes(true)} disabled={abrir}>
               <Repeat size={18} /> Alterações <kbd>Espaço</kbd>
             </button>
           </>
@@ -142,11 +151,7 @@ export function PartidaAoVivo() {
         {controlados.length > 1 && (
           <nav className="seletor-tecnicos" aria-label="Jogo assistido">
             {controlados.map((c) => (
-              <button
-                key={c}
-                className={c === assistindo ? "ativa" : ""}
-                onClick={() => setAssistindo(c)}
-              >
+              <button key={c} className={c === assistindo ? 'ativa' : ''} onClick={() => setAssistindo(c)}>
                 <Escudo clube={estado.clubes[c]!} tamanho={22} />
                 {tecnicoDe(c)}
               </button>
@@ -158,9 +163,7 @@ export function PartidaAoVivo() {
           <select
             className="campo"
             value={cfg.velocidade}
-            onChange={(e) =>
-              config.mudar({ velocidade: e.target.value as Velocidade })
-            }
+            onChange={(e) => config.mudar({ velocidade: e.target.value as Velocidade })}
           >
             {(Object.keys(VELOCIDADES) as Velocidade[]).map((v) => (
               <option key={v} value={v}>
@@ -176,18 +179,13 @@ export function PartidaAoVivo() {
           <h2>Narração</h2>
           <ol className="narracao">
             {[...meuJogo.lances].reverse().map((l, i) => (
-              <li
-                key={meuJogo.lances.length - i}
-                className={`lance lance-${l.tipo}${l.clubeId === assistindo ? " meu" : ""}`}
-              >
+              <li key={meuJogo.lances.length - i} className={`lance lance-${l.tipo}${l.clubeId === assistindo ? ' meu' : ''}`}>
                 <span className="quando">{l.quando}</span>
                 <span className="icone-lance">{ICONE[l.tipo]}</span>
                 <span>{l.texto}</span>
               </li>
             ))}
-            {meuJogo.lances.length === 0 && (
-              <li className="vazio">O jogo vai começar…</li>
-            )}
+            {meuJogo.lances.length === 0 && <li className="vazio">O jogo vai começar…</li>}
           </ol>
         </div>
 
@@ -203,16 +201,7 @@ export function PartidaAoVivo() {
               {ao.partidas
                 .filter((p) => p.campeonatoId === camp.id)
                 .map((p) => (
-                  <li
-                    key={p.partidaId}
-                    className={
-                      p === meuJogo
-                        ? "destaque"
-                        : golRecente(p, ao)
-                          ? "gol-agora"
-                          : ""
-                    }
-                  >
+                  <li key={p.partidaId} className={p === meuJogo ? 'destaque' : golRecente(p, ao) ? 'gol-agora' : ''}>
                     <PlacarLinha estado={estado} jogo={p} />
                   </li>
                 ))}
@@ -221,25 +210,29 @@ export function PartidaAoVivo() {
         </div>
       </div>
 
-      {alvo && ao.fase !== "fim" && (
+      {alvo && ao.fase !== 'fim' && (
         <Alteracoes
           key={alvo}
           estado={estado}
           ao={ao}
           clubeId={alvo}
-          titulo={`${intervalo ? "Intervalo" : parada ? "Jogador lesionado" : `Alterações · ${tempo.texto}`}${controlados.length > 1 ? ` · ${tecnicoDe(alvo)} (${estado.clubes[alvo]!.nome})` : ""}`}
+          titulo={`${intervalo ? 'Intervalo' : parada ? (parada.motivo === 'lesao' ? 'Jogador lesionado' : 'Expulsão') : `Alterações · ${tempo.texto}`}${controlados.length > 1 ? ` · ${tecnicoDe(alvo)} (${estado.clubes[alvo]!.nome})` : ''}`}
           aviso={
-            parada
-              ? `${estado.jogadores[parada.jogadorId]?.nome} saiu lesionado. Coloque alguém na vaga ou siga com um a menos.`
-              : undefined
+            ao.paradas
+              .filter((x) => x.clubeId === alvo)
+              .map((x) =>
+                x.motivo === 'lesao'
+                  ? `✚ ${estado.jogadores[x.jogadorId]?.nome} se machucou e está marcado com ✚ no campo. Arraste um reserva para cima dele para substituir; se voltar sem trocar, o time fica com um a menos.`
+                  : `🟥 ${estado.jogadores[x.jogadorId]?.nome} foi expulso. Ajuste o time: agora são só ${maximoEmCampo(ladoDe(ao, alvo)!)} em campo.`,
+              )
+              .join('\n') || undefined
           }
           rotuloVoltar={
             intervalo
-              ? controlados.filter((c) => !prontosIntervalo.includes(c))
-                  .length > 1
-                ? "PRÓXIMO TÉCNICO"
-                : "COMEÇAR 2º TEMPO"
-              : "VOLTAR AO JOGO"
+              ? controlados.filter((c) => !prontosIntervalo.includes(c)).length > 1
+                ? 'PRÓXIMO TÉCNICO'
+                : 'COMEÇAR 2º TEMPO'
+              : 'VOLTAR AO JOGO'
           }
           onVoltar={() => {
             setAlteracoes(false);
@@ -258,16 +251,40 @@ export function PartidaAoVivo() {
   );
 }
 
+/** Quem já saiu: substituídos, lesionados e expulsos. */
+function ForaDoJogo({ estado, ao, clubeId }: { estado: EstadoJogo; ao: RodadaAoVivo; clubeId: string }) {
+  const lado = ladoDe(ao, clubeId);
+  const jogo = ao.partidas.find((p) => p.mandante.clubeId === clubeId || p.visitante.clubeId === clubeId);
+  if (!lado || !jogo || lado.sairam.length === 0) return null;
+  const marcas = marcasDoJogo(ao, clubeId);
+  const lesionou = new Set(jogo.eventos.filter((e) => e.tipo === 'lesao' && e.clubeId === clubeId).map((e) => e.jogadorId));
+  return (
+    <p className="fora-do-jogo">
+      <span>Saíram:</span>
+      {lado.sairam.map((id) => (
+        <span key={id} className="saiu">
+          {estado.jogadores[id]?.nome} {marcas[id]}
+          {lesionou.has(id) ? ' ✚ lesionado' : lado.expulsos.includes(id) ? ' expulso' : ' substituído'}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** O que cada jogador já fez no jogo: gols, cartões e lesão. */
+function marcasDoJogo(ao: RodadaAoVivo, clubeId: string): Record<string, string> {
+  const jogo = ao.partidas.find((p) => p.mandante.clubeId === clubeId || p.visitante.clubeId === clubeId);
+  const marcas: Record<string, string> = {};
+  for (const e of jogo?.eventos ?? []) {
+    if (e.clubeId !== clubeId) continue;
+    const icone = e.tipo === 'gol' ? '⚽' : e.tipo === 'amarelo' ? '🟨' : e.tipo === 'vermelho' ? '🟥' : '';
+    if (icone) marcas[e.jogadorId] = (marcas[e.jogadorId] ?? '') + icone;
+  }
+  return marcas;
+}
+
 /** Energia de quem está em campo, do mais cansado para o mais inteiro. */
-function EnergiaEmCampo({
-  estado,
-  ao,
-  clubeId,
-}: {
-  estado: EstadoJogo;
-  ao: RodadaAoVivo;
-  clubeId: string;
-}) {
+function EnergiaEmCampo({ estado, ao, clubeId }: { estado: EstadoJogo; ao: RodadaAoVivo; clubeId: string }) {
   const lado = ladoDe(ao, clubeId);
   if (!lado) return null;
   const em = lado.esc.titulares
@@ -292,62 +309,63 @@ function EnergiaEmCampo({
 }
 
 function golRecente(p: Jogo, ao: RodadaAoVivo) {
-  const ultimo = [...p.eventos].reverse().find((e) => e.tipo === "gol");
+  const ultimo = [...p.eventos].reverse().find((e) => e.tipo === 'gol');
   if (!ultimo) return false;
   const agora = tempoDeJogo(ao).minuto;
-  return (
-    ao.fase !== "intervalo" &&
-    ao.fase !== "fim" &&
-    agora - ultimo.minuto <= 2 &&
-    agora >= ultimo.minuto
-  );
+  return ao.fase !== 'intervalo' && ao.fase !== 'fim' && agora - ultimo.minuto <= 2 && agora >= ultimo.minuto;
 }
 
 function Placar({
   estado,
   ao,
   jogo,
+  onTime,
+  controlados,
 }: {
   estado: EstadoJogo;
   ao: RodadaAoVivo;
   jogo: Jogo;
+  onTime: (clubeId: string) => void;
+  controlados: string[];
 }) {
+  const nomeTime = (c: { id: string; nome: string }) =>
+    controlados.includes(c.id) && ao.fase !== 'fim' ? (
+      <button className="nome-time" onClick={() => onTime(c.id)} title="Abrir a escalação e fazer alterações">
+        {c.nome}
+      </button>
+    ) : (
+      <strong>{c.nome}</strong>
+    );
   const m = estado.clubes[jogo.mandante.clubeId]!;
   const v = estado.clubes[jogo.visitante.clubeId]!;
   const tempo = tempoDeJogo(ao);
   const autores = (clubeId: string) =>
     jogo.eventos
-      .filter((e) => e.tipo === "gol" && e.clubeId === clubeId)
-      .map(
-        (e) =>
-          `${estado.jogadores[e.jogadorId]?.nome ?? "—"} ${e.minuto}'${e.acrescimo ? `+${e.acrescimo}` : ""}`,
-      );
-  const expulsos = (n: number) =>
-    n > 0 ? <span className="expulsos">{"🟥".repeat(n)}</span> : null;
+      .filter((e) => e.tipo === 'gol' && e.clubeId === clubeId)
+      .map((e) => `${estado.jogadores[e.jogadorId]?.nome ?? '—'} ${e.minuto}'${e.acrescimo ? `+${e.acrescimo}` : ''}`);
+  const expulsos = (n: number) => (n > 0 ? <span className="expulsos">{'🟥'.repeat(n)}</span> : null);
   return (
     <div className="cartao placar-ao-vivo">
       <div className="time-placar">
         <Escudo clube={m} tamanho={80} />
-        <strong>{m.nome}</strong>
+        {nomeTime(m)}
         {expulsos(jogo.mandante.expulsos.length)}
-        <small>{autores(m.id).join(" · ")}</small>
+        <small>{autores(m.id).join(' · ')}</small>
       </div>
       <div className="centro-placar">
         <span className="gols">
           {jogo.mandante.gols} <i>×</i> {jogo.visitante.gols}
         </span>
-        <span className={`relogio${ao.fase === "fim" ? " fim" : ""}`}>
-          {ao.fase === "pre" ? "0'" : tempo.texto}
-        </span>
+        <span className={`relogio${ao.fase === 'fim' ? ' fim' : ''}`}>{ao.fase === 'pre' ? "0'" : tempo.texto}</span>
         <small>
           {m.estadio} · {numero(jogo.publico)} torcedores
         </small>
       </div>
       <div className="time-placar">
         <Escudo clube={v} tamanho={80} />
-        <strong>{v.nome}</strong>
+        {nomeTime(v)}
         {expulsos(jogo.visitante.expulsos.length)}
-        <small>{autores(v.id).join(" · ")}</small>
+        <small>{autores(v.id).join(' · ')}</small>
       </div>
     </div>
   );
@@ -390,13 +408,11 @@ function Alteracoes({
   const lado = ladoDe(ao, meuId)!;
   const [esc, setEsc] = useState<Escalacao>(() => structuredClone(lado.esc));
   const [erro, setErro] = useState<string | null>(null);
-  const [emCampoAntes] = useState(
-    () => new Set(lado.esc.titulares.filter(Boolean)),
-  );
+  const [emCampoAntes] = useState(() => new Set(lado.esc.titulares.filter(Boolean)));
 
   const voltar = () => {
     const r = alterarNoJogo(meuId, esc);
-    if (!r.ok) return setErro(r.erro ?? "Alteração inválida");
+    if (!r.ok) return setErro(r.erro ?? 'Alteração inválida');
     onVoltar();
   };
 
@@ -405,13 +421,13 @@ function Alteracoes({
   voltarRef.current = voltar;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.code !== "Space" && e.code !== "Enter") return;
-      if ((e.target as HTMLElement).closest("input, select, textarea")) return;
+      if (e.code !== 'Space' && e.code !== 'Enter') return;
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return;
       e.preventDefault();
       if (!e.repeat) voltarRef.current();
     };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
   }, []);
 
   return (
@@ -421,13 +437,13 @@ function Alteracoes({
           <div>
             <small>
               Substituições feitas: {lado.substituicoes}/{MAX_SUBSTITUICOES}
-              {lado.expulsos.length > 0 &&
-                ` · ${lado.expulsos.length} expulso(s)`}
+              {lado.expulsos.length > 0 && ` · ${lado.expulsos.length} expulso(s)`}
             </small>
             <h2>{titulo}</h2>
           </div>
         </header>
         {aviso && <p className="aviso-bloco">{aviso}</p>}
+        <ForaDoJogo estado={estado} ao={ao} clubeId={meuId} />
         <EditorEscalacao
           estado={estado}
           clubeId={meuId}
@@ -443,6 +459,8 @@ function Alteracoes({
             substituicoesRestantes: MAX_SUBSTITUICOES - lado.substituicoes,
             reorganizar: (f) => reorganizarEmCampo(esc, f, estado),
             energia: ao.energia,
+            lesionados: lado.lesionados,
+            marcas: marcasDoJogo(ao, meuId),
           }}
         />
         <footer className="acoes">
