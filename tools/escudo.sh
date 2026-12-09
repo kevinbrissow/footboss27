@@ -11,8 +11,9 @@ CONTORNO="${CONTORNO:-0}"  # 1 = contorno branco, para escudos escuros sem borda
 
 while [ $# -ge 2 ]; do
   entrada="$1"; id="$2"; shift 2
-  alpha_canto=$(convert "$entrada" -alpha set -format '%[fx:p{0,0}.a]' info:)
-  if [ "$alpha_canto" = "0" ]; then
+  # Imagem que já tem transparência (não é totalmente opaca) não precisa remover fundo.
+  opaca=$(identify -format '%[opaque]' "$entrada" | head -c 5)
+  if [ "$opaca" = "False" ]; then
     # Já tem fundo transparente: só corta e redimensiona.
     convert "$entrada" -alpha set -trim +repage -resize '512x512>' -quality 90 "$DESTINO/$id.webp"
   else
