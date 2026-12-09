@@ -12,6 +12,19 @@ npm test           # testes do motor e dos dados
 npm run build      # build de produção (apps/client/dist)
 ```
 
+## Escudos
+
+Coloque o escudo em `apps/client/src/assets/clubes/<id-do-clube>.webp` (ids em
+`packages/data/src/clubes.ts`). Para padronizar uma imagem qualquer (remove fundo
+liso, corta sobras e limita a 512×512):
+
+```bash
+tools/escudo.sh ~/Downloads/santa.png santa-cruz
+CONTORNO=1 tools/escudo.sh escudo-escuro.png athletico-pr   # contorno branco para escudos escuros
+```
+
+Clube sem escudo aparece com um distintivo nas cores do clube e a sigla.
+
 ## Arquitetura
 
 ```
