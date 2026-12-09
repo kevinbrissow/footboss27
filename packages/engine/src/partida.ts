@@ -1,0 +1,449 @@
+import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
+import { Rng } from './rng';
+import { golsEsperados } from './simulacao';
+import { SETOR_DA_POSICAO, type Escalacao, type EstadoJogo, type EventoPartida, type Jogador, type Posicao } from './tipos';
+
+/**
+ * Partida minuto a minuto, como no Brasfoot: o placar e os lances aparecem ao
+ * longo dos 90 minutos, o jogo para no intervalo e o técnico pode substituir,
+ * mudar o esquema e a postura durante a partida.
+ *
+ * O mesmo motor roda a rodada inteira (todos os jogos de todas as divisões);
+ * `jogarRodada` simplesmente o executa do início ao fim sem pausas.
+ */
+
+export const MAX_SUBSTITUICOES = 5;
+
+export type TipoLance =
+  | 'inicio'
+  | 'gol'
+  | 'amarelo'
+  | 'vermelho'
+  | 'lesao'
+  | 'substituicao'
+  | 'tatica'
+  | 'chance'
+  | 'defesa'
+  | 'trave'
+  | 'intervalo'
+  | 'fim';
+
+export interface Lance {
+  /** Texto do minuto, ex.: "37'" ou "45+2'". */
+  quando: string;
+  tipo: TipoLance;
+  texto: string;
+  clubeId?: string;
+}
+
+export interface LadoAoVivo {
+  clubeId: string;
+  /** Escalação em campo agora (vagas vazias = ''). */
+  esc: Escalacao;
+  /** Escalação com que o time começou (é a que fica salva para a próxima rodada). */
+  escInicial: Escalacao;
+  /** Saíram do jogo (substituídos, expulsos ou lesionados): não voltam. */
+  sairam: string[];
+  expulsos: string[];
+  substituicoes: number;
+  amarelos: Record<string, number>;
+  gols: number;
+  /** Controlado pelo usuário (a IA não substitui por ele). */
+  controlado: boolean;
+}
+
+export interface PartidaAoVivo {
+  partidaId: string;
+  campeonatoId: string;
+  mandante: LadoAoVivo;
+  visitante: LadoAoVivo;
+  publico: number;
+  eventos: EventoPartida[];
+  /** Narração lance a lance (só nos jogos narrados). */
+  lances: Lance[];
+  narrar: boolean;
+}
+
+export type Fase = 'pre' | 'primeiro' | 'intervalo' | 'segundo' | 'fim';
+
+export interface RodadaAoVivo {
+  ano: number;
+  rodada: number;
+  fase: Fase;
+  /** Minuto corrido do tempo atual (1–45 no 1º tempo, 46–90 no 2º), contando acréscimos. */
+  minuto: number;
+  acrescimos: [number, number];
+  partidas: PartidaAoVivo[];
+  rng: number;
+  /** O jogo do usuário pede uma parada (ex.: jogador lesionado). */
+  parada: { motivo: 'lesao'; jogadorId: string } | null;
+}
+
+// ------------------------------------------------------------------ início
+
+export interface OpcoesRodada {
+  /** Clube cujo jogo é narrado e cujo time o usuário controla. */
+  usuarioId?: string;
+}
+
+/** Prepara a rodada atual: escalações, público e acréscimos. Não altera o estado. */
+export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): RodadaAoVivo {
+  const rng = new Rng(estado.rng);
+  const elencos = new Map<string, Jogador[]>();
+  for (const j of Object.values(estado.jogadores)) {
+    const l = elencos.get(j.clubeId);
+    if (l) l.push(j);
+    else elencos.set(j.clubeId, [j]);
+  }
+  const usuario = !estado.demissao ? estado.clubeUsuarioId : undefined;
+
+  const escDe = (clubeId: string): Escalacao => {
+    const elenco = elencos.get(clubeId) ?? [];
+    const atual = estado.escalacoes[clubeId];
+    if (clubeId !== usuario || !atual) return escalarAutomatico(elenco, atual?.formacao ?? '4-4-2');
+    return completarEscalacao(atual, elenco);
+  };
+  const lado = (clubeId: string): LadoAoVivo => {
+    const esc = escDe(clubeId);
+    return {
+      clubeId,
+      esc: structuredClone(esc),
+      escInicial: esc,
+      sairam: [],
+      expulsos: [],
+      substituicoes: 0,
+      amarelos: {},
+      gols: 0,
+      controlado: clubeId === opcoes.usuarioId,
+    };
+  };
+
+  const partidas: PartidaAoVivo[] = [];
+  for (const p of estado.partidas) {
+    if (p.rodada !== estado.rodadaAtual) continue;
+    const mandante = estado.clubes[p.mandanteId]!;
+    const ocupacao = Math.min(1, Math.max(0.15, 0.25 + mandante.reputacao / 140 + rng.normal(0, 0.08)));
+    const narrar = !!opcoes.usuarioId && (p.mandanteId === opcoes.usuarioId || p.visitanteId === opcoes.usuarioId);
+    partidas.push({
+      partidaId: p.id,
+      campeonatoId: p.campeonatoId,
+      mandante: lado(p.mandanteId),
+      visitante: lado(p.visitanteId),
+      publico: Math.round(mandante.capacidade * ocupacao),
+      eventos: [],
+      lances: [],
+      narrar,
+    });
+  }
+  const ao: RodadaAoVivo = {
+    ano: estado.ano,
+    rodada: estado.rodadaAtual,
+    fase: 'pre',
+    minuto: 0,
+    acrescimos: [rng.int(0, 3), rng.int(2, 6)],
+    partidas,
+    rng: rng.estado,
+    parada: null,
+  };
+  return ao;
+}
+
+// ------------------------------------------------------------------ andamento
+
+const PESO_GOL: Record<Posicao, number> = { ATA: 6, PE: 4, PD: 4, MEI: 3, MC: 1.5, VOL: 1, LD: 0.6, LE: 0.6, ZAG: 0.5, GOL: 0.01 };
+const PESO_ASSIST: Record<Posicao, number> = { MEI: 5, PE: 4, PD: 4, MC: 3, ATA: 2.5, LD: 2, LE: 2, VOL: 1.5, ZAG: 0.5, GOL: 0.1 };
+
+export function tempoDeJogo(ao: RodadaAoVivo): { minuto: number; acrescimo: number; texto: string } {
+  const m = ao.minuto;
+  if (ao.fase === 'primeiro' && m > 45) return { minuto: 45, acrescimo: m - 45, texto: `45+${m - 45}'` };
+  if (ao.fase === 'segundo' && m > 90) return { minuto: 90, acrescimo: m - 90, texto: `90+${m - 90}'` };
+  if (ao.fase === 'intervalo') return { minuto: 45, acrescimo: 0, texto: 'Intervalo' };
+  if (ao.fase === 'fim') return { minuto: 90, acrescimo: 0, texto: 'Fim' };
+  return { minuto: m, acrescimo: 0, texto: `${m}'` };
+}
+
+/** Avança um minuto em todos os jogos. Retorna false quando não há o que avançar (intervalo ou fim). */
+export function avancarMinuto(ao: RodadaAoVivo, estado: EstadoJogo): boolean {
+  if (ao.fase === 'fim') return false;
+  if (ao.fase === 'intervalo') {
+    ao.fase = 'segundo';
+    ao.minuto = 45;
+    for (const p of ao.partidas) narrar(p, ao, 'inicio', 'Começa o segundo tempo!', undefined, "46'");
+  }
+  const rng = new Rng(ao.rng);
+  if (ao.fase === 'pre') {
+    ao.fase = 'primeiro';
+    for (const p of ao.partidas) {
+      const m = estado.clubes[p.mandante.clubeId]!;
+      const v = estado.clubes[p.visitante.clubeId]!;
+      narrar(p, ao, 'inicio', `Rola a bola no ${m.estadio}! ${m.nome} x ${v.nome}, com ${p.publico.toLocaleString('pt-BR')} torcedores.`, undefined, "0'");
+    }
+  }
+  ao.minuto++;
+  for (const p of ao.partidas) jogarMinuto(p, ao, estado, rng);
+
+  const fimDoTempo = ao.fase === 'primeiro' ? 45 + ao.acrescimos[0] : 90 + ao.acrescimos[1];
+  if (ao.minuto >= fimDoTempo) {
+    const primeiro = ao.fase === 'primeiro';
+    for (const p of ao.partidas) {
+      const placar = placarTexto(p, estado);
+      narrar(p, ao, primeiro ? 'intervalo' : 'fim', primeiro ? `Fim do primeiro tempo: ${placar}.` : `Fim de jogo! ${placar}.`);
+    }
+    ao.fase = primeiro ? 'intervalo' : 'fim';
+  }
+  ao.rng = rng.estado;
+  return true;
+}
+
+/** Joga a rodada até o fim, sem pausas (IA comanda todos os times sem controle). */
+export function simularAteOFim(ao: RodadaAoVivo, estado: EstadoJogo) {
+  while (ao.fase !== 'fim') avancarMinuto(ao, estado);
+}
+
+function placarTexto(p: PartidaAoVivo, estado: EstadoJogo) {
+  return `${estado.clubes[p.mandante.clubeId]!.nome} ${p.mandante.gols} x ${p.visitante.gols} ${estado.clubes[p.visitante.clubeId]!.nome}`;
+}
+
+function narrar(p: PartidaAoVivo, ao: RodadaAoVivo, tipo: TipoLance, texto: string, clubeId?: string, quando?: string) {
+  if (!p.narrar) return;
+  p.lances.push({ quando: quando ?? tempoDeJogo(ao).texto, tipo, texto, clubeId });
+}
+
+const emCampo = (l: LadoAoVivo, estado: EstadoJogo): { j: Jogador; pos: Posicao; i: number }[] =>
+  l.esc.titulares.flatMap((id, i) => {
+    const j = estado.jogadores[id];
+    return j ? [{ j, pos: FORMACOES[l.esc.formacao][i]!, i }] : [];
+  });
+
+function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng: Rng) {
+  const { minuto, acrescimo } = tempoDeJogo(ao);
+  const lados = [p.mandante, p.visitante] as const;
+  const forcas = lados.map((l) => forcaDoTime(l.esc, estado.jogadores));
+  const nome = (l: LadoAoVivo) => estado.clubes[l.clubeId]!.nome;
+
+  lados.forEach((l, k) => {
+    const adv = lados[1 - k]!;
+    const f = forcas[k]!;
+    const fa = forcas[1 - k]!;
+    const jogadores = emCampo(l, estado);
+    if (jogadores.length === 0) return;
+    const linha = jogadores.filter((x) => x.pos !== 'GOL');
+    const evento = (e: Omit<EventoPartida, 'minuto' | 'clubeId'>) =>
+      p.eventos.push({ minuto, ...(acrescimo ? { acrescimo } : {}), clubeId: l.clubeId, ...e });
+
+    // Gol: mesma média de gols do modelo de Poisson, distribuída pelos minutos.
+    const lambda = golsEsperados(f.ataque, fa.defesa, k === 0) / 90;
+    if (rng.chance(lambda)) {
+      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2);
+      const outros = linha.filter((x) => x.j.id !== autor.j.id);
+      const assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos]) : undefined;
+      l.gols++;
+      evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
+      narrar(p, ao, 'gol', textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)), l.clubeId);
+    } else if (p.narrar && rng.chance(0.045 * (f.ataque / Math.max(fa.defesa, 1)) ** 2)) {
+      // Chances perdidas, só para dar vida à narração.
+      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos]);
+      const goleiro = emCampo(adv, estado).find((x) => x.pos === 'GOL')?.j.nome ?? 'o goleiro';
+      const r = rng.next();
+      if (r < 0.15) narrar(p, ao, 'trave', `NA TRAVE! ${autor.j.nome} acerta o poste e o ${nome(l)} quase marca!`, l.clubeId);
+      else if (r < 0.55) narrar(p, ao, 'defesa', rng.pick(DEFESAS).replace('{j}', autor.j.nome).replace('{g}', goleiro), l.clubeId);
+      else narrar(p, ao, 'chance', rng.pick(CHANCES).replace('{j}', autor.j.nome).replace('{t}', nome(l)), l.clubeId);
+    }
+
+    // Disciplina.
+    if (linha.length && rng.chance(2 / 90)) {
+      const x = rng.pick(linha);
+      const n = (l.amarelos[x.j.id] ?? 0) + 1;
+      l.amarelos[x.j.id] = n;
+      evento({ tipo: 'amarelo', jogadorId: x.j.id });
+      if (n >= 2) {
+        evento({ tipo: 'vermelho', jogadorId: x.j.id });
+        retirar(l, x.j.id, true);
+        narrar(p, ao, 'vermelho', `Segundo amarelo para ${x.j.nome}! Está expulso e o ${nome(l)} fica com um a menos.`, l.clubeId);
+      } else {
+        narrar(p, ao, 'amarelo', rng.pick(AMARELOS).replace('{j}', x.j.nome).replace('{t}', nome(l)), l.clubeId);
+      }
+    } else if (linha.length && rng.chance(0.06 / 90)) {
+      const x = rng.pick(linha);
+      evento({ tipo: 'vermelho', jogadorId: x.j.id });
+      retirar(l, x.j.id, true);
+      narrar(p, ao, 'vermelho', `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`, l.clubeId);
+    }
+
+    // Lesão.
+    const atuais = emCampo(l, estado);
+    if (atuais.length && rng.chance(0.1 / 90)) {
+      const x = rng.pick(atuais);
+      evento({ tipo: 'lesao', jogadorId: x.j.id });
+      narrar(p, ao, 'lesao', `${x.j.nome} sente uma lesão e não tem condições de continuar.`, l.clubeId);
+      if (l.controlado) {
+        retirar(l, x.j.id, false);
+        ao.parada = { motivo: 'lesao', jogadorId: x.j.id };
+      } else if (!substituirIA(p, ao, l, estado, x.i)) {
+        retirar(l, x.j.id, false);
+      }
+    }
+
+    // Substituições da IA no segundo tempo.
+    if (!l.controlado && ao.fase === 'segundo' && [60, 70, 80].includes(minuto) && !acrescimo && rng.chance(0.55)) {
+      const candidatos = emCampo(l, estado).filter((x) => x.pos !== 'GOL');
+      if (candidatos.length) substituirIA(p, ao, l, estado, rng.pick(candidatos).i);
+    }
+  });
+}
+
+/** Tira o jogador de campo, deixando a vaga vazia. */
+function retirar(l: LadoAoVivo, jogadorId: string, expulso: boolean) {
+  const i = l.esc.titulares.indexOf(jogadorId);
+  if (i >= 0) l.esc.titulares[i] = '';
+  l.sairam.push(jogadorId);
+  if (expulso) l.expulsos.push(jogadorId);
+}
+
+function reservasDisponiveis(l: LadoAoVivo, estado: EstadoJogo): Jogador[] {
+  const fora = new Set([...l.esc.titulares, ...l.sairam]);
+  return Object.values(estado.jogadores).filter((j) => j.clubeId === l.clubeId && disponivel(j) && !fora.has(j.id));
+}
+
+function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, vaga: number): boolean {
+  if (l.substituicoes >= MAX_SUBSTITUICOES) return false;
+  const pos = FORMACOES[l.esc.formacao][vaga]!;
+  const reservas = reservasDisponiveis(l, estado);
+  if (!reservas.length) return false;
+  const entra = reservas.reduce((a, b) => (rendimento(b, pos) > rendimento(a, pos) ? b : a));
+  if (rendimento(entra, pos) < 25 && SETOR_DA_POSICAO[pos] !== 'GOL') return false;
+  const saiId = l.esc.titulares[vaga]!;
+  if (saiId) l.sairam.push(saiId);
+  l.esc.titulares[vaga] = entra.id;
+  l.substituicoes++;
+  registrarSubstituicao(p, ao, l, estado, entra.id, saiId);
+  return true;
+}
+
+function registrarSubstituicao(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, entraId: string, saiId: string) {
+  const { minuto, acrescimo } = tempoDeJogo(ao);
+  p.eventos.push({
+    minuto: ao.fase === 'intervalo' ? 46 : minuto,
+    ...(acrescimo ? { acrescimo } : {}),
+    tipo: 'substituicao',
+    clubeId: l.clubeId,
+    jogadorId: entraId,
+    ...(saiId ? { outroJogadorId: saiId } : {}),
+  });
+  const sai = estado.jogadores[saiId]?.nome;
+  const entra = estado.jogadores[entraId]!.nome;
+  narrar(
+    p,
+    ao,
+    'substituicao',
+    sai ? `Substituição no ${estado.clubes[l.clubeId]!.nome}: sai ${sai}, entra ${entra}.` : `${entra} entra no ${estado.clubes[l.clubeId]!.nome}.`,
+    l.clubeId,
+  );
+}
+
+// ------------------------------------------------------------------ alterações do usuário
+
+export interface ResultadoAlteracao {
+  ok: boolean;
+  erro?: string;
+}
+
+/** Jogadores que podem entrar: do elenco, aptos, que não estão em campo e não saíram. */
+export function reservasDoLado(ao: RodadaAoVivo, clubeId: string, estado: EstadoJogo): Jogador[] {
+  const l = ladoDe(ao, clubeId);
+  return l ? reservasDisponiveis(l, estado) : [];
+}
+
+export function ladoDe(ao: RodadaAoVivo, clubeId: string): LadoAoVivo | undefined {
+  for (const p of ao.partidas) {
+    if (p.mandante.clubeId === clubeId) return p.mandante;
+    if (p.visitante.clubeId === clubeId) return p.visitante;
+  }
+  return undefined;
+}
+
+/** Quantos estão em campo agora no máximo (11 menos os expulsos). */
+export const maximoEmCampo = (l: LadoAoVivo) => 11 - l.expulsos.length;
+
+/**
+ * Aplica a nova escalação do usuário durante o jogo: substituições (até 5),
+ * troca de posições, esquema e postura. Valida tudo antes de mudar.
+ */
+export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: string, nova: Escalacao): ResultadoAlteracao {
+  const l = ladoDe(ao, clubeId);
+  const p = ao.partidas.find((x) => x.mandante === l || x.visitante === l);
+  if (!l || !p) return { ok: false, erro: 'Seu time não joga nesta rodada.' };
+  const ids = nova.titulares.filter(Boolean);
+  if (new Set(ids).size !== ids.length) return { ok: false, erro: 'Jogador repetido na escalação.' };
+  if (ids.length > maximoEmCampo(l)) return { ok: false, erro: `Com ${l.expulsos.length} expulso(s), só ${maximoEmCampo(l)} podem estar em campo.` };
+  const antes = new Set(l.esc.titulares.filter(Boolean));
+  const saidos = new Set(l.sairam);
+  for (const id of ids) {
+    const j = estado.jogadores[id];
+    if (!j || j.clubeId !== clubeId) return { ok: false, erro: 'Jogador de outro clube.' };
+    if (saidos.has(id)) return { ok: false, erro: `${j.nome} já saiu do jogo e não pode voltar.` };
+    if (!antes.has(id) && !disponivel(j)) return { ok: false, erro: `${j.nome} não está disponível.` };
+  }
+  const entram = ids.filter((id) => !antes.has(id));
+  if (l.substituicoes + entram.length > MAX_SUBSTITUICOES) {
+    return { ok: false, erro: `Restam só ${MAX_SUBSTITUICOES - l.substituicoes} substituição(ões).` };
+  }
+  const saem = [...antes].filter((id) => !ids.includes(id));
+
+  // Aplica.
+  const esquemaMudou = nova.formacao !== l.esc.formacao;
+  const posturaMudou = (nova.estilo ?? 'equilibrado') !== (l.esc.estilo ?? 'equilibrado');
+  l.esc = { formacao: nova.formacao, estilo: nova.estilo, titulares: [...nova.titulares] };
+  saem.forEach((id, k) => {
+    l.sairam.push(id);
+    if (entram[k]) registrarSubstituicao(p, ao, l, estado, entram[k]!, id);
+  });
+  for (const id of entram.slice(saem.length)) registrarSubstituicao(p, ao, l, estado, id, '');
+  l.substituicoes += entram.length;
+  if (esquemaMudou || posturaMudou) {
+    const partes = [esquemaMudou && `passa a jogar no ${nova.formacao}`, posturaMudou && `adota postura ${ESTILOS[nova.estilo ?? 'equilibrado'].nome.toLowerCase()}`].filter(Boolean);
+    narrar(p, ao, 'tatica', `O técnico ${estado.clubes[clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[clubeId]!.nome} mexe no time: ${partes.join(' e ')}.`, clubeId);
+  }
+  ao.parada = null;
+  return { ok: true };
+}
+
+/** Reorganiza quem está em campo num novo esquema, sem tirar nem pôr ninguém. */
+export function reorganizarEmCampo(esc: Escalacao, formacao: Escalacao['formacao'], estado: EstadoJogo): Escalacao {
+  const jogadores = esc.titulares.map((id) => estado.jogadores[id]).filter((j): j is Jogador => !!j);
+  return { ...esc, formacao, titulares: encaixar(jogadores, formacao) };
+}
+
+// ------------------------------------------------------------------ textos
+
+function textoGol(rng: Rng, autor: string, assist: string | undefined, time: string, placar: string): string {
+  const modelos = assist
+    ? [
+        `GOOOOL DO ${time.toUpperCase()}! ${assist} cruza e ${autor} manda para o fundo da rede! ${placar}.`,
+        `GOOOOL! Tabela rápida, ${assist} serve e ${autor} só empurra! ${placar}.`,
+        `É GOL DO ${time.toUpperCase()}! Lançamento de ${assist} e ${autor} finaliza sem chances! ${placar}.`,
+      ]
+    : [
+        `GOOOOL DO ${time.toUpperCase()}! ${autor} arrisca de longe e acerta o ângulo! ${placar}.`,
+        `GOOOOL! ${autor} aproveita o rebote e não perdoa! ${placar}.`,
+        `É GOL! Jogada individual de ${autor}, que bate firme! ${placar}.`,
+      ];
+  return rng.pick(modelos);
+}
+
+const DEFESAS = [
+  'Que defesa de {g}! {j} bateu forte e o goleiro espalmou.',
+  '{j} finaliza colocado, mas {g} está atento e encaixa.',
+  '{g} faz milagre na cabeçada de {j}!',
+];
+const CHANCES = [
+  '{j} arrisca de fora da área... por cima do gol.',
+  'Finalização de {j}, a bola passa raspando a trave!',
+  'O {t} chega com {j}, que manda para fora.',
+  '{j} recebe na cara do gol e isola! Que chance perdida!',
+];
+const AMARELOS = [
+  'Cartão amarelo para {j} ({t}) por falta dura.',
+  '{j} chega atrasado e recebe o amarelo.',
+  'O árbitro mostra o amarelo para {j} por reclamação.',
+];

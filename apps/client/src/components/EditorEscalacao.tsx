@@ -45,16 +45,31 @@ const classeEncaixe = (j: Jogador, pos: Parameters<typeof fatorPosicao>[1]) => {
  * Escalação no campinho: arraste um jogador para uma vaga (ou de uma vaga para
  * outra) para trocar. No celular, toque em um e depois no outro.
  */
+/** Regras extras quando a escalação é mexida com a bola rolando. */
+export interface ModoPartida {
+  /** Quem pode entrar (aptos que ainda não jogaram nem saíram). */
+  reservas: Jogador[];
+  /** 11 menos os expulsos. */
+  maxEmCampo: number;
+  /** Quem estava em campo ao abrir as alterações. */
+  emCampoAntes: Set<string>;
+  substituicoesRestantes: number;
+  /** Muda o esquema só reposicionando quem está em campo. */
+  reorganizar: (formacao: Formacao) => Escalacao;
+}
+
 export function EditorEscalacao({
   estado,
   clubeId,
   esc,
   onChange,
+  partida,
 }: {
   estado: EstadoJogo;
   clubeId: string;
   esc: Escalacao;
   onChange: (esc: Escalacao) => void;
+  partida?: ModoPartida;
 }) {
   const elenco = Object.values(estado.jogadores)
     .filter((j) => j.clubeId === clubeId)
@@ -62,7 +77,9 @@ export function EditorEscalacao({
   const posicoes = FORMACOES[esc.formacao];
   const coords = COORDENADAS[esc.formacao];
   const titulares = new Set(esc.titulares);
-  const reservas = elenco.filter((j) => !titulares.has(j.id));
+  const reservas = partida ? partida.reservas.filter((j) => !titulares.has(j.id)) : elenco.filter((j) => !titulares.has(j.id));
+  const emCampo = esc.titulares.filter(Boolean).length;
+  const entraram = partida ? esc.titulares.filter((id) => id && !partida.emCampoAntes.has(id)).length : 0;
   const forca = forcaDoTime(esc, estado.jogadores);
   const estilo = esc.estilo ?? 'equilibrado';
 
@@ -76,9 +93,14 @@ export function EditorEscalacao({
     if (a.tipo === 'vaga' && b.tipo === 'vaga') {
       if (a.i === b.i) return;
       [nova[a.i], nova[b.i]] = [nova[b.i]!, nova[a.i]!];
-    } else if (a.tipo === 'vaga' && b.tipo === 'reserva') nova[a.i] = b.id;
-    else if (a.tipo === 'reserva' && b.tipo === 'vaga') nova[b.i] = a.id;
-    else return;
+    } else {
+      if (a.tipo === b.tipo) return;
+      const vaga = a.tipo === 'vaga' ? a.i : (b as { i: number }).i;
+      const entra = a.tipo === 'reserva' ? a.id : (b as { id: string }).id;
+      // Com expulsos, não dá para pôr alguém numa vaga vazia além do limite.
+      if (partida && !nova[vaga] && emCampo >= partida.maxEmCampo) return;
+      nova[vaga] = entra;
+    }
     onChange({ ...esc, titulares: nova });
   };
 
@@ -146,7 +168,8 @@ export function EditorEscalacao({
   const marcado = (o: Origem) =>
     `${iguais(selecionado, o) ? ' selecionado' : ''}${iguais(alvo, o) ? ' alvo' : ''}${arrasto?.ativo && iguais(arrasto.origem, o) ? ' origem' : ''}`;
 
-  const trocarFormacao = (formacao: Formacao) => onChange({ ...escalarAutomatico(elenco, formacao), estilo });
+  const trocarFormacao = (formacao: Formacao) =>
+    onChange(partida ? { ...partida.reorganizar(formacao), estilo } : { ...escalarAutomatico(elenco, formacao), estilo });
 
   return (
     <div className="editor-escalacao">
@@ -163,9 +186,15 @@ export function EditorEscalacao({
             </button>
           ))}
         </div>
-        <button className="botao" onClick={() => trocarFormacao(esc.formacao)}>
-          <Wand2 size={18} /> Melhor time
-        </button>
+        {partida ? (
+          <span className={`contador-subs${entraram > partida.substituicoesRestantes ? ' excedeu' : ''}`}>
+            Substituições: {Math.max(0, partida.substituicoesRestantes - entraram)} restantes
+          </span>
+        ) : (
+          <button className="botao" onClick={() => trocarFormacao(esc.formacao)}>
+            <Wand2 size={18} /> Melhor time
+          </button>
+        )}
         <span className="indicadores">
           Ataque <strong>{forca.ataque.toFixed(0)}</strong> · Defesa <strong>{forca.defesa.toFixed(0)}</strong>
         </span>
@@ -204,7 +233,7 @@ export function EditorEscalacao({
         </div>
 
         <div className="reservas">
-          <h3>Reservas ({reservas.length})</h3>
+          <h3>{partida ? `Banco (${reservas.length})` : `Reservas (${reservas.length})`}</h3>
           <ul>
             {reservas.map((j) => {
               const o: Origem = { tipo: 'reserva', id: j.id };
@@ -248,7 +277,8 @@ function apelido(nome: string): string {
   if (partes.length <= 1 || nome.length <= 12) return nome;
   // Mantém partículas: "Nicolás de la Cruz" → "De la Cruz".
   let i = partes.length - 1;
-  while (i > 1 && /^(de|da|do|dos|das|del|la|van|von)$/i.test(partes[i - 1]!)) i--;
+  // Sobrenome curto puxa as partículas ("de la Cruz"); longo fica sozinho ("Arrascaeta").
+  if (partes[i]!.length <= 5) while (i > 1 && /^(de|da|do|dos|das|del|la|van|von)$/i.test(partes[i - 1]!)) i--;
   const curto = partes.slice(i).join(' ');
   return curto.charAt(0).toUpperCase() + curto.slice(1);
 }

@@ -148,7 +148,7 @@ function Placar({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
   );
 }
 
-const ICONE = { gol: '⚽', amarelo: '🟨', vermelho: '🟥', lesao: '✚' } as const;
+const ICONE = { gol: '⚽', amarelo: '🟨', vermelho: '🟥', lesao: '✚', substituicao: '🔄' } as const;
 
 function Sumula({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
   return (
@@ -158,7 +158,13 @@ function Sumula({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
       <ul>
         {partida.eventos.map((e, i) => (
           <li key={i} className={e.clubeId === partida.mandanteId ? 'casa' : 'fora'}>
-            <span>{e.minuto}'</span> {ICONE[e.tipo]} {estado.jogadores[e.jogadorId]?.nome ?? '—'}
+            <span>
+              {e.minuto}'{e.acrescimo ? `+${e.acrescimo}` : ''}
+            </span>{' '}
+            {ICONE[e.tipo]} {estado.jogadores[e.jogadorId]?.nome ?? '—'}
+            {e.tipo === 'substituicao' && e.outroJogadorId && (
+              <small className="saiu"> (sai {estado.jogadores[e.outroJogadorId]?.nome})</small>
+            )}
           </li>
         ))}
       </ul>

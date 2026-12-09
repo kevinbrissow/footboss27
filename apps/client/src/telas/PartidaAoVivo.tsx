@@ -1,0 +1,303 @@
+import {
+  campeonatoDo,
+  ladoDe,
+  MAX_SUBSTITUICOES,
+  maximoEmCampo,
+  reorganizarEmCampo,
+  reservasDoLado,
+  tempoDeJogo,
+  type Escalacao,
+  type EstadoJogo,
+  type Lance,
+  type PartidaAoVivo as Jogo,
+  type RodadaAoVivo,
+} from '@footboss/engine';
+import { ArrowRight, Pause, Play, Repeat } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { EditorEscalacao } from '../components/EditorEscalacao';
+import { Escudo } from '../components/Escudo';
+import { config, VELOCIDADES, type Velocidade } from '../lib/config';
+import { numero } from '../lib/formato';
+import { useJogo } from '../store/jogo';
+
+const ICONE: Record<Lance['tipo'], string> = {
+  inicio: '📣',
+  gol: '⚽',
+  amarelo: '🟨',
+  vermelho: '🟥',
+  lesao: '✚',
+  substituicao: '🔄',
+  tatica: '📋',
+  chance: '💨',
+  defesa: '🧤',
+  trave: '🥅',
+  intervalo: '⏱️',
+  fim: '🏁',
+};
+
+/** A rodada ao vivo: placar, relógio, narração e os outros jogos da divisão. */
+export function PartidaAoVivo() {
+  const estado = useJogo((s) => s.estado)!;
+  const ao = useJogo((s) => s.aoVivo)!;
+  const { avancarMinuto, encerrarPartida } = useJogo();
+  const cfg = useSyncExternalStore(config.ouvir, config.get);
+  const [pausado, setPausado] = useState(false);
+  const [alteracoes, setAlteracoes] = useState(false);
+  const [encerrando, setEncerrando] = useState(false);
+  const meuId = estado.clubeUsuarioId;
+  const meuJogo = ao.partidas.find((p) => p.narrar)!;
+  const camp = campeonatoDo(estado, meuId)!;
+  const tempo = tempoDeJogo(ao);
+
+  // Intervalo e lesão abrem as alterações automaticamente.
+  const intervalo = ao.fase === 'intervalo';
+  const parada = ao.parada;
+  const abrir = alteracoes || intervalo || !!parada;
+  const rodando = !pausado && !abrir && ao.fase !== 'fim';
+
+  useEffect(() => {
+    if (!rodando) return;
+    const id = window.setInterval(avancarMinuto, VELOCIDADES[cfg.velocidade].msPorMinuto);
+    return () => window.clearInterval(id);
+  }, [rodando, cfg.velocidade, avancarMinuto]);
+
+  // Espaço: para o jogo e abre as alterações (ou fecha, se já estiverem abertas).
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+      e.preventDefault();
+      if (!abrirRef.current && ao.fase !== 'fim') setAlteracoes(true);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [ao.fase]);
+
+  const continuar = async () => {
+    setEncerrando(true);
+    await encerrarPartida();
+  };
+
+  return (
+    <div className="painel partida-ao-vivo">
+      <Placar estado={estado} ao={ao} jogo={meuJogo} />
+
+      <div className="controles-partida">
+        {ao.fase === 'fim' ? (
+          <button className="botao primario grande" disabled={encerrando} onClick={() => void continuar()}>
+            CONTINUAR <ArrowRight size={22} />
+          </button>
+        ) : (
+          <>
+            <button className="botao" onClick={() => setPausado((p) => !p)} disabled={abrir}>
+              {pausado ? <Play size={18} /> : <Pause size={18} />} {pausado ? 'Continuar' : 'Pausar'}
+            </button>
+            <button className="botao primario" onClick={() => setAlteracoes(true)} disabled={abrir}>
+              <Repeat size={18} /> Alterações <kbd>Espaço</kbd>
+            </button>
+          </>
+        )}
+        <label className="velocidade">
+          Velocidade
+          <select className="campo" value={cfg.velocidade} onChange={(e) => config.mudar({ velocidade: e.target.value as Velocidade })}>
+            {(Object.keys(VELOCIDADES) as Velocidade[]).map((v) => (
+              <option key={v} value={v}>
+                {VELOCIDADES[v].nome}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="grade-2">
+        <div className="cartao">
+          <h2>Narração</h2>
+          <ol className="narracao">
+            {[...meuJogo.lances].reverse().map((l, i) => (
+              <li key={meuJogo.lances.length - i} className={`lance lance-${l.tipo}${l.clubeId === meuId ? ' meu' : ''}`}>
+                <span className="quando">{l.quando}</span>
+                <span className="icone-lance">{ICONE[l.tipo]}</span>
+                <span>{l.texto}</span>
+              </li>
+            ))}
+            {meuJogo.lances.length === 0 && <li className="vazio">O jogo vai começar…</li>}
+          </ol>
+        </div>
+
+        <div className="cartao">
+          <h2>
+            {camp.nome} · {tempo.texto}
+          </h2>
+          <ul className="lista-jogos ao-vivo">
+            {ao.partidas
+              .filter((p) => p.campeonatoId === camp.id)
+              .map((p) => (
+                <li key={p.partidaId} className={p === meuJogo ? 'destaque' : golRecente(p, ao) ? 'gol-agora' : ''}>
+                  <PlacarLinha estado={estado} jogo={p} />
+                </li>
+              ))}
+          </ul>
+        </div>
+      </div>
+
+      {abrir && ao.fase !== 'fim' && (
+        <Alteracoes
+          estado={estado}
+          ao={ao}
+          titulo={intervalo ? 'Intervalo' : parada ? 'Jogador lesionado' : `Alterações · ${tempo.texto}`}
+          aviso={parada ? `${estado.jogadores[parada.jogadorId]?.nome} saiu lesionado. Coloque alguém na vaga ou siga com um a menos.` : undefined}
+          rotuloVoltar={intervalo ? 'COMEÇAR 2º TEMPO' : 'VOLTAR AO JOGO'}
+          onVoltar={() => {
+            setAlteracoes(false);
+            setPausado(false);
+            // No intervalo, voltar já dá a saída do 2º tempo.
+            if (intervalo) avancarMinuto();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function golRecente(p: Jogo, ao: RodadaAoVivo) {
+  const ultimo = [...p.eventos].reverse().find((e) => e.tipo === 'gol');
+  if (!ultimo) return false;
+  const agora = tempoDeJogo(ao).minuto;
+  return ao.fase !== 'intervalo' && ao.fase !== 'fim' && agora - ultimo.minuto <= 2 && agora >= ultimo.minuto;
+}
+
+function Placar({ estado, ao, jogo }: { estado: EstadoJogo; ao: RodadaAoVivo; jogo: Jogo }) {
+  const m = estado.clubes[jogo.mandante.clubeId]!;
+  const v = estado.clubes[jogo.visitante.clubeId]!;
+  const tempo = tempoDeJogo(ao);
+  const autores = (clubeId: string) =>
+    jogo.eventos
+      .filter((e) => e.tipo === 'gol' && e.clubeId === clubeId)
+      .map((e) => `${estado.jogadores[e.jogadorId]?.nome ?? '—'} ${e.minuto}'${e.acrescimo ? `+${e.acrescimo}` : ''}`);
+  const expulsos = (n: number) => (n > 0 ? <span className="expulsos">{'🟥'.repeat(n)}</span> : null);
+  return (
+    <div className="cartao placar-ao-vivo">
+      <div className="time-placar">
+        <Escudo clube={m} tamanho={80} />
+        <strong>{m.nome}</strong>
+        {expulsos(jogo.mandante.expulsos.length)}
+        <small>{autores(m.id).join(' · ')}</small>
+      </div>
+      <div className="centro-placar">
+        <span className="gols">
+          {jogo.mandante.gols} <i>×</i> {jogo.visitante.gols}
+        </span>
+        <span className={`relogio${ao.fase === 'fim' ? ' fim' : ''}`}>{ao.fase === 'pre' ? "0'" : tempo.texto}</span>
+        <small>
+          {m.estadio} · {numero(jogo.publico)} torcedores
+        </small>
+      </div>
+      <div className="time-placar">
+        <Escudo clube={v} tamanho={80} />
+        <strong>{v.nome}</strong>
+        {expulsos(jogo.visitante.expulsos.length)}
+        <small>{autores(v.id).join(' · ')}</small>
+      </div>
+    </div>
+  );
+}
+
+function PlacarLinha({ estado, jogo }: { estado: EstadoJogo; jogo: Jogo }) {
+  const m = estado.clubes[jogo.mandante.clubeId]!;
+  const v = estado.clubes[jogo.visitante.clubeId]!;
+  return (
+    <div className="placar">
+      <span className="nome direita">{m.nome}</span>
+      <Escudo clube={m} tamanho={24} />
+      <strong>
+        {jogo.mandante.gols} × {jogo.visitante.gols}
+      </strong>
+      <Escudo clube={v} tamanho={24} />
+      <span className="nome">{v.nome}</span>
+    </div>
+  );
+}
+
+function Alteracoes({
+  estado,
+  ao,
+  titulo,
+  aviso,
+  rotuloVoltar,
+  onVoltar,
+}: {
+  estado: EstadoJogo;
+  ao: RodadaAoVivo;
+  titulo: string;
+  aviso?: string;
+  rotuloVoltar: string;
+  onVoltar: () => void;
+}) {
+  const alterarNoJogo = useJogo((s) => s.alterarNoJogo);
+  const meuId = estado.clubeUsuarioId;
+  const lado = ladoDe(ao, meuId)!;
+  const [esc, setEsc] = useState<Escalacao>(() => structuredClone(lado.esc));
+  const [erro, setErro] = useState<string | null>(null);
+  const [emCampoAntes] = useState(() => new Set(lado.esc.titulares.filter(Boolean)));
+
+  const voltar = () => {
+    const r = alterarNoJogo(esc);
+    if (!r.ok) return setErro(r.erro ?? 'Alteração inválida');
+    onVoltar();
+  };
+
+  // Espaço ou Enter confirmam e voltam ao jogo.
+  const voltarRef = useRef(voltar);
+  voltarRef.current = voltar;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.code !== 'Enter') return;
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+      e.preventDefault();
+      if (!e.repeat) voltarRef.current();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
+
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="modal-caixa pre-jogo">
+        <header className="pre-jogo-topo">
+          <div>
+            <small>
+              Substituições feitas: {lado.substituicoes}/{MAX_SUBSTITUICOES}
+              {lado.expulsos.length > 0 && ` · ${lado.expulsos.length} expulso(s)`}
+            </small>
+            <h2>{titulo}</h2>
+          </div>
+        </header>
+        {aviso && <p className="aviso-bloco">{aviso}</p>}
+        <EditorEscalacao
+          estado={estado}
+          clubeId={meuId}
+          esc={esc}
+          onChange={(e) => {
+            setErro(null);
+            setEsc(e);
+          }}
+          partida={{
+            reservas: reservasDoLado(ao, meuId, estado),
+            maxEmCampo: maximoEmCampo(lado),
+            emCampoAntes,
+            substituicoesRestantes: MAX_SUBSTITUICOES - lado.substituicoes,
+            reorganizar: (f) => reorganizarEmCampo(esc, f, estado),
+          }}
+        />
+        <footer className="acoes">
+          {erro && <span className="aviso">{erro}</span>}
+          <button className="botao primario grande" onClick={voltar}>
+            <Play size={22} /> {rotuloVoltar} <kbd>Espaço</kbd>
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

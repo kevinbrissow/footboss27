@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   aceitarProposta,
+  alterarEscalacao,
+  avancarMinuto,
+  finalizarRodada,
+  iniciarRodada,
+  ladoDe,
+  reservasDoLado,
+  simularAteOFim,
   completarEscalacao,
   forcaDoTime,
   atualizarConfianca,
@@ -258,6 +265,64 @@ describe('confiança da torcida e da diretoria', () => {
     expect(depois.clubes[novo]!.tecnico).toBe('Kevin');
     expect(depois.clubes[novo]!.diretoria).toBe(CONFIANCA_INICIAL.diretoria);
     expect(() => aceitarProposta(depois, 'c1-0')).toThrow();
+  });
+});
+
+describe('partida ao vivo', () => {
+  const db = bancoDeTeste(10);
+  const inicio = novoJogo(db, { clubeId: 'c1-0', nomeTecnico: 'Kevin', seed: 44 });
+
+  it('para no intervalo, narra só o jogo do usuário e aceita substituições', () => {
+    const ao = iniciarRodada(inicio, { usuarioId: 'c1-0' });
+    while (ao.fase !== 'intervalo') {
+      avancarMinuto(ao, inicio);
+      ao.parada = null;
+    }
+    expect(ao.minuto).toBeGreaterThanOrEqual(45);
+    const meu = ao.partidas.find((p) => p.narrar)!;
+    expect(ao.partidas.filter((p) => p.narrar)).toHaveLength(1);
+    expect(meu.lances.some((l) => l.tipo === 'intervalo')).toBe(true);
+    expect(ao.partidas.filter((p) => !p.narrar).every((p) => p.lances.length === 0)).toBe(true);
+
+    const lado = ladoDe(ao, 'c1-0')!;
+    const reserva = reservasDoLado(ao, 'c1-0', inicio)[0]!;
+    const i = lado.esc.titulares.findIndex((id, k) => id && k > 0);
+    const saiu = lado.esc.titulares[i]!;
+    const nova = { ...lado.esc, titulares: lado.esc.titulares.map((id, k) => (k === i ? reserva.id : id)) };
+    expect(alterarEscalacao(ao, inicio, 'c1-0', nova).ok).toBe(true);
+    expect(lado.substituicoes).toBe(1);
+    expect(meu.eventos.some((e) => e.tipo === 'substituicao' && e.jogadorId === reserva.id && e.outroJogadorId === saiu)).toBe(true);
+
+    // Quem saiu não volta.
+    const volta = { ...lado.esc, titulares: lado.esc.titulares.map((id, k) => (k === i ? saiu : id)) };
+    expect(alterarEscalacao(ao, inicio, 'c1-0', volta).ok).toBe(false);
+
+    simularAteOFim(ao, inicio);
+    const depois = finalizarRodada(inicio, ao);
+    expect(depois.rodadaAtual).toBe(2);
+    expect(depois.partidas.filter((p) => p.rodada === 1).every((p) => p.golsMandante !== null)).toBe(true);
+    // A escalação salva é a que começou o jogo, não a do fim.
+    expect(depois.escalacoes['c1-0']!.titulares).toEqual(lado.escInicial.titulares);
+  });
+
+  it('limita a 5 substituições', () => {
+    const ao = iniciarRodada(inicio, { usuarioId: 'c1-0' });
+    avancarMinuto(ao, inicio);
+    const lado = ladoDe(ao, 'c1-0')!;
+    const reservas = reservasDoLado(ao, 'c1-0', inicio);
+    const titulares = [...lado.esc.titulares];
+    for (let k = 0; k < 6; k++) titulares[k + 1] = reservas[k]!.id;
+    expect(alterarEscalacao(ao, inicio, 'c1-0', { ...lado.esc, titulares }).ok).toBe(false);
+    expect(lado.substituicoes).toBe(0);
+  });
+
+  it('mantém a média de gols realista na temporada', () => {
+    let e = novoJogo(db, { clubeId: 'c1-0', nomeTecnico: 'T', seed: 8 });
+    while (!temporadaEncerrada(e)) e = jogarRodada(e);
+    const jogos = e.partidas.filter((p) => p.golsMandante !== null);
+    const media = jogos.reduce((s, p) => s + p.golsMandante! + p.golsVisitante!, 0) / jogos.length;
+    expect(media).toBeGreaterThan(1.8);
+    expect(media).toBeLessThan(3.4);
   });
 });
 

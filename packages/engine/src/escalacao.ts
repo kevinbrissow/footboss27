@@ -100,8 +100,8 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>):
 
   const media = (s: Setor) => (qtd[s] ? soma[s] / qtd[s] : 20);
   const setores: Record<Setor, number> = { GOL: media('GOL'), DEF: media('DEF'), MEI: media('MEI'), ATA: media('ATA') };
-  // Time com menos de 11 perde força proporcionalmente.
-  const completo = Math.min(1, esc.titulares.length / 11);
+  // Time com menos de 11 (expulsão, lesão sem substituto) perde força proporcionalmente.
+  const completo = Math.min(1, esc.titulares.filter((id) => jogadores[id]).length / 11);
 
   const modAtaque = 1 + 0.04 * (qtd.ATA - 2) + 0.015 * (qtd.MEI - 4);
   const modDefesa = 1 + 0.04 * (qtd.DEF - 4) + 0.015 * (qtd.MEI - 4);
@@ -141,4 +141,29 @@ export function completarEscalacao(esc: Escalacao, elenco: readonly Jogador[]): 
     }
   });
   return { ...esc, titulares: titulares.filter((id): id is string => !!id) };
+}
+
+/**
+ * Distribui jogadores nas vagas de uma formação sem trazer ninguém de fora
+ * (usado ao mudar o esquema durante o jogo). Vagas sem jogador ficam com ''.
+ */
+export function encaixar(jogadores: readonly Jogador[], formacao: Formacao): string[] {
+  const vagas = FORMACOES[formacao]
+    .map((pos, slot) => ({ pos, slot }))
+    .sort((a, b) => PRIORIDADE.indexOf(a.pos) - PRIORIDADE.indexOf(b.pos));
+  const titulares: string[] = new Array(11).fill('');
+  const usados = new Set<string>();
+  // Com menos de 11, a vaga que sobra é a de menor prioridade (meio/ataque), nunca o gol.
+  for (const { pos, slot } of vagas) {
+    let melhor: Jogador | undefined;
+    for (const j of jogadores) {
+      if (usados.has(j.id)) continue;
+      if (!melhor || rendimento(j, pos) > rendimento(melhor, pos)) melhor = j;
+    }
+    if (melhor) {
+      usados.add(melhor.id);
+      titulares[slot] = melhor.id;
+    }
+  }
+  return titulares;
 }

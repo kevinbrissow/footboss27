@@ -1,12 +1,11 @@
 import { gerarCalendario } from './calendario';
 import { calcularClassificacao } from './classificacao';
-import { completarEscalacao, escalacaoValida, escalarAutomatico } from './escalacao';
+import { escalarAutomatico } from './escalacao';
 import { forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
 import {
   atualizarConfianca,
   CONFIANCA_INICIAL,
   confiancaFimDeTemporada,
-  ehUsuario,
   gerarPropostas,
   renovarConfianca,
   verificarDemissoes,
@@ -20,7 +19,7 @@ import {
   type LesaoRodada,
 } from './noticias';
 import { Rng } from './rng';
-import { simularPartida } from './simulacao';
+import { iniciarRodada, simularAteOFim, type RodadaAoVivo } from './partida';
 import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
 
 export const VERSAO_ESTADO = 3;
@@ -113,51 +112,40 @@ export function definirEscalacao(estado: EstadoJogo, clubeId: string, esc: Escal
   return { ...estado, escalacoes: { ...estado.escalacoes, [clubeId]: structuredClone(esc) } };
 }
 
-/** Joga a rodada atual de todos os campeonatos. Retorna um novo estado (o original não é alterado). */
+/** Joga a rodada atual de todos os campeonatos, sem pausas. Retorna um novo estado (o original não é alterado). */
 export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
   if (temporadaEncerrada(anterior)) throw new Error('Temporada encerrada: chame encerrarTemporada()');
+  const ao = iniciarRodada(anterior);
+  simularAteOFim(ao, anterior);
+  return finalizarRodada(anterior, ao);
+}
+
+/**
+ * Grava o resultado de uma rodada jogada (ao vivo ou simulada) e roda tudo o
+ * que vem depois: punições, finanças, notícias, confiança, demissões e mercado.
+ */
+export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJogo {
+  if (ao.fase !== 'fim') throw new Error('A rodada ainda está em andamento');
+  if (ao.ano !== anterior.ano || ao.rodada !== anterior.rodadaAtual) throw new Error('Rodada ao vivo não corresponde ao jogo');
   const estado = structuredClone(anterior);
-  const rng = new Rng(estado.rng);
+  const rng = new Rng(ao.rng);
   const elencos = agruparElencos(estado);
   const lideresAntes = lideresAtuais(estado);
   const lesoes: LesaoRodada[] = [];
-
-  // 1) Ajusta escalações: IA sempre escala o melhor; usuário só é corrigido se ficou inválida.
-  for (const clubeId of Object.keys(estado.clubes)) {
-    const elenco = elencos.get(clubeId) ?? [];
-    const atual = estado.escalacoes[clubeId];
-    const formacao = atual?.formacao ?? '4-4-2';
-    if (!ehUsuario(estado, clubeId) || !atual) {
-      estado.escalacoes[clubeId] = escalarAutomatico(elenco, formacao);
-    } else if (!escalacaoValida(atual, elenco)) {
-      estado.escalacoes[clubeId] = completarEscalacao(atual, elenco);
-    }
-  }
-
-  // 2) Cumprimento de suspensões/lesões é contado ao fim da rodada (abaixo).
   const punicoes: { jogadorId: string; tipo: 'suspensao' | 'lesao'; rodadas: number }[] = [];
 
-  // 3) Simula as partidas.
-  for (const p of estado.partidas) {
-    if (p.rodada !== estado.rodadaAtual) continue;
+  for (const pa of ao.partidas) {
+    const p = estado.partidas.find((x) => x.id === pa.partidaId)!;
+    p.golsMandante = pa.mandante.gols;
+    p.golsVisitante = pa.visitante.gols;
+    p.publico = pa.publico;
+    p.eventos = pa.eventos;
+    estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
+    estado.escalacoes[pa.visitante.clubeId] = pa.visitante.escInicial;
     const mandante = estado.clubes[p.mandanteId]!;
-    const visitante = estado.clubes[p.visitanteId]!;
-    const r = simularPartida(
-      rng,
-      mandante,
-      visitante,
-      estado.escalacoes[p.mandanteId]!,
-      estado.escalacoes[p.visitanteId]!,
-      estado.jogadores,
-    );
-    p.golsMandante = r.golsMandante;
-    p.golsVisitante = r.golsVisitante;
-    p.publico = r.publico;
-    p.eventos = r.eventos;
+    mandante.caixa += pa.publico * precoIngresso(mandante.reputacao);
 
-    mandante.caixa += r.publico * precoIngresso(mandante.reputacao);
-
-    for (const e of r.eventos) {
+    for (const e of pa.eventos) {
       const j = estado.jogadores[e.jogadorId];
       if (!j) continue;
       if (e.tipo === 'amarelo') {

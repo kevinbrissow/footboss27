@@ -327,16 +327,45 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; }
 }
 .fantasma strong { font-family: var(--numeros); }
 
-/* ---------- som e música ---------- */
-.barra-som { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.menu .barra-som { justify-content: center; margin-top: 20px; }
-.tocador { display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--borda); border-radius: 999px; padding: 3px 6px 3px 12px; max-width: 420px; }
-.tocador-icone { color: var(--texto-suave); flex-shrink: 0; margin-right: 4px; }
-.tocador-nome { display: grid; min-width: 0; max-width: 200px; font-size: 0.85rem; line-height: 1.15; padding: 0 6px; }
-.tocador-nome, .tocador-nome small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tocador-nome small { color: var(--texto-suave); font-size: 0.72rem; }
-.tocador-nome.vazio { color: var(--texto-suave); }
-.botao.icone.pequeno { padding: 6px; background: transparent; }
-.botao.icone.pequeno:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); border-color: transparent; }
-.abas .barra-som button { background: none; border: none; padding: 6px; font-size: inherit; color: var(--texto); }
-.abas .barra-som .botao.icone:not(.pequeno) { background: #000; padding: 9px; }
+
+/* ---------- partida ao vivo ---------- */
+.placar-ao-vivo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-bottom: 12px; }
+.time-placar { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.time-placar strong { font-family: var(--titulo); font-weight: 400; font-size: 1.8rem; }
+.time-placar small { color: var(--texto-suave); font-size: 0.85rem; min-height: 1.2em; }
+.expulsos { font-size: 0.8rem; letter-spacing: 2px; }
+.centro-placar { display: grid; justify-items: center; gap: 8px; }
+.centro-placar .gols { font-family: var(--numeros); font-weight: 800; font-size: clamp(3rem, 7vw, 5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.centro-placar .gols i { color: var(--texto-suave); font-style: normal; font-weight: 400; }
+.centro-placar small { color: var(--texto-suave); }
+.relogio { background: #0f2a1c; color: #7ff0a8; border-radius: 999px; padding: 4px 16px; font-family: var(--numeros); font-weight: 800; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.relogio.fim { background: #1e293b; color: var(--texto); }
+.controles-partida { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-bottom: 16px; }
+.controles-partida .velocidade { display: flex; align-items: center; gap: 8px; color: var(--texto-suave); }
+.controles-partida .campo { padding: 6px 10px; }
+kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px; padding: 1px 5px; margin-left: 4px; opacity: 0.85; }
+.narracao { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 60vh; overflow: auto; }
+.lance { display: grid; grid-template-columns: 52px 24px 1fr; gap: 8px; align-items: start; padding: 7px 10px; border-radius: 6px; border-left: 3px solid transparent; background: rgba(255, 255, 255, 0.03); }
+.lance .quando { color: var(--texto-suave); font-family: var(--numeros); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lance-gol { background: rgba(11, 122, 69, 0.3); border-left-color: #22c55e; font-weight: 700; }
+.lance-gol:not(.meu) { background: rgba(122, 18, 18, 0.35); border-left-color: #ef4444; }
+.lance-vermelho { border-left-color: #ef4444; }
+.lance-amarelo { border-left-color: #facc15; }
+.lance-intervalo, .lance-fim, .lance-inicio { background: rgba(56, 189, 248, 0.1); font-weight: 700; }
+.lista-jogos.ao-vivo li.gol-agora { background: rgba(250, 204, 21, 0.22); transition: background 0.3s; }
+.aviso-bloco { background: #2a230b; border: 1px solid #6b5a12; color: #fde68a; border-radius: 6px; padding: 10px 14px; margin: 0 0 12px; }
+.contador-subs { color: var(--texto-suave); }
+.contador-subs.excedeu { color: #ff8a8a; font-weight: 700; }
+.sumula .saiu { color: var(--texto-suave); }
+@media (max-width: 700px) { .placar-ao-vivo { grid-template-columns: 1fr; } }
+
+/* ---------- configurações ---------- */
+.menu-rodape { margin-top: 20px; }
+.configuracoes { width: min(640px, 100%); }
+.configuracoes fieldset { border: 1px solid var(--borda); border-radius: 6px; margin: 0 0 16px; padding: 12px 16px 16px; }
+.configuracoes legend { font-family: var(--titulo); font-size: 1.3rem; padding: 0 6px; }
+.opcoes-velocidade { display: grid; gap: 6px; }
+.opcoes-velocidade label { display: grid; grid-template-columns: auto 140px 1fr; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+.opcoes-velocidade label.ativa { border-color: var(--verde-claro); background: rgba(11, 122, 69, 0.2); }
+.opcoes-velocidade small { color: var(--texto-suave); }
+.opcao-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }

@@ -104,13 +104,18 @@ export interface Campeonato {
   turnoUnico?: boolean;
 }
 
-export type TipoEvento = 'gol' | 'amarelo' | 'vermelho' | 'lesao';
+export type TipoEvento = 'gol' | 'amarelo' | 'vermelho' | 'lesao' | 'substituicao';
 
 export interface EventoPartida {
   minuto: number;
   tipo: TipoEvento;
   clubeId: string;
+  /** Autor do gol, cartão ou lesão; na substituição, quem entra. */
   jogadorId: string;
+  /** Substituição: quem sai. Gol: quem deu a assistência. */
+  outroJogadorId?: string;
+  /** Minutos de acréscimo (ex.: 45+2 → minuto 45, acrescimo 2). */
+  acrescimo?: number;
 }
 
 export interface Partida {
