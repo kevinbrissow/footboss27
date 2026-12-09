@@ -416,3 +416,43 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .nome-time:hover { border-bottom-color: #fff; }
 .fora-do-jogo { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 0.85rem; color: var(--texto-suave); }
 .fora-do-jogo .saiu { background: rgba(255, 255, 255, 0.07); border-radius: 4px; padding: 2px 8px; color: #e5e7eb; }
+
+/* Elenco, ficha, mercado e mensagens */
+.sub { font-family: var(--numeros); font-size: 0.85rem; font-weight: 400; color: var(--texto-suave); margin-left: 8px; }
+.rolagem-tabela { overflow-x: auto; }
+.tabela-jogadores th { cursor: pointer; user-select: none; white-space: nowrap; }
+.tabela-jogadores th.ordenada { color: #fff; }
+.tabela-jogadores td { white-space: nowrap; }
+.tabela-jogadores .nome-jogador { display: flex; align-items: center; gap: 4px; }
+.tabela-jogadores .carac { font-size: 0.8rem; color: var(--texto-suave); }
+.estrela { color: #facc15; flex: none; }
+.tag-venda { font-size: 0.68rem; background: #7c5a00; color: #fde68a; border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+.tag-livre { font-size: 0.75rem; background: #1e3a5f; border-radius: 4px; padding: 1px 6px; }
+.clube-mini { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-jogador { width: min(860px, 100%); }
+.ficha-jogador h2 { display: flex; align-items: center; gap: 6px; }
+.forca-grande { font-family: var(--numeros); font-size: 2.4rem; font-weight: 800; padding: 0 12px; }
+.sem-clube { font-size: 0.8rem; background: #1e3a5f; padding: 6px 10px; border-radius: 6px; }
+.estatisticas td, .estatisticas th { padding: 4px 10px; }
+.acoes-ficha { display: grid; gap: 12px; margin-top: 14px; }
+.linha-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; }
+.linha-form > strong { width: 100%; }
+.linha-form > small { width: 100%; margin-top: -8px; color: var(--texto-suave); }
+.campo-rotulo { display: grid; gap: 3px; font-size: 0.8rem; color: var(--texto-suave); }
+.campo-rotulo .campo { width: 150px; }
+.campo.curto { width: 80px; }
+.aviso-bloco.sucesso { background: #0b2a17; border-color: #1f7a45; color: #bbf7d0; }
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; }
+.filtros > .campo { width: auto; min-width: 160px; }
+.contador { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #dc2626; color: #fff; font-size: 0.75rem; font-weight: 800; }
+.mensagens-grade { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px; min-height: 360px; }
+.lista-mensagens { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; align-content: start; max-height: 65vh; overflow: auto; }
+.lista-mensagens li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); cursor: pointer; }
+.lista-mensagens li small { color: var(--texto-suave); font-size: 0.75rem; }
+.lista-mensagens li.nao-lida span { font-weight: 800; }
+.lista-mensagens li.nao-lida { border-left: 3px solid #facc15; }
+.lista-mensagens li.ativa { background: rgba(11, 122, 69, 0.4); }
+.corpo-mensagem { background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 16px; }
+.corpo-mensagem h3 { margin: 0 0 8px; }
+.oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.link { background: none; border: 0; color: #7dd3fc; text-decoration: underline; cursor: pointer; font: inherit; }

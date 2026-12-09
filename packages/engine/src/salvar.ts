@@ -3,7 +3,8 @@ import { gerarNomePessoa } from './gerador';
 import { marco } from './noticias';
 import { Rng } from './rng';
 import { VERSAO_ESTADO } from './temporada';
-import type { EstadoJogo } from './tipos';
+import { caracteristicasPadrao } from './caracteristicas';
+import { estatisticasZeradas, type EstadoJogo } from './tipos';
 
 /** Serializa o estado para salvar (localStorage, arquivo ou servidor). */
 export function serializar(estado: EstadoJogo): string {
@@ -54,6 +55,16 @@ export function desserializar(texto: string): EstadoJogo {
   if (estado.versao < 5) {
     for (const j of Object.values(estado.jogadores)) j.energia ??= 100;
     estado.versao = 5;
+  }
+  // v5 → v6: características, estatísticas e notas.
+  if (estado.versao < 6) {
+    for (const j of Object.values(estado.jogadores)) {
+      j.caracteristicas ??= caracteristicasPadrao({ id: `${j.clubeId}:${j.nome}`, nome: j.nome, posicao: j.posicao });
+      j.estatisticas ??= { temporada: estatisticasZeradas(), carreira: estatisticasZeradas() };
+    }
+    estado.mensagens ??= [];
+    estado.seqMensagem ??= 1;
+    estado.versao = 6;
   }
   return estado;
 }

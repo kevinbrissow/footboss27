@@ -54,6 +54,11 @@ interface JogoStore {
   alterarNoJogo(clubeId: string, esc: Escalacao): ResultadoAlteracao;
   /** Grava o resultado da rodada ao vivo e volta ao painel. */
   encerrarPartida(): Promise<void>;
+  /**
+   * Executa uma ação do técnico da vez (mercado, contratos, mensagens) e salva.
+   * Devolve o texto do resultado, quando houver.
+   */
+  executar(f: (e: EstadoJogo, vez: number) => EstadoJogo | { estado: EstadoJogo; ok: boolean; texto: string }): Promise<{ ok: boolean; texto: string }>;
   /** Técnico demitido assume o clube que fez a proposta. */
   aceitarProposta(clubeId: string): Promise<void>;
 }
@@ -182,6 +187,20 @@ export const useJogo = create<JogoStore>((set, get) => {
       if (!ao) return;
       set({ aoVivo: null, tela: 'painel' });
       await atualizar(finalizarRodada(comEstado(), ao));
+    },
+
+    async executar(f) {
+      try {
+        const r = f(comEstado(), get().vez);
+        if ('estado' in r) {
+          if (r.estado !== get().estado) await atualizar(r.estado);
+          return { ok: r.ok, texto: r.texto };
+        }
+        await atualizar(r);
+        return { ok: true, texto: '' };
+      } catch (e) {
+        return { ok: false, texto: (e as Error).message };
+      }
     },
 
     async aceitarProposta(clubeId) {

@@ -1,5 +1,6 @@
 import type { Rng } from './rng';
-import type { Jogador, PeDominante, Posicao } from './tipos';
+import { sortearCaracteristicas } from './caracteristicas';
+import { estatisticasZeradas, type Jogador, type PeDominante, type Posicao } from './tipos';
 
 const PRENOMES = [
   'Gabriel', 'Lucas', 'Matheus', 'Pedro', 'Rafael', 'Gustavo', 'Felipe', 'Bruno', 'Thiago', 'Vitor',
@@ -108,6 +109,8 @@ export function gerarJogador(rng: Rng, p: ParamsJogador): Jogador {
     lesao: 0,
     suspensao: 0,
     amarelos: 0,
+    caracteristicas: sortearCaracteristicas(p.posicao, rng.int(1, 2 ** 30)),
+    estatisticas: { temporada: estatisticasZeradas(), carreira: estatisticasZeradas() },
   };
 }
 

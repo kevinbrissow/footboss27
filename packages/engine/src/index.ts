@@ -11,3 +11,6 @@ export * from './confianca';
 export * from './salvar';
 export * from './partida';
 export * from './energia';
+export * from './caracteristicas';
+export * from './notas';
+export * from './mercado';

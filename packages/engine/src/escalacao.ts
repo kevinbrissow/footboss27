@@ -1,3 +1,4 @@
+import { bonusCaracteristicas } from './caracteristicas';
 import { fatorEnergia, fatorEscolha } from './energia';
 import { SETOR_DA_POSICAO, type Escalacao, type Estilo, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
 
@@ -100,7 +101,7 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, 
     const pos = posicoes[i];
     if (!j || !pos) return;
     const setor = SETOR_DA_POSICAO[pos];
-    soma[setor] += rendimento(j, pos) * fatorEnergia(energias?.[id] ?? j.energia ?? 100);
+    soma[setor] += (rendimento(j, pos) + bonusCaracteristicas(j, pos)) * fatorEnergia(energias?.[id] ?? j.energia ?? 100);
     qtd[setor]++;
   });
 

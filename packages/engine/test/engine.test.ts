@@ -3,7 +3,15 @@ import {
   aceitarProposta,
   alterarEscalacao,
   avancarMinuto,
+  dispensar,
+  enviarMensagem,
   fatorEnergia,
+  LIVRE,
+  precoPedido,
+  proporContratacao,
+  renovarContrato,
+  responderOferta,
+  salarioPedido,
   finalizarRodada,
   gastoPorMinuto,
   recuperacaoPorRodada,
@@ -410,7 +418,11 @@ describe('temporada completa', () => {
     v1.clubeUsuarioId = 'c1-0';
     v1.nomeTecnico = 'Kevin';
     delete v1.tecnicos;
-    for (const j of Object.values(v1.jogadores) as any[]) delete j.energia;
+    for (const j of Object.values(v1.jogadores) as any[]) {
+      delete j.energia;
+      delete j.caracteristicas;
+      delete j.estatisticas;
+    }
     delete v1.noticias;
     delete v1.seqNoticia;
     for (const c of Object.values(v1.clubes) as any[]) {
@@ -418,7 +430,8 @@ describe('temporada completa', () => {
       delete c.tecnicoDesde;
     }
     const migrado = desserializar(JSON.stringify(v1));
-    expect(migrado.versao).toBe(5);
+    expect(migrado.versao).toBe(6);
+    expect(Object.values(migrado.jogadores).every((j) => j.caracteristicas.length === 2)).toBe(true);
     expect(Object.values(migrado.jogadores).every((j) => j.energia === 100)).toBe(true);
     expect(migrado.tecnicos).toEqual([{ nome: 'Kevin', clubeId: 'c1-0', demissao: null }]);
     expect('clubeUsuarioId' in migrado).toBe(false);
@@ -462,6 +475,57 @@ describe('temporada completa', () => {
     const cansados = titulares.filter((id) => depois.jogadores[id]!.energia < 100);
     expect(cansados.length).toBeGreaterThan(0);
     expect(titulares.every((id) => depois.jogadores[id]!.energia >= ao.energia[id]!)).toBe(true);
+  });
+
+  it('notas e estatísticas dos jogadores depois de cada rodada', () => {
+    let e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 21 });
+    e = jogarRodada(e);
+    e = jogarRodada(e);
+    const p = e.partidas.find((x) => x.rodada === 1)!;
+    const notas = Object.values(p.notas ?? {});
+    expect(notas.length).toBeGreaterThanOrEqual(22);
+    expect(notas.every((n) => n >= 2 && n <= 10)).toBe(true);
+    const jogos = Object.values(e.jogadores).reduce((s, j) => s + j.estatisticas.temporada.jogos, 0);
+    const golsStats = Object.values(e.jogadores).reduce((s, j) => s + j.estatisticas.carreira.gols, 0);
+    const golsPartidas = e.partidas.filter((x) => x.golsMandante !== null).reduce((s, x) => s + x.golsMandante! + x.golsVisitante!, 0);
+    expect(jogos).toBeGreaterThan(0);
+    expect(golsStats).toBe(golsPartidas);
+    expect(Object.values(e.jogadores).every((j) => j.caracteristicas.length === 2)).toBe(true);
+  });
+
+  it('mercado: proposta, contratação, renovação, dispensa e venda por oferta', () => {
+    let e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 31 });
+    expect(e.mensagens.some((m) => m.tecnico === 0 && /Bem-vindo/.test(m.assunto))).toBe(true);
+    const alvo = Object.values(e.jogadores).find((j) => j.clubeId === 'c1-3')!;
+    const pedido = precoPedido(e, alvo);
+    const salario = salarioPedido(e, alvo, 'c1-0');
+    e.clubes['c1-0']!.caixa = pedido * 3;
+    expect(proporContratacao(e, 0, alvo.id, pedido * 0.5, salario, 3).ok).toBe(false);
+    expect(proporContratacao(e, 0, alvo.id, pedido, salario - 1000, 3).ok).toBe(false);
+    const r = proporContratacao(e, 0, alvo.id, pedido, salario, 3);
+    expect(r.ok).toBe(true);
+    e = r.estado;
+    expect(e.jogadores[alvo.id]!.clubeId).toBe('c1-0');
+    expect(e.clubes['c1-0']!.caixa).toBe(pedido * 2);
+
+    const ren = renovarContrato(e, 0, alvo.id, 2, salarioPedido(e, e.jogadores[alvo.id]!, 'c1-0'));
+    expect(ren.ok).toBe(true);
+    e = ren.estado;
+
+    const dis = dispensar(e, 0, alvo.id);
+    expect(dis.ok).toBe(true);
+    e = dis.estado;
+    expect(e.jogadores[alvo.id]!.clubeId).toBe(LIVRE);
+
+    // Oferta recebida e aceita.
+    const meu = Object.values(e.jogadores).find((j) => j.clubeId === 'c1-0')!;
+    enviarMensagem(e, 0, { assunto: 'x', texto: 'y', oferta: { jogadorId: meu.id, clubeId: 'c1-5', valor: 1_000_000, validaAte: e.rodadaAtual } });
+    const id = e.mensagens.at(-1)!.id;
+    const caixa = e.clubes['c1-0']!.caixa;
+    const v = responderOferta(e, id, true);
+    expect(v.ok).toBe(true);
+    expect(v.estado.jogadores[meu.id]!.clubeId).toBe('c1-5');
+    expect(v.estado.clubes['c1-0']!.caixa).toBe(caixa + 1_000_000);
   });
 
   it('rejeita save de versão futura', () => {

@@ -1,4 +1,4 @@
-import { campeonatoDo, metaDaDiretoria, partidasDaRodada, temporadaEncerrada, totalRodadas } from '@footboss/engine';
+import { campeonatoDo, metaDaDiretoria, naoLidas, partidasDaRodada, temporadaEncerrada, totalRodadas } from '@footboss/engine';
 import { Home, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
@@ -11,13 +11,19 @@ import { PreJogo } from './painel/PreJogo';
 import { AbaArtilharia } from './painel/AbaArtilharia';
 import { AbaClassificacao } from './painel/AbaClassificacao';
 import { AbaElenco } from './painel/AbaElenco';
+import { AbaMensagens } from './painel/AbaMensagens';
+import { AbaMercado } from './painel/AbaMercado';
 import { AbaRodada } from './painel/AbaRodada';
+import { AbaTatica } from './painel/AbaTatica';
 
 const ABAS = {
   rodada: { titulo: 'Rodada', Componente: AbaRodada },
+  elenco: { titulo: 'Elenco', Componente: AbaElenco },
+  tatica: { titulo: 'Tática', Componente: AbaTatica },
   classificacao: { titulo: 'Classificação', Componente: AbaClassificacao },
-  elenco: { titulo: 'Elenco e tática', Componente: AbaElenco },
   artilharia: { titulo: 'Artilharia', Componente: AbaArtilharia },
+  mercado: { titulo: 'Mercado', Componente: AbaMercado },
+  mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },
 } as const;
 type Aba = keyof typeof ABAS;
 
@@ -109,6 +115,7 @@ export function Painel() {
         {(Object.keys(ABAS) as Aba[]).map((a) => (
           <button key={a} className={a === aba ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ABAS[a].titulo}
+            {a === 'mensagens' && naoLidas(estado, indice) > 0 && <span className="contador">{naoLidas(estado, indice)}</span>}
           </button>
         ))}
       </nav>

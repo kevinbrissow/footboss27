@@ -1,4 +1,5 @@
 import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
+import { pesoAssistencia, pesoGol } from './caracteristicas';
 import { clubesHumanos } from './confianca';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
@@ -255,15 +256,15 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
     // Gol: mesma média de gols do modelo de Poisson, distribuída pelos minutos.
     const lambda = golsEsperados(f.ataque, fa.defesa, k === 0) / 90;
     if (rng.chance(lambda)) {
-      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2);
+      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
       const outros = linha.filter((x) => x.j.id !== autor.j.id);
-      const assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos]) : undefined;
+      const assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
       l.gols++;
       evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
       narrar(p, ao, 'gol', textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)), l.clubeId);
     } else if (p.narrar && rng.chance(0.045 * (f.ataque / Math.max(fa.defesa, 1)) ** 2)) {
       // Chances perdidas, só para dar vida à narração.
-      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos]);
+      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * pesoGol(x.j));
       const goleiro = emCampo(adv, estado).find((x) => x.pos === 'GOL')?.j.nome ?? 'o goleiro';
       const r = rng.next();
       if (r < 0.15) narrar(p, ao, 'trave', `NA TRAVE! ${autor.j.nome} acerta o poste e o ${nome(l)} quase marca!`, l.clubeId);

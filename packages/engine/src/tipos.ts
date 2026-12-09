@@ -48,7 +48,25 @@ export interface Jogador {
   /** Rodadas restantes de suspensão (0 = apto). */
   suspensao: number;
   amarelos: number;
+  /** Duas qualidades marcantes (ver caracteristicas.ts). */
+  caracteristicas: import('./caracteristicas').Caracteristica[];
+  /** Colocado na lista de transferências pelo técnico. */
+  aVenda?: boolean;
+  /** Números da temporada e da carreira. */
+  estatisticas: { temporada: Estatisticas; carreira: Estatisticas };
 }
+
+export interface Estatisticas {
+  jogos: number;
+  gols: number;
+  assistencias: number;
+  amarelos: number;
+  vermelhos: number;
+  /** Soma das notas (média = somaNotas / jogos). */
+  somaNotas: number;
+}
+
+export const estatisticasZeradas = (): Estatisticas => ({ jogos: 0, gols: 0, assistencias: 0, amarelos: 0, vermelhos: 0, somaNotas: 0 });
 
 export interface Clube {
   id: string;
@@ -139,6 +157,8 @@ export interface Partida {
   golsVisitante: number | null;
   publico: number | null;
   eventos: EventoPartida[];
+  /** Nota (0–10) de cada jogador que entrou em campo. */
+  notas?: Record<string, number>;
 }
 
 export type TipoNoticia =
@@ -209,4 +229,21 @@ export interface EstadoJogo {
   /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */
   noticias: Noticia[];
   seqNoticia: number;
+  /** Central de mensagens de cada técnico humano. */
+  mensagens: Mensagem[];
+  seqMensagem: number;
+}
+
+export interface Mensagem {
+  id: number;
+  ano: number;
+  rodada: number;
+  /** Índice do técnico (em `tecnicos`) que recebe. */
+  tecnico: number;
+  assunto: string;
+  texto: string;
+  lida: boolean;
+  /** Proposta de outro clube por um jogador do técnico. */
+  oferta?: { jogadorId: string; clubeId: string; valor: number; validaAte: number };
+  respondida?: 'aceita' | 'recusada';
 }

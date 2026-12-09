@@ -1,8 +1,10 @@
+import { encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
 import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
+import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico } from './escalacao';
-import { forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
+import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
 import {
   atualizarConfianca,
   CONFIANCA_INICIAL,
@@ -21,9 +23,9 @@ import {
 } from './noticias';
 import { Rng } from './rng';
 import { iniciarRodada, simularAteOFim, type RodadaAoVivo } from './partida';
-import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
+import { estatisticasZeradas, type BancoDeDados, type Escalacao, type EstadoJogo, type Estatisticas, type Jogador, type Partida, type Posicao } from './tipos';
 
-export const VERSAO_ESTADO = 5;
+export const VERSAO_ESTADO = 6;
 
 export interface OpcoesNovoJogo {
   /** Um técnico por jogador humano, cada um num clube diferente. */
@@ -68,8 +70,18 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     historico: [],
     noticias: [],
     seqNoticia: 1,
+    mensagens: [],
+    seqMensagem: 1,
   };
+  gerarLivres(estado, rng, 80);
   iniciarTemporada(estado, rng);
+  estado.tecnicos.forEach((t, i) => {
+    const c = estado.clubes[t.clubeId]!;
+    enviarMensagem(estado, i, {
+      assunto: `Bem-vindo ${c.feminino ? 'à' : 'ao'} ${c.nome}`,
+      texto: `Olá, ${t.nome}! Aqui você recebe as mensagens da diretoria: propostas pelos seus jogadores, contratos terminando e outros avisos. Boa sorte e muitas vitórias!`,
+    });
+  });
   estado.rng = rng.estado;
   return estado;
 }
@@ -145,6 +157,8 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     p.golsVisitante = pa.visitante.gols;
     p.publico = pa.publico;
     p.eventos = pa.eventos;
+    p.notas = calcularNotas(pa, estado, rng);
+    registrarEstatisticas(estado, p);
     estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
     estado.escalacoes[pa.visitante.clubeId] = pa.visitante.escInicial;
     const mandante = estado.clubes[p.mandanteId]!;
@@ -194,6 +208,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
   movimentarMercado(estado, rng);
+  mercadoDaRodada(estado, rng);
   // Desempregado aguardando: a cada rodada chegam novas propostas.
   for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
 
@@ -234,6 +249,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   }
   for (const c of estado.campeonatos) c.clubeIds = novasListas.get(c.id) ?? c.clubeIds;
 
+  encerrarContratos(estado, rng);
   estado.ano++;
   renovarConfianca(estado);
   for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
@@ -262,6 +278,44 @@ function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
   }
 }
 
+/** Jogadores sem clube, disponíveis no mercado a qualquer momento. */
+function gerarLivres(estado: EstadoJogo, rng: Rng, qtd: number) {
+  const posicoes = COMPOSICAO_ELENCO.flatMap(([pos, n]) => Array<Posicao>(n).fill(pos));
+  for (let i = 0; i < qtd; i++) {
+    const idade = rng.int(19, 35);
+    const j = gerarJogador(rng, {
+      id: `j${estado.seqId++}`,
+      clubeId: LIVRE,
+      posicao: rng.pick(posicoes),
+      idade,
+      forca: rng.normal(58, 8) - (idade < 21 ? 5 : 0),
+      ano: estado.ano,
+      numero: rng.int(1, 99),
+    });
+    j.contratoAte = estado.ano;
+    estado.jogadores[j.id] = j;
+  }
+}
+
+/** Soma jogos, gols, assistências, cartões e notas na temporada e na carreira. */
+function registrarEstatisticas(estado: EstadoJogo, p: Partida) {
+  const somar = (id: string, f: (e: Estatisticas) => void) => {
+    const j = estado.jogadores[id];
+    if (!j) return;
+    j.estatisticas ??= { temporada: estatisticasZeradas(), carreira: estatisticasZeradas() };
+    f(j.estatisticas.temporada);
+    f(j.estatisticas.carreira);
+  };
+  for (const [id, nota] of Object.entries(p.notas ?? {})) somar(id, (e) => ((e.jogos += 1), (e.somaNotas += nota)));
+  for (const e of p.eventos) {
+    if (e.tipo === 'gol') {
+      somar(e.jogadorId, (s) => s.gols++);
+      if (e.outroJogadorId) somar(e.outroJogadorId, (s) => s.assistencias++);
+    } else if (e.tipo === 'amarelo') somar(e.jogadorId, (s) => s.amarelos++);
+    else if (e.tipo === 'vermelho') somar(e.jogadorId, (s) => s.vermelhos++);
+  }
+}
+
 function agruparElencos(estado: EstadoJogo): Map<string, Jogador[]> {
   const m = new Map<string, Jogador[]>();
   for (const j of Object.values(estado.jogadores)) {
@@ -275,6 +329,7 @@ function agruparElencos(estado: EstadoJogo): Map<string, Jogador[]> {
 function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
   for (const j of Object.values(estado.jogadores)) {
     j.energia = ENERGIA_CHEIA; // pré-temporada: todos descansados
+    if (j.estatisticas) j.estatisticas.temporada = estatisticasZeradas();
     const idade = estado.ano - j.nascimento;
     const aposenta = idade >= 39 || (idade >= 35 && rng.chance((idade - 34) * 0.2));
     if (aposenta) {

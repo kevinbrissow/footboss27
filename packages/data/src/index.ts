@@ -1,5 +1,7 @@
 import {
+  caracteristicasPadrao,
   COMPOSICAO_ELENCO,
+  estatisticasZeradas,
   gerarElenco,
   gerarJogador,
   Rng,
@@ -96,6 +98,8 @@ function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: (
         lesao: 0,
         suspensao: 0,
         amarelos: 0,
+        caracteristicas: caracteristicasPadrao({ id: `${clubeId}:${nome}`, nome, posicao: pos }),
+        estatisticas: { temporada: estatisticasZeradas(), carreira: estatisticasZeradas() },
       };
     });
 
