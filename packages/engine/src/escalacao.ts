@@ -1,4 +1,11 @@
-import { SETOR_DA_POSICAO, type Escalacao, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
+import { SETOR_DA_POSICAO, type Escalacao, type Estilo, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
+
+/** Multiplicadores de ataque e defesa por estilo de jogo. */
+export const ESTILOS: Record<Estilo, { nome: string; ataque: number; defesa: number }> = {
+  defensivo: { nome: 'Defensivo', ataque: 0.93, defesa: 1.07 },
+  equilibrado: { nome: 'Equilibrado', ataque: 1, defesa: 1 },
+  ofensivo: { nome: 'Ofensivo', ataque: 1.07, defesa: 0.93 },
+};
 
 export const FORMACOES: Record<Formacao, readonly Posicao[]> = {
   '4-4-2': ['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MC', 'MEI', 'ATA', 'ATA'],
@@ -99,7 +106,39 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>):
   const modAtaque = 1 + 0.04 * (qtd.ATA - 2) + 0.015 * (qtd.MEI - 4);
   const modDefesa = 1 + 0.04 * (qtd.DEF - 4) + 0.015 * (qtd.MEI - 4);
 
-  const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo;
-  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo;
+  const estilo = ESTILOS[esc.estilo ?? 'equilibrado'];
+  const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo * estilo.ataque;
+  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo * estilo.defesa;
   return { ataque, defesa, geral: (ataque + defesa) / 2, setores };
+}
+
+/**
+ * Corrige uma escalação do usuário que ficou inválida (lesão, suspensão, venda):
+ * mantém quem pode jogar no mesmo lugar e preenche só as vagas abertas.
+ */
+export function completarEscalacao(esc: Escalacao, elenco: readonly Jogador[]): Escalacao {
+  const porId = new Map(elenco.map((j) => [j.id, j]));
+  const posicoes = FORMACOES[esc.formacao];
+  const titulares: (string | undefined)[] = posicoes.map((_, i) => {
+    const j = porId.get(esc.titulares[i] ?? '');
+    return j && disponivel(j) ? j.id : undefined;
+  });
+  // Repetidos ficam só na primeira vaga.
+  titulares.forEach((id, i) => {
+    if (id && titulares.indexOf(id) !== i) titulares[i] = undefined;
+  });
+  const usados = new Set(titulares.filter(Boolean));
+  posicoes.forEach((pos, i) => {
+    if (titulares[i]) return;
+    let melhor: Jogador | undefined;
+    for (const j of elenco) {
+      if (usados.has(j.id) || !disponivel(j)) continue;
+      if (!melhor || rendimento(j, pos) > rendimento(melhor, pos)) melhor = j;
+    }
+    if (melhor) {
+      titulares[i] = melhor.id;
+      usados.add(melhor.id);
+    }
+  });
+  return { ...esc, titulares: titulares.filter((id): id is string => !!id) };
 }

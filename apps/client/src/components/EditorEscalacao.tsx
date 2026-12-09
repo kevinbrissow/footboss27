@@ -1,0 +1,254 @@
+import {
+  disponivel,
+  ESTILOS,
+  escalarAutomatico,
+  FORMACOES,
+  fatorPosicao,
+  forcaDoTime,
+  rendimento,
+  type Escalacao,
+  type EstadoJogo,
+  type Estilo,
+  type Formacao,
+  type Jogador,
+} from '@footboss/engine';
+import { Wand2 } from 'lucide-react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+
+/** Posição (x, y em %) de cada vaga no campinho, na mesma ordem de FORMACOES. Ataque para cima. */
+const COORDENADAS: Record<Formacao, [number, number][]> = {
+  '4-4-2': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [50, 60], [76, 47], [24, 47], [50, 37], [63, 17], [37, 17]],
+  '4-3-3': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [50, 58], [69, 44], [31, 42], [17, 21], [83, 21], [50, 14]],
+  '3-5-2': [[50, 91], [73, 76], [50, 78], [27, 76], [88, 50], [12, 50], [50, 60], [68, 43], [32, 40], [63, 17], [37, 17]],
+  '4-2-3-1': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [63, 58], [37, 58], [17, 34], [50, 36], [83, 34], [50, 14]],
+  '5-3-2': [[50, 91], [90, 62], [71, 76], [50, 78], [29, 76], [10, 62], [50, 55], [71, 43], [29, 41], [63, 17], [37, 17]],
+};
+
+const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
+
+type Origem = { tipo: 'vaga'; i: number } | { tipo: 'reserva'; id: string };
+interface Arrasto {
+  origem: Origem;
+  x0: number;
+  y0: number;
+  ativo: boolean;
+  x: number;
+  y: number;
+}
+
+const classeEncaixe = (j: Jogador, pos: Parameters<typeof fatorPosicao>[1]) => {
+  const f = fatorPosicao(j, pos);
+  return f >= 1 ? 'encaixe-ok' : f >= 0.85 ? 'encaixe-medio' : 'encaixe-ruim';
+};
+
+/**
+ * Escalação no campinho: arraste um jogador para uma vaga (ou de uma vaga para
+ * outra) para trocar. No celular, toque em um e depois no outro.
+ */
+export function EditorEscalacao({
+  estado,
+  clubeId,
+  esc,
+  onChange,
+}: {
+  estado: EstadoJogo;
+  clubeId: string;
+  esc: Escalacao;
+  onChange: (esc: Escalacao) => void;
+}) {
+  const elenco = Object.values(estado.jogadores)
+    .filter((j) => j.clubeId === clubeId)
+    .sort((a, b) => ORDEM_POSICAO.indexOf(a.posicao) - ORDEM_POSICAO.indexOf(b.posicao) || b.forca - a.forca);
+  const posicoes = FORMACOES[esc.formacao];
+  const coords = COORDENADAS[esc.formacao];
+  const titulares = new Set(esc.titulares);
+  const reservas = elenco.filter((j) => !titulares.has(j.id));
+  const forca = forcaDoTime(esc, estado.jogadores);
+  const estilo = esc.estilo ?? 'equilibrado';
+
+  const [selecionado, setSelecionado] = useState<Origem | null>(null);
+  const [arrasto, setArrasto] = useState<Arrasto | null>(null);
+  const [alvo, setAlvo] = useState<Origem | null>(null);
+  const arrastoRef = useRef<Arrasto | null>(null);
+
+  const trocar = (a: Origem, b: Origem) => {
+    const nova = [...esc.titulares];
+    if (a.tipo === 'vaga' && b.tipo === 'vaga') {
+      if (a.i === b.i) return;
+      [nova[a.i], nova[b.i]] = [nova[b.i]!, nova[a.i]!];
+    } else if (a.tipo === 'vaga' && b.tipo === 'reserva') nova[a.i] = b.id;
+    else if (a.tipo === 'reserva' && b.tipo === 'vaga') nova[b.i] = a.id;
+    else return;
+    onChange({ ...esc, titulares: nova });
+  };
+
+  const iguais = (a: Origem | null, b: Origem | null) =>
+    !!a && !!b && a.tipo === b.tipo && (a.tipo === 'vaga' ? a.i === (b as typeof a).i : a.id === (b as typeof a).id);
+
+  /** Clique (sem arrastar): seleciona e, no segundo clique, troca. */
+  const clicar = (o: Origem) => {
+    if (!selecionado) return setSelecionado(o);
+    if (iguais(selecionado, o)) return setSelecionado(null);
+    if (selecionado.tipo === 'reserva' && o.tipo === 'reserva') return setSelecionado(o);
+    trocar(selecionado, o);
+    setSelecionado(null);
+  };
+
+  const alvoEm = (x: number, y: number): Origem | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-vaga],[data-reserva]');
+    if (!el) return null;
+    if (el.dataset.vaga !== undefined) return { tipo: 'vaga', i: Number(el.dataset.vaga) };
+    return { tipo: 'reserva', id: el.dataset.reserva! };
+  };
+
+  const iniciar = (o: Origem) => (ev: ReactPointerEvent) => {
+    if (ev.button !== 0) return;
+    if (ev.pointerType === 'mouse') ev.preventDefault(); // evita selecionar texto ao arrastar
+    const a: Arrasto = { origem: o, x0: ev.clientX, y0: ev.clientY, ativo: false, x: ev.clientX, y: ev.clientY };
+    arrastoRef.current = a;
+
+    const mover = (e: PointerEvent) => {
+      const atual = arrastoRef.current;
+      if (!atual) return;
+      if (!atual.ativo && Math.hypot(e.clientX - atual.x0, e.clientY - atual.y0) < 6) return;
+      if (!atual.ativo && e.pointerType === 'touch' && atual.origem.tipo === 'reserva') return; // deixa a lista rolar
+      const novo = { ...atual, ativo: true, x: e.clientX, y: e.clientY };
+      arrastoRef.current = novo;
+      setArrasto(novo);
+      setAlvo(alvoEm(e.clientX, e.clientY));
+      document.body.classList.add('arrastando');
+    };
+    const soltar = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      window.removeEventListener('pointercancel', soltar);
+      document.body.classList.remove('arrastando');
+      const atual = arrastoRef.current;
+      arrastoRef.current = null;
+      setArrasto(null);
+      setAlvo(null);
+      if (!atual) return;
+      if (!atual.ativo) {
+        if (e.type === 'pointerup') clicar(atual.origem);
+        return;
+      }
+      const destino = alvoEm(e.clientX, e.clientY);
+      if (destino) trocar(atual.origem, destino);
+      setSelecionado(null);
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', soltar);
+  };
+
+  const jogadorDe = (o: Origem) => estado.jogadores[o.tipo === 'vaga' ? (esc.titulares[o.i] ?? '') : o.id];
+  const fantasma = arrasto?.ativo ? jogadorDe(arrasto.origem) : undefined;
+  const marcado = (o: Origem) =>
+    `${iguais(selecionado, o) ? ' selecionado' : ''}${iguais(alvo, o) ? ' alvo' : ''}${arrasto?.ativo && iguais(arrasto.origem, o) ? ' origem' : ''}`;
+
+  const trocarFormacao = (formacao: Formacao) => onChange({ ...escalarAutomatico(elenco, formacao), estilo });
+
+  return (
+    <div className="editor-escalacao">
+      <div className="editor-controles">
+        <select className="campo" value={esc.formacao} onChange={(e) => trocarFormacao(e.target.value as Formacao)}>
+          {(Object.keys(FORMACOES) as Formacao[]).map((f) => (
+            <option key={f}>{f}</option>
+          ))}
+        </select>
+        <div className="segmentado" role="radiogroup" aria-label="Estilo de jogo">
+          {(Object.keys(ESTILOS) as Estilo[]).map((s) => (
+            <button key={s} role="radio" aria-checked={estilo === s} className={estilo === s ? 'ativo' : ''} onClick={() => onChange({ ...esc, estilo: s })}>
+              {ESTILOS[s].nome}
+            </button>
+          ))}
+        </div>
+        <button className="botao" onClick={() => trocarFormacao(esc.formacao)}>
+          <Wand2 size={18} /> Melhor time
+        </button>
+        <span className="indicadores">
+          Ataque <strong>{forca.ataque.toFixed(0)}</strong> · Defesa <strong>{forca.defesa.toFixed(0)}</strong>
+        </span>
+      </div>
+
+      <div className="editor-corpo">
+        <div className="campinho">
+          <svg className="linhas" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
+            <rect x="2" y="2" width="96" height="136" />
+            <line x1="2" y1="70" x2="98" y2="70" />
+            <circle cx="50" cy="70" r="11" />
+            <rect x="22" y="2" width="56" height="20" />
+            <rect x="36" y="2" width="28" height="7" />
+            <rect x="22" y="118" width="56" height="20" />
+            <rect x="36" y="131" width="28" height="7" />
+          </svg>
+          {posicoes.map((pos, i) => {
+            const j = estado.jogadores[esc.titulares[i] ?? ''];
+            const [x, y] = coords[i]!;
+            const o: Origem = { tipo: 'vaga', i };
+            return (
+              <button
+                key={i}
+                data-vaga={i}
+                className={`vaga${marcado(o)}${j && !disponivel(j) ? ' fora' : ''}`}
+                style={{ left: `${x}%`, top: `${y}%` }}
+                onPointerDown={iniciar(o)}
+                title={j ? `${j.nome} — ${pos} (força ${j.forca})` : pos}
+              >
+                <span className={`bola ${j ? classeEncaixe(j, pos) : ''}`}>{j ? Math.round(rendimento(j, pos)) : '?'}</span>
+                <span className="nome-vaga">{j ? apelido(j.nome) : 'vazio'}</span>
+                <span className="pos-vaga">{pos}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="reservas">
+          <h3>Reservas ({reservas.length})</h3>
+          <ul>
+            {reservas.map((j) => {
+              const o: Origem = { tipo: 'reserva', id: j.id };
+              return (
+                <li
+                  key={j.id}
+                  data-reserva={j.id}
+                  className={`reserva${marcado(o)}${!disponivel(j) ? ' fora' : ''}`}
+                  onPointerDown={disponivel(j) ? iniciar(o) : undefined}
+                  title={!disponivel(j) ? (j.lesao > 0 ? `Lesionado (${j.lesao} rodada(s))` : 'Suspenso') : 'Arraste para uma posição'}
+                >
+                  <span className="pos">{j.posicao}</span>
+                  <span className="nome">{j.nome}</span>
+                  {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
+                  {j.suspensao > 0 && <span className="situacao">🟥</span>}
+                  <strong>{j.forca}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+      <p className="dica">
+        {selecionado
+          ? 'Agora toque na posição ou no jogador para trocar.'
+          : 'Arraste os jogadores entre o campo e a lista. O número é o rendimento na posição: verde encaixa bem, amarelo é improviso, vermelho é fora de posição.'}
+      </p>
+
+      {fantasma && arrasto && (
+        <div className="fantasma" style={{ left: arrasto.x, top: arrasto.y }}>
+          <span className="pos">{fantasma.posicao}</span> {fantasma.nome} <strong>{fantasma.forca}</strong>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Nome curto para caber no campinho ("Giorgian de Arrascaeta" → "Arrascaeta"). */
+function apelido(nome: string): string {
+  const partes = nome.split(' ');
+  if (partes.length <= 1 || nome.length <= 12) return nome;
+  // Mantém partículas: "Nicolás de la Cruz" → "De la Cruz".
+  let i = partes.length - 1;
+  while (i > 1 && /^(de|da|do|dos|das|del|la|van|von)$/i.test(partes[i - 1]!)) i--;
+  const curto = partes.slice(i).join(' ');
+  return curto.charAt(0).toUpperCase() + curto.slice(1);
+}

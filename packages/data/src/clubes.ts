@@ -1,6 +1,6 @@
 import type { Clube } from '@footboss/engine';
 
-export type ClubeSeed = Omit<Clube, 'caixa' | 'tecnico' | 'tecnicoDesde'>;
+export type ClubeSeed = Omit<Clube, 'caixa' | 'tecnico' | 'tecnicoDesde' | 'torcida' | 'diretoria'>;
 
 /**
  * Cadastro de todos os clubes. Reputação (1–100) define a força do elenco

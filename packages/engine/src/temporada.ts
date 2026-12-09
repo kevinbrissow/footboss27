@@ -1,9 +1,17 @@
 import { gerarCalendario } from './calendario';
 import { calcularClassificacao } from './classificacao';
-import { escalacaoValida, escalarAutomatico } from './escalacao';
+import { completarEscalacao, escalacaoValida, escalarAutomatico } from './escalacao';
 import { forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
 import {
-  demitirTecnicos,
+  atualizarConfianca,
+  CONFIANCA_INICIAL,
+  confiancaFimDeTemporada,
+  ehUsuario,
+  gerarPropostas,
+  renovarConfianca,
+  verificarDemissoes,
+} from './confianca';
+import {
   lideresAtuais,
   marco,
   movimentarMercado,
@@ -15,7 +23,7 @@ import { Rng } from './rng';
 import { simularPartida } from './simulacao';
 import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
 
-export const VERSAO_ESTADO = 2;
+export const VERSAO_ESTADO = 3;
 
 export interface OpcoesNovoJogo {
   clubeId: string;
@@ -43,6 +51,8 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
           ...structuredClone(c),
           tecnico: c.id === opcoes.clubeId ? opcoes.nomeTecnico : (c.tecnico ?? gerarNomePessoa(rng)),
           tecnicoDesde: marco(db.ano, 0),
+          torcida: c.torcida ?? CONFIANCA_INICIAL.torcida,
+          diretoria: c.diretoria ?? CONFIANCA_INICIAL.diretoria,
         },
       ]),
     ),
@@ -53,6 +63,7 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     historico: [],
     noticias: [],
     seqNoticia: 1,
+    demissao: null,
   };
   iniciarTemporada(estado, rng);
   estado.rng = rng.estado;
@@ -94,7 +105,11 @@ export function classificacaoDe(estado: EstadoJogo, campeonatoId: string) {
 
 /** Define a escalação de um clube. Lança erro se for inválida. */
 export function definirEscalacao(estado: EstadoJogo, clubeId: string, esc: Escalacao): EstadoJogo {
-  if (!escalacaoValida(esc, elencoDo(estado, clubeId))) throw new Error('Escalação inválida');
+  // Lesionados/suspensos podem ficar salvos: na hora do jogo a vaga é preenchida automaticamente.
+  const ids = new Set(elencoDo(estado, clubeId).map((j) => j.id));
+  if (esc.titulares.length !== 11 || new Set(esc.titulares).size !== 11 || !esc.titulares.every((id) => ids.has(id))) {
+    throw new Error('Escalação inválida');
+  }
   return { ...estado, escalacoes: { ...estado.escalacoes, [clubeId]: structuredClone(esc) } };
 }
 
@@ -112,8 +127,10 @@ export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
     const elenco = elencos.get(clubeId) ?? [];
     const atual = estado.escalacoes[clubeId];
     const formacao = atual?.formacao ?? '4-4-2';
-    if (clubeId !== estado.clubeUsuarioId || !atual || !escalacaoValida(atual, elenco)) {
+    if (!ehUsuario(estado, clubeId) || !atual) {
       estado.escalacoes[clubeId] = escalarAutomatico(elenco, formacao);
+    } else if (!escalacaoValida(atual, elenco)) {
+      estado.escalacoes[clubeId] = completarEscalacao(atual, elenco);
     }
   }
 
@@ -175,10 +192,14 @@ export function jogarRodada(anterior: EstadoJogo): EstadoJogo {
     if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
   }
 
-  // 6) Fora de campo: notícias, demissões de técnicos e mercado da IA.
+  // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
+  const jaDesempregado = estado.demissao !== null;
   noticiasDaRodada(estado, lideresAntes, lesoes);
-  demitirTecnicos(estado, rng);
+  atualizarConfianca(estado);
+  verificarDemissoes(estado, rng);
   movimentarMercado(estado, rng);
+  // Desempregado aguardando: a cada rodada chegam novas propostas.
+  if (jaDesempregado && estado.demissao) estado.demissao.propostas = gerarPropostas(estado, rng, estado.demissao.clubeId);
 
   estado.rodadaAtual++;
   estado.rng = rng.estado;
@@ -190,7 +211,10 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   if (!temporadaEncerrada(anterior)) throw new Error('A temporada ainda não terminou');
   const estado = structuredClone(anterior);
   const rng = new Rng(estado.rng);
+  const jaDesempregado = estado.demissao !== null;
   noticiasFimDeTemporada(estado);
+  confiancaFimDeTemporada(estado);
+  verificarDemissoes(estado, rng, true);
 
   // Campeões e acesso/rebaixamento entre níveis consecutivos.
   const tabelas = new Map(estado.campeonatos.map((c) => [c.id, classificacaoDe(estado, c.id).map((l) => l.clubeId)]));
@@ -215,6 +239,8 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   for (const c of estado.campeonatos) c.clubeIds = novasListas.get(c.id) ?? c.clubeIds;
 
   estado.ano++;
+  renovarConfianca(estado);
+  if (jaDesempregado && estado.demissao) estado.demissao.propostas = gerarPropostas(estado, rng, estado.demissao.clubeId);
   evoluirJogadores(estado, rng);
   iniciarTemporada(estado, rng);
   estado.rng = rng.estado;

@@ -66,10 +66,29 @@ export interface Clube {
   tecnico: string;
   /** Desde quando o técnico está no cargo (marco = ano * 100 + rodada). */
   tecnicoDesde: number;
+  /** Clubes rivais: vencer ou perder o clássico pesa mais para a torcida. */
+  rivais?: string[];
+  /** Confiança da torcida no técnico, 0–100. */
+  torcida: number;
+  /** Confiança da diretoria no técnico, 0–100. */
+  diretoria: number;
+}
+
+export type MotivoDemissao = 'diretoria' | 'torcida';
+
+/** O técnico do usuário foi demitido e está escolhendo um novo clube. */
+export interface Demissao {
+  clubeId: string;
+  motivo: MotivoDemissao;
+  ano: number;
+  rodada: number;
+  /** Clubes que ofereceram o cargo. */
+  propostas: string[];
 }
 
 /** Clube como vem do banco de dados inicial: o técnico é sorteado ao começar o jogo. */
-export type ClubeBase = Omit<Clube, 'tecnico' | 'tecnicoDesde'> & Partial<Pick<Clube, 'tecnico'>>;
+export type ClubeBase = Omit<Clube, 'tecnico' | 'tecnicoDesde' | 'torcida' | 'diretoria'> &
+  Partial<Pick<Clube, 'tecnico' | 'torcida' | 'diretoria'>>;
 
 export interface Campeonato {
   id: string;
@@ -135,8 +154,12 @@ export interface Noticia {
 
 export type Formacao = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2';
 
+export type Estilo = 'defensivo' | 'equilibrado' | 'ofensivo';
+
 export interface Escalacao {
   formacao: Formacao;
+  /** Postura do time: mais ataque ou mais defesa (padrão: equilibrado). */
+  estilo?: Estilo;
   /** 11 ids de jogadores. */
   titulares: string[];
 }
@@ -170,4 +193,6 @@ export interface EstadoJogo {
   /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */
   noticias: Noticia[];
   seqNoticia: number;
+  /** Preenchido enquanto o técnico do usuário está desempregado. */
+  demissao: Demissao | null;
 }

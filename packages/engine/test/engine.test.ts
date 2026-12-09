@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aceitarProposta,
+  completarEscalacao,
+  forcaDoTime,
+  atualizarConfianca,
+  CONFIANCA_INICIAL,
+  metaDaDiretoria,
   calcularClassificacao,
   classificacaoDe,
   desserializar,
@@ -102,7 +108,27 @@ describe('escalação e simulação', () => {
   const forte = gerarElenco(rng, 'forte', 95, 2026, () => `f${seq++}`);
   const fraco = gerarElenco(rng, 'fraco', 15, 2026, () => `w${seq++}`);
   const jogadores = Object.fromEntries([...forte, ...fraco].map((j) => [j.id, j]));
-  const clube = (id: string): Clube => ({ id, nome: id, sigla: id, cidade: '', estadio: '', capacidade: 30000, reputacao: 50, cores: ['#000', '#fff'], caixa: 0, tecnico: 'T', tecnicoDesde: 0 });
+  const clube = (id: string): Clube => ({ id, nome: id, sigla: id, cidade: '', estadio: '', capacidade: 30000, reputacao: 50, cores: ['#000', '#fff'], caixa: 0, tecnico: 'T', tecnicoDesde: 0, torcida: 60, diretoria: 65 });
+
+  it('completa a escalação trocando só quem não pode jogar', () => {
+    const esc = escalarAutomatico(forte, '4-3-3');
+    const lesionado = jogadores[esc.titulares[3]!]!;
+    const elenco = forte.map((j) => (j.id === lesionado.id ? { ...j, lesao: 2 } : j));
+    const nova = completarEscalacao(esc, elenco);
+    expect(escalacaoValida(nova, elenco)).toBe(true);
+    nova.titulares.forEach((id, i) => {
+      if (i !== 3) expect(id).toBe(esc.titulares[i]);
+    });
+    expect(nova.titulares[3]).not.toBe(lesionado.id);
+  });
+
+  it('o estilo ofensivo troca defesa por ataque', () => {
+    const esc = escalarAutomatico(forte, '4-4-2');
+    const base = forcaDoTime(esc, jogadores);
+    const ofensivo = forcaDoTime({ ...esc, estilo: 'ofensivo' }, jogadores);
+    expect(ofensivo.ataque).toBeGreaterThan(base.ataque);
+    expect(ofensivo.defesa).toBeLessThan(base.defesa);
+  });
 
   it('escala 11 jogadores válidos com um goleiro na posição', () => {
     const esc = escalarAutomatico(forte, '4-3-3');
@@ -169,9 +195,13 @@ describe('fora de campo: notícias, técnicos e mercado', () => {
     expect(contratacoes.every((n) => !n.clubeIds.includes('c1-0'))).toBe(true);
   });
 
-  it('só demite técnicos da IA', () => {
-    expect(final.clubes['c1-0']!.tecnico).toBe('Kevin');
-    expect(final.noticias.filter((n) => n.tipo === 'tecnico').every((n) => n.clubeIds[0] !== 'c1-0')).toBe(true);
+  it('mantém a confiança entre 0 e 100', () => {
+    for (const c of Object.values(final.clubes)) {
+      expect(c.torcida).toBeGreaterThanOrEqual(0);
+      expect(c.torcida).toBeLessThanOrEqual(100);
+      expect(c.diretoria).toBeGreaterThanOrEqual(0);
+      expect(c.diretoria).toBeLessThanOrEqual(100);
+    }
   });
 
   it('notícias de título e rebaixamento saem uma vez por clube e temporada', () => {
@@ -179,6 +209,55 @@ describe('fora de campo: notícias, técnicos e mercado', () => {
       const chaves = final.noticias.filter((n) => n.tipo === tipo).map((n) => `${n.ano}-${n.clubeIds[0]}`);
       expect(new Set(chaves).size).toBe(chaves.length);
     }
+  });
+});
+
+describe('confiança da torcida e da diretoria', () => {
+  const db = bancoDeTeste(10);
+  const inicio = novoJogo(db, { clubeId: 'c1-0', nomeTecnico: 'Kevin', seed: 31 });
+
+  it('derrota por goleada no clássico pesa muito mais para a torcida', () => {
+    const e = structuredClone(inicio);
+    const p = e.partidas.find((x) => x.rodada === 1 && (x.mandanteId === 'c1-0' || x.visitanteId === 'c1-0'))!;
+    const rival = p.mandanteId === 'c1-0' ? p.visitanteId : p.mandanteId;
+    e.clubes['c1-0']!.rivais = [rival];
+    e.clubes[rival]!.rivais = ['c1-0'];
+    const usuarioEmCasa = p.mandanteId === 'c1-0';
+    p.golsMandante = usuarioEmCasa ? 0 : 3;
+    p.golsVisitante = usuarioEmCasa ? 3 : 0;
+    atualizarConfianca(e);
+    expect(e.clubes['c1-0']!.torcida).toBe(60 - 4 - 5 - 5);
+    expect(e.clubes[rival]!.torcida).toBe(60 + 4 + 2 + 4);
+  });
+
+  it('a diretoria cobra uma meta coerente com a reputação', () => {
+    const metas = inicio.campeonatos[0]!.clubeIds.map((id) => metaDaDiretoria(inicio, id)!.posicao);
+    expect(Math.min(...metas)).toBeLessThanOrEqual(3);
+  });
+
+  it('demite o usuário sem confiança, oferece propostas e ele assume outro clube', () => {
+    let e = structuredClone(inicio);
+    for (let r = 0; r < 5; r++) e = jogarRodada(e);
+    e = structuredClone(e);
+    e.clubes['c1-0']!.diretoria = 5;
+    e = jogarRodada(e);
+    expect(e.demissao?.clubeId).toBe('c1-0');
+    expect(e.demissao?.motivo).toBe('diretoria');
+    expect(e.clubes['c1-0']!.tecnico).not.toBe('Kevin');
+    expect(e.demissao!.propostas.length).toBeGreaterThan(0);
+    expect(e.demissao!.propostas).not.toContain('c1-0');
+
+    // Aguardando: a rodada segue e chegam novas propostas.
+    e = jogarRodada(e);
+    expect(e.demissao).not.toBeNull();
+
+    const novo = e.demissao!.propostas[0]!;
+    const depois = aceitarProposta(e, novo);
+    expect(depois.demissao).toBeNull();
+    expect(depois.clubeUsuarioId).toBe(novo);
+    expect(depois.clubes[novo]!.tecnico).toBe('Kevin');
+    expect(depois.clubes[novo]!.diretoria).toBe(CONFIANCA_INICIAL.diretoria);
+    expect(() => aceitarProposta(depois, 'c1-0')).toThrow();
   });
 });
 
@@ -243,7 +322,8 @@ describe('temporada completa', () => {
       delete c.tecnicoDesde;
     }
     const migrado = desserializar(JSON.stringify(v1));
-    expect(migrado.versao).toBe(2);
+    expect(migrado.versao).toBe(3);
+    expect(Object.values(migrado.clubes).every((c) => c.torcida === 60 && c.diretoria === 65)).toBe(true);
     expect(migrado.noticias).toEqual([]);
     expect(migrado.clubes['c1-0']!.tecnico).toBe('Kevin');
     expect(Object.values(migrado.clubes).every((c) => c.tecnico.length > 0)).toBe(true);

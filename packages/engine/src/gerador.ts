@@ -21,7 +21,7 @@ const ESTRANGEIROS: { pais: string; nomes: string[]; sobrenomes: string[] }[] = 
   { pais: 'Paraguai', nomes: ['Óscar', 'Gustavo', 'Ramón', 'Alejandro', 'Ángel'], sobrenomes: ['Gómez', 'Benítez', 'Romero', 'Alonso', 'Cardozo'] },
 ];
 
-const SECUNDARIAS: Record<Posicao, Posicao[]> = {
+export const SECUNDARIAS: Record<Posicao, Posicao[]> = {
   GOL: [],
   LD: ['PD', 'ZAG'],
   LE: ['PE', 'ZAG'],
@@ -117,7 +117,7 @@ export const COMPOSICAO_ELENCO: [Posicao, number][] = [
 
 /** Força média de elenco esperada para uma reputação de clube. */
 export function forcaMediaPorReputacao(reputacao: number): number {
-  return 40 + reputacao * 0.4;
+  return 44 + reputacao * 0.4;
 }
 
 /** Gera um elenco completo; `proximoId` fornece ids únicos. */

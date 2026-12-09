@@ -1,5 +1,5 @@
 import { calcularArtilharia, calcularClassificacao } from './classificacao';
-import { COMPOSICAO_ELENCO, gerarNomePessoa, salarioPara } from './gerador';
+import { COMPOSICAO_ELENCO, salarioPara } from './gerador';
 import type { Rng } from './rng';
 import type { Campeonato, EstadoJogo, Jogador, Noticia, Partida, Posicao } from './tipos';
 
@@ -49,6 +49,8 @@ export const NOME_POSICAO: Record<Posicao, string> = {
   PD: 'ponta-direita',
   ATA: 'atacante',
 };
+/** Clube comandado pelo usuário (a IA não mexe nele). */
+const doUsuario = (e: EstadoJogo, id: string) => !e.demissao && id === e.clubeUsuarioId;
 const nomeJogador = (e: EstadoJogo, id: string) => e.jogadores[id]?.nome ?? '—';
 
 /** Resultados mais recentes de um clube, do mais recente para o mais antigo. */
@@ -274,36 +276,6 @@ function noticiasDaPartida(estado: EstadoJogo, p: Partida, camp: Campeonato, meu
   }
 }
 
-/** Clubes da IA em má fase podem demitir o técnico. */
-export function demitirTecnicos(estado: EstadoJogo, rng: Rng) {
-  const rodada = estado.rodadaAtual;
-  if (rodada < 6) return;
-  const agora = marco(estado.ano, rodada);
-  for (const camp of estado.campeonatos) {
-    const tabela = calcularClassificacao(camp.clubeIds, estado.partidas.filter((p) => p.campeonatoId === camp.id));
-    tabela.forEach((linha, i) => {
-      const clube = estado.clubes[linha.clubeId];
-      if (!clube || clube.id === estado.clubeUsuarioId) return;
-      if (agora - clube.tecnicoDesde < 8) return; // técnico recém-contratado ganha tempo
-      const derrotas = resultadosRecentes(estado, clube.id, 5).filter((r) => r === 'D').length;
-      const naZona = i >= tabela.length - Math.max(camp.rebaixamentos, 2);
-      const crise = derrotas >= 4 || (naZona && derrotas >= 3 && rodada >= 10);
-      if (!crise || !rng.chance(0.22)) return;
-
-      const antigo = clube.tecnico;
-      clube.tecnico = gerarNomePessoa(rng);
-      clube.tecnicoDesde = agora;
-      publicar(estado, {
-        campeonatoId: camp.id,
-        tipo: 'tecnico',
-        clubeIds: [clube.id],
-        titulo: `${clube.nome} demite ${antigo}`,
-        texto: `Após ${derrotas} derrotas nos últimos 5 jogos e na ${i + 1}ª posição, a diretoria anuncia ${clube.tecnico} como novo técnico.`,
-      });
-    });
-  }
-}
-
 /** A janela de transferências fica aberta no começo e no meio da temporada. */
 export function janelaAberta(rodada: number): boolean {
   return rodada <= 6 || (rodada >= 19 && rodada <= 24);
@@ -322,7 +294,7 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
   const tentativas = rng.int(0, 3);
   for (let t = 0; t < tentativas; t++) {
     const compradores = Object.values(estado.clubes).filter(
-      (c) => c.id !== estado.clubeUsuarioId && c.caixa > 2e6 && (elencos.get(c.id)?.length ?? 0) < 32,
+      (c) => !doUsuario(estado, c.id) && c.caixa > 2e6 && (elencos.get(c.id)?.length ?? 0) < 32,
     );
     if (compradores.length === 0) return;
     const comprador = rng.pickPeso(compradores, (c) => c.caixa);
@@ -340,7 +312,7 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
         vendedor !== undefined &&
         j.posicao === alvo &&
         j.clubeId !== comprador.id &&
-        j.clubeId !== estado.clubeUsuarioId &&
+        !doUsuario(estado, j.clubeId) &&
         j.forca >= referencia + 3 &&
         estado.ano - j.nascimento <= 32 &&
         vendedor.reputacao <= comprador.reputacao + 5 &&

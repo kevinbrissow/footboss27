@@ -1,4 +1,5 @@
 import {
+  aceitarProposta,
   definirEscalacao,
   encerrarTemporada,
   jogarRodada,
@@ -7,7 +8,7 @@ import {
   type Escalacao,
   type EstadoJogo,
 } from '@footboss/engine';
-import { criarBancoDeDados } from '@footboss/data';
+import { criarBancoDeDados, rivaisDe } from '@footboss/data';
 import { create } from 'zustand';
 import { armazenamentoLocal as armazenamento } from '../lib/armazenamento';
 
@@ -26,6 +27,10 @@ interface JogoStore {
   jogarRodada(): Promise<void>;
   encerrarTemporada(): Promise<void>;
   escalar(esc: Escalacao): void;
+  /** Confirma a escalação da tela pré-jogo e joga a rodada. */
+  escalarEJogar(esc: Escalacao): Promise<void>;
+  /** Técnico demitido assume o clube que fez a proposta. */
+  aceitarProposta(clubeId: string): Promise<void>;
 }
 
 // O banco inicial é gerado uma única vez por sessão.
@@ -64,6 +69,8 @@ export const useJogo = create<JogoStore>((set, get) => {
       try {
         const estado = await armazenamento.carregar(slot);
         if (!estado) return set({ erro: 'Slot vazio' });
+        // Saves anteriores às rivalidades: completa a partir do cadastro.
+        for (const c of Object.values(estado.clubes)) c.rivais ??= rivaisDe(c.id);
         set({ estado, slot, tela: 'painel', erro: null });
       } catch (e) {
         set({ erro: (e as Error).message });
@@ -78,6 +85,20 @@ export const useJogo = create<JogoStore>((set, get) => {
 
     async encerrarTemporada() {
       await atualizar(encerrarTemporada(comEstado()));
+    },
+
+    async escalarEJogar(esc) {
+      try {
+        const e = definirEscalacao(comEstado(), comEstado().clubeUsuarioId, esc);
+        if (temporadaEncerrada(e)) return;
+        await atualizar(jogarRodada(e));
+      } catch (e) {
+        set({ erro: (e as Error).message });
+      }
+    },
+
+    async aceitarProposta(clubeId) {
+      await atualizar(aceitarProposta(comEstado(), clubeId));
     },
 
     escalar(esc) {

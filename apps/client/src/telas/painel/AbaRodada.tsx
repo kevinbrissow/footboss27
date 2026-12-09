@@ -13,11 +13,13 @@ import { numero } from '../../lib/formato';
 import { useJogo } from '../../store/jogo';
 import { Calendario } from './Calendario';
 import { Noticias } from './Noticias';
+import { PreJogo } from './PreJogo';
 
 export function AbaRodada() {
   const estado = useJogo((s) => s.estado)!;
   const { jogarRodada, encerrarTemporada } = useJogo();
   const [simulando, setSimulando] = useState(false);
+  const [escalando, setEscalando] = useState(false);
   const meuId = estado.clubeUsuarioId;
   const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
@@ -32,7 +34,8 @@ export function AbaRodada() {
   const simularTudo = async () => {
     setSimulando(true);
     // Uma rodada por frame, para a interface não travar.
-    while (!temporadaEncerrada(useJogo.getState().estado!)) {
+    // Para se o técnico for demitido no caminho.
+    while (!temporadaEncerrada(useJogo.getState().estado!) && !useJogo.getState().estado!.demissao) {
       await jogarRodada();
       await new Promise((r) => requestAnimationFrame(r));
     }
@@ -58,7 +61,7 @@ export function AbaRodada() {
           <h2>Próximo jogo · rodada {estado.rodadaAtual}</h2>
           {proxima ? <Confronto estado={estado} partida={proxima} /> : <p>Seu clube folga nesta rodada.</p>}
           <div className="acoes">
-            <button className="botao primario grande" disabled={simulando} onClick={() => void jogarRodada()}>
+            <button className="botao primario grande" disabled={simulando} onClick={() => (proxima ? setEscalando(true) : void jogarRodada())}>
               <Play size={22} /> JOGAR RODADA
             </button>
             <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
@@ -84,6 +87,7 @@ export function AbaRodada() {
         <Calendario estado={estado} />
         <Noticias estado={estado} />
       </div>
+      {escalando && <PreJogo estado={estado} partida={proxima} onFechar={() => setEscalando(false)} />}
     </div>
   );
 }

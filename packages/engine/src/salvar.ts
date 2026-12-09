@@ -1,3 +1,4 @@
+import { CONFIANCA_INICIAL } from './confianca';
 import { gerarNomePessoa } from './gerador';
 import { marco } from './noticias';
 import { Rng } from './rng';
@@ -29,6 +30,15 @@ export function desserializar(texto: string): EstadoJogo {
     estado.noticias ??= [];
     estado.seqNoticia ??= 1;
     estado.versao = 2;
+  }
+  // v2 → v3: confiança da torcida e da diretoria.
+  if (estado.versao < 3) {
+    for (const c of Object.values(estado.clubes)) {
+      c.torcida ??= CONFIANCA_INICIAL.torcida;
+      c.diretoria ??= CONFIANCA_INICIAL.diretoria;
+    }
+    estado.demissao ??= null;
+    estado.versao = 3;
   }
   return estado;
 }
