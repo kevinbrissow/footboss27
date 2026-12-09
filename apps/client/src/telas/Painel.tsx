@@ -1,5 +1,5 @@
 import { campeonatoDo, metaDaDiretoria, momentoDaData, naoLidas, partidasDaRodada, temporadaEncerrada } from '@footboss/engine';
-import { Home, Settings } from 'lucide-react';
+import { Home, Pencil, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
 import { Escudo } from '../components/Escudo';
@@ -8,8 +8,9 @@ import { dinheiro } from '../lib/formato';
 import { useJogo, useTecnico } from '../store/jogo';
 import { Configuracoes } from './Configuracoes';
 import { PreJogo } from './painel/PreJogo';
-import { AbaArtilharia } from './painel/AbaArtilharia';
 import { AbaClassificacao } from './painel/AbaClassificacao';
+import { AbaClube } from './painel/AbaClube';
+import { AbaEstatisticas } from './painel/AbaEstatisticas';
 import { AbaCopa } from './painel/AbaCopa';
 import { AbaElenco } from './painel/AbaElenco';
 import { AbaMensagens } from './painel/AbaMensagens';
@@ -22,9 +23,10 @@ const ABAS = {
   elenco: { titulo: 'Elenco', Componente: AbaElenco },
   tatica: { titulo: 'Tática', Componente: AbaTatica },
   classificacao: { titulo: 'Classificação', Componente: AbaClassificacao },
-  artilharia: { titulo: 'Artilharia', Componente: AbaArtilharia },
+  estatisticas: { titulo: 'Estatísticas', Componente: AbaEstatisticas },
   copa: { titulo: 'Copa do Brasil', Componente: AbaCopa },
   mercado: { titulo: 'Mercado', Componente: AbaMercado },
+  clube: { titulo: 'Clube', Componente: AbaClube },
   mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },
 } as const;
 type Aba = keyof typeof ABAS;
@@ -59,6 +61,9 @@ export function Painel() {
   );
   const botoesTopo = (
     <div className="topo-botoes">
+      <button className="botao icone" title="Editor de clubes e jogadores" onClick={() => irPara('editor')}>
+        <Pencil size={22} />
+      </button>
       <button className="botao icone" title="Configurações" onClick={() => setConfigurando(true)}>
         <Settings size={22} />
       </button>

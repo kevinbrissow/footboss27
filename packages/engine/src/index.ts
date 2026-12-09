@@ -15,3 +15,4 @@ export * from './caracteristicas';
 export * from './notas';
 export * from './mercado';
 export * from './copa';
+export * from './clube';

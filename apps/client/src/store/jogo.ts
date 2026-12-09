@@ -21,7 +21,7 @@ import { criarBancoDeDados, rivaisDe } from '@footboss/data';
 import { create } from 'zustand';
 import { armazenamentoLocal as armazenamento } from '../lib/armazenamento';
 
-export type Tela = 'menu' | 'escolher-clube' | 'painel' | 'partida';
+export type Tela = 'menu' | 'escolher-clube' | 'painel' | 'partida' | 'editor';
 
 interface JogoStore {
   tela: Tela;

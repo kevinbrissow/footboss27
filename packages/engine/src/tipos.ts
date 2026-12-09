@@ -92,6 +92,10 @@ export interface Clube {
   torcida: number;
   /** Confiança da diretoria no técnico, 0–100. */
   diretoria: number;
+  /** Preço do ingresso definido pelo técnico (ausente = preço padrão). */
+  precoIngresso?: number;
+  /** Ampliação do estádio em andamento. */
+  obra?: { lugares: number; restantes: number };
 }
 
 export type MotivoDemissao = 'diretoria' | 'torcida';
@@ -242,6 +246,8 @@ export interface EstadoJogo {
   seqMensagem: number;
   /** Copa (mata-mata) da temporada atual. */
   copa?: Copa;
+  /** Categorias de base dos clubes humanos (fora do elenco principal). */
+  juniores?: Record<string, Jogador[]>;
 }
 
 export interface ConfrontoCopa {

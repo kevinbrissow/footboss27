@@ -478,3 +478,39 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .chave-copa .time.vazio { color: var(--texto-suave); font-style: italic; font-size: 0.9rem; }
 .jogos-copa { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--texto-suave); font-family: var(--numeros); font-size: 0.8rem; }
 .clube-celula { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------------------------------------------------------------- Estatísticas, clube e editor */
+.botao.pequeno { padding: 5px 10px; font-size: 0.95rem; }
+.grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { .grade-3 { grid-template-columns: 1fr 1fr; } }
+.cartao h3 { font-family: var(--titulo); font-weight: 400; font-size: 1.2rem; margin: 18px 0 8px; }
+.tabela.compacta td { padding: 4px 6px; }
+.tabela td.suave, p.suave, small.suave { color: var(--texto-suave); }
+.lista-simples { list-style: none; margin: 0; padding: 0; }
+.lista-simples li { padding: 5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.resumo-numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.numero-resumo { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 10px 12px; }
+.numero-resumo small { color: var(--texto-suave); }
+.numero-resumo strong { font-family: var(--numeros); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.numero-resumo .detalhe { font-size: 0.8rem; }
+.linha-preco { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.linha-preco input[type='range'] { flex: 1; min-width: 160px; accent-color: var(--verde-claro); }
+.linha-preco strong { font-family: var(--numeros); min-width: 70px; }
+.botoes-obra { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.botoes-obra .botao { display: flex; flex-direction: column; align-items: flex-start; }
+.botoes-obra .botao small { font-family: var(--numeros); font-size: 0.8rem; color: var(--texto-suave); }
+.acoes-linha { white-space: nowrap; }
+.acoes-linha .botao + .botao { margin-left: 6px; }
+.editor-grade { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+.editor .campo { width: 100%; }
+.form-editor { display: grid; gap: 10px; }
+.form-editor label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--texto-suave); }
+.form-editor .cores { display: flex; gap: 8px; }
+.form-editor input[type='color'] { width: 56px; height: 34px; border: 1px solid var(--borda); background: none; border-radius: 4px; }
+.editor-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.editor-acoes .campo { width: auto; }
+.tabela-editor .campo { padding: 4px 6px; font-size: 0.9rem; }
+.tabela-editor .campo.num { width: 64px; text-align: center; }
+.tabela-editor tr.alterada td { background: rgba(245, 197, 66, 0.08); }
+.editor .topo-clube { display: flex; align-items: center; gap: 16px; }
+.editor .topo-clube h1 { margin: 0; }

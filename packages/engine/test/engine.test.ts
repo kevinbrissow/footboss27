@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ampliarEstadio,
+  definirPrecoIngresso,
+  editarClube,
+  editarJogador,
+  estatisticasDoCampeonato,
+  gerarElencoAleatorio,
+  novoJogadorAleatorio,
+  promoverJunior,
+  titulosPorClube,
   aceitarProposta,
   alterarEscalacao,
   avancarMinuto,
@@ -529,6 +538,51 @@ describe('temporada completa', () => {
     expect(v.ok).toBe(true);
     expect(v.estado.jogadores[meu.id]!.clubeId).toBe('c1-5');
     expect(v.estado.clubes['c1-0']!.caixa).toBe(caixa + 1_000_000);
+  });
+
+  it('estádio, juniores, estatísticas e editor', () => {
+    let e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 21 });
+    // Juniores: a base começa com garotos e pode promover ao elenco.
+    const base = e.juniores!['c1-0']!;
+    expect(base.length).toBe(6);
+    expect(base.every((j) => e.ano - j.nascimento <= 17 && !e.jogadores[j.id])).toBe(true);
+    const r = promoverJunior(e, 0, base[0]!.id);
+    expect(r.ok).toBe(true);
+    expect(r.estado.jogadores[base[0]!.id]?.clubeId).toBe('c1-0');
+    expect(r.estado.juniores!['c1-0']!.length).toBe(5);
+    e = r.estado;
+
+    // Estádio: ingresso caro esvazia; obra aumenta a capacidade depois de algumas datas.
+    const cap = e.clubes['c1-0']!.capacidade;
+    e.clubes['c1-0']!.caixa = 1e9;
+    const obra = ampliarEstadio(e, 0, 5000);
+    expect(obra.ok).toBe(true);
+    expect(ampliarEstadio(obra.estado, 0, 5000).ok).toBe(false); // uma obra por vez
+    e = definirPrecoIngresso(obra.estado, 0, 400);
+    for (let i = 0; i < 6; i++) e = jogarRodada(e);
+    expect(e.clubes['c1-0']!.capacidade).toBe(cap + 5000);
+    expect(e.clubes['c1-0']!.obra).toBeUndefined();
+
+    // Estatísticas do campeonato.
+    const st = estatisticasDoCampeonato(e, 'd1');
+    expect(st.jogos).toBeGreaterThan(0);
+    expect(st.mediaGols).toBeCloseTo(st.gols / st.jogos);
+    expect(st.goleadas.length).toBeGreaterThan(0);
+    expect(st.notas.every((x) => x.valor >= 2 && x.valor <= 10)).toBe(true);
+
+    // Editor.
+    e = editarClube(e, 'c1-1', { nome: 'Novo Nome', sigla: 'nvn', reputacao: 150 });
+    expect(e.clubes['c1-1']).toMatchObject({ nome: 'Novo Nome', sigla: 'NVN', reputacao: 100 });
+    const alguem = elencoDo(e, 'c1-1')[0]!;
+    e = editarJogador(e, alguem.id, { forca: 95, nome: 'Craque' });
+    expect(e.jogadores[alguem.id]).toMatchObject({ forca: 95, nome: 'Craque' });
+    const antes = elencoDo(e, 'c1-1').length;
+    e = novoJogadorAleatorio(e, 'c1-1', new Rng(1), 'ATA');
+    expect(elencoDo(e, 'c1-1').length).toBe(antes + 1);
+    e = gerarElencoAleatorio(e, 'c1-1', new Rng(2));
+    expect(elencoDo(e, 'c1-1').some((j) => j.id === alguem.id)).toBe(false);
+    expect(elencoDo(e, 'c1-1').length).toBe(27);
+    expect(titulosPorClube(e)).toEqual([]);
   });
 
   it('rejeita save de versão futura', () => {

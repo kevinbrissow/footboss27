@@ -2,6 +2,7 @@ import { encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mer
 import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
 import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
+import { avancarObras, precoDoIngresso, revelarJuniores, temporadaDaBase } from './clube';
 import { avancarCopa, COPA_ID, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico } from './escalacao';
@@ -75,6 +76,7 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     seqMensagem: 1,
   };
   gerarLivres(estado, rng, 80);
+  revelarJuniores(estado, rng, 6);
   iniciarTemporada(estado, rng);
   estado.tecnicos.forEach((t, i) => {
     const c = estado.clubes[t.clubeId]!;
@@ -164,7 +166,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
     estado.escalacoes[pa.visitante.clubeId] = pa.visitante.escInicial;
     const mandante = estado.clubes[p.mandanteId]!;
-    mandante.caixa += pa.publico * precoIngresso(mandante.reputacao);
+    mandante.caixa += pa.publico * precoDoIngresso(mandante);
 
     for (const e of pa.eventos) {
       const j = estado.jogadores[e.jogadorId];
@@ -186,6 +188,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   }
 
   avancarCopa(estado);
+  avancarObras(estado);
 
   // 4) Quem estava fora cumpriu mais uma rodada; depois aplica as novas punições.
   // Suspensão só é cumprida por quem tinha jogo na data (o clube jogou e ele ficou de fora).
@@ -257,11 +260,14 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   for (const c of estado.campeonatos) c.clubeIds = novasListas.get(c.id) ?? c.clubeIds;
 
   encerrarContratos(estado, rng);
+  temporadaDaBase(estado, rng);
+  avancarObras(estado, true);
   estado.ano++;
   renovarConfianca(estado);
   for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
   evoluirJogadores(estado, rng);
   iniciarTemporada(estado, rng);
+  revelarJuniores(estado, rng);
   estado.rng = rng.estado;
   return estado;
 }
@@ -374,6 +380,3 @@ function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
   }
 }
 
-function precoIngresso(reputacao: number): number {
-  return Math.round(20 + reputacao * 0.6);
-}
