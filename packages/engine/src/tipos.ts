@@ -72,6 +72,8 @@ export interface Campeonato {
   acessos: number;
   /** Quantos caem para o nível abaixo. */
   rebaixamentos: number;
+  /** Turno único (todos contra todos uma vez). Padrão: turno e returno. */
+  turnoUnico?: boolean;
 }
 
 export type TipoEvento = 'gol' | 'amarelo' | 'vermelho' | 'lesao';

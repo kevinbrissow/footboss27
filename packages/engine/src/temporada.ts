@@ -196,7 +196,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
 function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
   estado.rodadaAtual = 1;
   estado.partidas = estado.campeonatos.flatMap((c) =>
-    gerarCalendario(c.id, rng.embaralhar([...c.clubeIds])),
+    gerarCalendario(c.id, rng.embaralhar([...c.clubeIds]), !c.turnoUnico),
   );
   for (const j of Object.values(estado.jogadores)) {
     j.amarelos = 0;

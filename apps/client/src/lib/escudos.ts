@@ -1,30 +1,14 @@
-// Escudos disponíveis em src/assets/clubes (o nome do arquivo segue o padrão do projeto original).
-const arquivos = import.meta.glob<string>('../assets/clubes/*.webp', { eager: true, import: 'default' });
+/**
+ * Escudos dos clubes: basta colocar um arquivo em src/assets/clubes com o id
+ * do clube como nome (ex.: "athletico-pr.webp"). Aceita webp, png, svg e jpg.
+ * Clube sem arquivo recebe um distintivo com as cores e a sigla.
+ */
+const arquivos = import.meta.glob<string>('../assets/clubes/*.{webp,png,svg,jpg}', { eager: true, import: 'default' });
 
-const ARQUIVO_POR_CLUBE: Record<string, string> = {
-  'atletico-mg': 'AtleticoMineiro',
-  bahia: 'Bahia',
-  botafogo: 'Botafogo',
-  ceara: 'Ceara',
-  corinthians: 'Corinthians',
-  cruzeiro: 'Cruzeiro',
-  flamengo: 'Flamengo',
-  fluminense: 'Fluminense',
-  fortaleza: 'Fortaleza',
-  gremio: 'Gremio',
-  internacional: 'Inter',
-  juventude: 'Juventude',
-  mirassol: 'Mirassol',
-  palmeiras: 'Palmeiras',
-  bragantino: 'Redbull',
-  santos: 'Santos',
-  'sao-paulo': 'SaoPaulo',
-  sport: 'Sport',
-  vasco: 'Vasco',
-  vitoria: 'Vitoria',
-};
+const porId = new Map(
+  Object.entries(arquivos).map(([caminho, url]) => [caminho.split('/').pop()!.replace(/\.\w+$/, ''), url]),
+);
 
 export function escudoDe(clubeId: string): string | undefined {
-  const nome = ARQUIVO_POR_CLUBE[clubeId];
-  return nome ? arquivos[`../assets/clubes/${nome}.webp`] : undefined;
+  return porId.get(clubeId);
 }

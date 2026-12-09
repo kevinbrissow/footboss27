@@ -1,15 +1,8 @@
 import { gerarElenco, Rng, type BancoDeDados, type Campeonato, type Clube, type Jogador } from '@footboss/engine';
-import { SERIE_A, SERIE_B, SERIE_C } from './clubes';
+import { CLUBES } from './clubes';
+import { ANO_INICIAL, DIVISOES_2027 } from './divisoes';
 
-export { SERIE_A, SERIE_B, SERIE_C };
-
-export const ANO_INICIAL = 2026;
-
-const DIVISOES = [
-  { id: 'serie-a', nome: 'Brasileirão Série A', nivel: 1, clubes: SERIE_A, acessos: 0, rebaixamentos: 4 },
-  { id: 'serie-b', nome: 'Brasileirão Série B', nivel: 2, clubes: SERIE_B, acessos: 4, rebaixamentos: 4 },
-  { id: 'serie-c', nome: 'Brasileirão Série C', nivel: 3, clubes: SERIE_C, acessos: 4, rebaixamentos: 0 },
-];
+export { ANO_INICIAL, CLUBES, DIVISOES_2027 };
 
 /**
  * Monta o banco de dados inicial. Os elencos são gerados de forma
@@ -18,25 +11,21 @@ const DIVISOES = [
  * Próximo passo: substituir a geração por um arquivo JSON de elencos reais,
  * produzido por uma ferramenta de importação offline (ver README).
  */
-export function criarBancoDeDados(seed = 2026): BancoDeDados {
+export function criarBancoDeDados(seed = ANO_INICIAL): BancoDeDados {
   const rng = new Rng(seed);
   let seq = 1;
   const proximoId = () => `j${seq++}`;
+  const porId = new Map(CLUBES.map((c) => [c.id, c]));
 
   const clubes: Clube[] = [];
   const campeonatos: Campeonato[] = [];
   const jogadores: Jogador[] = [];
 
-  for (const d of DIVISOES) {
-    campeonatos.push({
-      id: d.id,
-      nome: d.nome,
-      nivel: d.nivel,
-      clubeIds: d.clubes.map((c) => c.id),
-      acessos: d.acessos,
-      rebaixamentos: d.rebaixamentos,
-    });
-    for (const c of d.clubes) {
+  for (const d of DIVISOES_2027) {
+    campeonatos.push({ ...d, clubeIds: [...d.clubeIds] });
+    for (const id of d.clubeIds) {
+      const c = porId.get(id);
+      if (!c) throw new Error(`Clube sem cadastro: ${id}`);
       clubes.push({ ...c, caixa: Math.round(c.reputacao ** 2 * 20_000) });
       jogadores.push(...gerarElenco(rng, c.id, c.reputacao, ANO_INICIAL, proximoId));
     }
