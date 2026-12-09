@@ -3,7 +3,10 @@ import {
   aceitarProposta,
   alterarEscalacao,
   avancarMinuto,
+  fatorEnergia,
   finalizarRodada,
+  gastoPorMinuto,
+  recuperacaoPorRodada,
   iniciarRodada,
   ladoDe,
   reservasDoLado,
@@ -383,6 +386,7 @@ describe('temporada completa', () => {
     v1.clubeUsuarioId = 'c1-0';
     v1.nomeTecnico = 'Kevin';
     delete v1.tecnicos;
+    for (const j of Object.values(v1.jogadores) as any[]) delete j.energia;
     delete v1.noticias;
     delete v1.seqNoticia;
     for (const c of Object.values(v1.clubes) as any[]) {
@@ -390,7 +394,8 @@ describe('temporada completa', () => {
       delete c.tecnicoDesde;
     }
     const migrado = desserializar(JSON.stringify(v1));
-    expect(migrado.versao).toBe(4);
+    expect(migrado.versao).toBe(5);
+    expect(Object.values(migrado.jogadores).every((j) => j.energia === 100)).toBe(true);
     expect(migrado.tecnicos).toEqual([{ nome: 'Kevin', clubeId: 'c1-0', demissao: null }]);
     expect('clubeUsuarioId' in migrado).toBe(false);
     expect(Object.values(migrado.clubes).every((c) => c.torcida === 60 && c.diretoria === 65)).toBe(true);
@@ -411,6 +416,28 @@ describe('temporada completa', () => {
     expect(controlados.sort()).toEqual(['c1-0', 'c1-1']);
     e = jogarRodada(e);
     expect(e.tecnicos.map((t) => t.clubeId)).toEqual(['c1-0', 'c1-1']);
+  });
+
+  it('energia: cai durante o jogo, mais nos veteranos, e volta entre as rodadas', () => {
+    const e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 12 });
+    expect(gastoPorMinuto({ nascimento: e.ano - 20 } as any, e.ano, 'MC')).toBeLessThan(gastoPorMinuto({ nascimento: e.ano - 34 } as any, e.ano, 'MC'));
+    expect(recuperacaoPorRodada({ nascimento: e.ano - 20 } as any, e.ano)).toBeGreaterThan(recuperacaoPorRodada({ nascimento: e.ano - 34 } as any, e.ano));
+    expect(fatorEnergia(100)).toBe(1);
+    expect(fatorEnergia(20)).toBeLessThan(0.8);
+
+    const ao = iniciarRodada(e, { usuarioIds: [] });
+    const titulares = ao.partidas[0]!.mandante.escInicial.titulares;
+    simularAteOFim(ao, e);
+    const gastos = titulares.map((id) => 100 - ao.energia[id]!);
+    expect(Math.min(...gastos)).toBeGreaterThan(0);
+    // Ninguém que ficou no banco gastou energia.
+    const banco = Object.values(e.jogadores).filter((j) => j.clubeId === ao.partidas[0]!.mandante.clubeId && !titulares.includes(j.id) && !ao.partidas[0]!.mandante.esc.titulares.includes(j.id) && !ao.partidas[0]!.mandante.sairam.includes(j.id));
+    expect(banco.every((j) => ao.energia[j.id] === 100)).toBe(true);
+
+    const depois = finalizarRodada(e, ao);
+    const cansados = titulares.filter((id) => depois.jogadores[id]!.energia < 100);
+    expect(cansados.length).toBeGreaterThan(0);
+    expect(titulares.every((id) => depois.jogadores[id]!.energia >= ao.energia[id]!)).toBe(true);
   });
 
   it('rejeita save de versão futura', () => {

@@ -1,3 +1,4 @@
+import { fatorEnergia, fatorEscolha } from './energia';
 import { SETOR_DA_POSICAO, type Escalacao, type Estilo, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
 
 /** Multiplicadores de ataque e defesa por estilo de jogo. */
@@ -49,7 +50,8 @@ export function escalarAutomatico(elenco: readonly Jogador[], formacao: Formacao
     let melhorValor = -1;
     for (const j of livres) {
       if (usados.has(j.id)) continue;
-      const v = rendimento(j, pos);
+      // Cansado rende menos: a escalação automática poupa quem está sem energia.
+      const v = rendimento(j, pos) * fatorEscolha(j.energia ?? 100);
       if (v > melhorValor) {
         melhor = j;
         melhorValor = v;
@@ -84,7 +86,11 @@ export interface ForcaTime {
 }
 
 /** Força efetiva de um time em campo, por setor, a partir da escalação. */
-export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>): ForcaTime {
+/**
+ * Força do time em campo. A energia de cada um (a do jogo ao vivo, se informada,
+ * ou a de antes da partida) reduz o rendimento de quem está cansado.
+ */
+export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, energias?: Record<string, number>): ForcaTime {
   const posicoes = FORMACOES[esc.formacao];
   const soma: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
   const qtd: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
@@ -94,7 +100,7 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>):
     const pos = posicoes[i];
     if (!j || !pos) return;
     const setor = SETOR_DA_POSICAO[pos];
-    soma[setor] += rendimento(j, pos);
+    soma[setor] += rendimento(j, pos) * fatorEnergia(energias?.[id] ?? j.energia ?? 100);
     qtd[setor]++;
   });
 

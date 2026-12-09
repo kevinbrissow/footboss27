@@ -5,6 +5,7 @@ import {
   FORMACOES,
   fatorPosicao,
   forcaDoTime,
+  nivelEnergia,
   rendimento,
   type Escalacao,
   type EstadoJogo,
@@ -56,6 +57,21 @@ export interface ModoPartida {
   substituicoesRestantes: number;
   /** Muda o esquema só reposicionando quem está em campo. */
   reorganizar: (formacao: Formacao) => Escalacao;
+  /** Energia de cada jogador neste momento do jogo. */
+  energia: Record<string, number>;
+}
+
+/** Barrinha de energia (verde → amarelo → vermelho). */
+export function BarraEnergia({ valor, comNumero = false }: { valor: number; comNumero?: boolean }) {
+  const v = Math.max(0, Math.min(100, Math.round(valor)));
+  return (
+    <span className={`barra-energia energia-${nivelEnergia(v)}`} title={`Energia ${v}%`}>
+      <span className="trilho">
+        <i style={{ width: `${v}%` }} />
+      </span>
+      {comNumero && <small>{v}%</small>}
+    </span>
+  );
 }
 
 export function EditorEscalacao({
@@ -80,7 +96,8 @@ export function EditorEscalacao({
   const reservas = partida ? partida.reservas.filter((j) => !titulares.has(j.id)) : elenco.filter((j) => !titulares.has(j.id));
   const emCampo = esc.titulares.filter(Boolean).length;
   const entraram = partida ? esc.titulares.filter((id) => id && !partida.emCampoAntes.has(id)).length : 0;
-  const forca = forcaDoTime(esc, estado.jogadores);
+  const forca = forcaDoTime(esc, estado.jogadores, partida?.energia);
+  const energiaDe = (j: Jogador) => partida?.energia[j.id] ?? j.energia ?? 100;
   const estilo = esc.estilo ?? 'equilibrado';
 
   const [selecionado, setSelecionado] = useState<Origem | null>(null);
@@ -222,10 +239,11 @@ export function EditorEscalacao({
                 className={`vaga${marcado(o)}${j && !disponivel(j) ? ' fora' : ''}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onPointerDown={iniciar(o)}
-                title={j ? `${j.nome} — ${pos} (força ${j.forca})` : pos}
+                title={j ? `${j.nome} — ${pos} (força ${j.forca}, energia ${Math.round(energiaDe(j))}%)` : pos}
               >
                 <span className={`bola ${j ? classeEncaixe(j, pos) : ''}`}>{j ? Math.round(rendimento(j, pos)) : '?'}</span>
                 <span className="nome-vaga">{j ? apelido(j.nome) : 'vazio'}</span>
+                {j && <BarraEnergia valor={energiaDe(j)} />}
                 <span className="pos-vaga">{pos}</span>
               </button>
             );
@@ -249,6 +267,7 @@ export function EditorEscalacao({
                   <span className="nome">{j.nome}</span>
                   {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
                   {j.suspensao > 0 && <span className="situacao">🟥</span>}
+                  <BarraEnergia valor={energiaDe(j)} comNumero />
                   <strong>{j.forca}</strong>
                 </li>
               );

@@ -50,5 +50,10 @@ export function desserializar(texto: string): EstadoJogo {
     delete antigo.demissao;
     estado.versao = 4;
   }
+  // v4 → v5: energia dos jogadores.
+  if (estado.versao < 5) {
+    for (const j of Object.values(estado.jogadores)) j.energia ??= 100;
+    estado.versao = 5;
+  }
   return estado;
 }

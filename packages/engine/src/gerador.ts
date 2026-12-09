@@ -104,6 +104,7 @@ export function gerarJogador(rng: Rng, p: ParamsJogador): Jogador {
     valor,
     salario: salarioPara(valor),
     contratoAte: p.ano + rng.int(1, 4),
+    energia: 100,
     lesao: 0,
     suspensao: 0,
     amarelos: 0,

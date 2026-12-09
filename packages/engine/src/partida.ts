@@ -1,5 +1,6 @@
 import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
 import { clubesHumanos } from './confianca';
+import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
 import { golsEsperados } from './simulacao';
 import { SETOR_DA_POSICAO, type Escalacao, type EstadoJogo, type EventoPartida, type Jogador, type Posicao } from './tipos';
@@ -22,6 +23,7 @@ export type TipoLance =
   | 'vermelho'
   | 'lesao'
   | 'substituicao'
+  | 'cansaco'
   | 'tatica'
   | 'chance'
   | 'defesa'
@@ -76,6 +78,8 @@ export interface RodadaAoVivo {
   acrescimos: [number, number];
   partidas: PartidaAoVivo[];
   rng: number;
+  /** Energia de cada jogador dos times em campo nesta rodada (0–100). */
+  energia: Record<string, number>;
   /** O jogo do usuário pede uma parada (ex.: jogador lesionado). */
   parada: { motivo: 'lesao'; jogadorId: string; clubeId: string } | null;
 }
@@ -145,6 +149,11 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
     acrescimos: [rng.int(0, 3), rng.int(2, 6)],
     partidas,
     rng: rng.estado,
+    energia: Object.fromEntries(
+      partidas
+        .flatMap((p) => [...(elencos.get(p.mandante.clubeId) ?? []), ...(elencos.get(p.visitante.clubeId) ?? [])])
+        .map((j) => [j.id, j.energia ?? 100]),
+    ),
     parada: null,
   };
   return ao;
@@ -220,7 +229,7 @@ const emCampo = (l: LadoAoVivo, estado: EstadoJogo): { j: Jogador; pos: Posicao;
 function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng: Rng) {
   const { minuto, acrescimo } = tempoDeJogo(ao);
   const lados = [p.mandante, p.visitante] as const;
-  const forcas = lados.map((l) => forcaDoTime(l.esc, estado.jogadores));
+  const forcas = lados.map((l) => forcaDoTime(l.esc, estado.jogadores, ao.energia));
   const nome = (l: LadoAoVivo) => estado.clubes[l.clubeId]!.nome;
 
   lados.forEach((l, k) => {
@@ -272,10 +281,21 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       narrar(p, ao, 'vermelho', `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`, l.clubeId);
     }
 
-    // Lesão.
+    // Cansaço: cada minuto em campo gasta energia (mais nos veteranos).
+    for (const x of emCampo(l, estado)) {
+      const antes = ao.energia[x.j.id] ?? 100;
+      const depois = Math.max(0, antes - gastoPorMinuto(x.j, ao.ano, x.pos, l.esc.estilo) * (0.85 + rng.next() * 0.3));
+      ao.energia[x.j.id] = depois;
+      if (antes >= ENERGIA_CANSADO && depois < ENERGIA_CANSADO) {
+        narrar(p, ao, 'cansaco', rng.pick(CANSACO).replace('{j}', x.j.nome).replace('{t}', nome(l)), l.clubeId);
+      }
+    }
+
+    // Lesão: quem está esgotado se machuca com mais facilidade.
     const atuais = emCampo(l, estado);
-    if (atuais.length && rng.chance(0.1 / 90)) {
-      const x = rng.pick(atuais);
+    const risco = atuais.reduce((s, x) => s + Math.max(0, 40 - (ao.energia[x.j.id] ?? 100)), 0) / 40 / 11;
+    if (atuais.length && rng.chance((0.1 / 90) * (1 + 2 * risco))) {
+      const x = rng.pickPeso(atuais, (y) => 1 + Math.max(0, 40 - (ao.energia[y.j.id] ?? 100)) / 10);
       evento({ tipo: 'lesao', jogadorId: x.j.id });
       narrar(p, ao, 'lesao', `${x.j.nome} sente uma lesão e não tem condições de continuar.`, l.clubeId);
       if (l.controlado) {
@@ -286,10 +306,17 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       }
     }
 
-    // Substituições da IA no segundo tempo.
-    if (!l.controlado && ao.fase === 'segundo' && [60, 70, 80].includes(minuto) && !acrescimo && rng.chance(0.55)) {
+    // Substituições da IA no segundo tempo: tira primeiro quem está mais cansado.
+    if (!l.controlado && ao.fase === 'segundo' && [60, 70, 80].includes(minuto) && !acrescimo) {
       const candidatos = emCampo(l, estado).filter((x) => x.pos !== 'GOL');
-      if (candidatos.length) substituirIA(p, ao, l, estado, rng.pick(candidatos).i);
+      const energia = (x: (typeof candidatos)[number]) => ao.energia[x.j.id] ?? 100;
+      // Até dois esgotados por vez; se ninguém está mal, às vezes mexe por opção.
+      const exaustos = candidatos.filter((x) => energia(x) < 45).sort((a, b) => energia(a) - energia(b)).slice(0, 2);
+      if (exaustos.length) for (const x of exaustos) substituirIA(p, ao, l, estado, x.i);
+      else if (candidatos.length && rng.chance(0.35)) {
+        const cansado = candidatos.reduce((a, b) => (energia(b) < energia(a) ? b : a));
+        substituirIA(p, ao, l, estado, energia(cansado) < 65 ? cansado.i : rng.pick(candidatos).i);
+      }
     }
   });
 }
@@ -312,7 +339,8 @@ function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado:
   const pos = FORMACOES[l.esc.formacao][vaga]!;
   const reservas = reservasDisponiveis(l, estado);
   if (!reservas.length) return false;
-  const entra = reservas.reduce((a, b) => (rendimento(b, pos) > rendimento(a, pos) ? b : a));
+  const valor = (j: Jogador) => rendimento(j, pos) * fatorEnergia(ao.energia[j.id] ?? j.energia ?? 100);
+  const entra = reservas.reduce((a, b) => (valor(b) > valor(a) ? b : a));
   if (rendimento(entra, pos) < 25 && SETOR_DA_POSICAO[pos] !== 'GOL') return false;
   const saiId = l.esc.titulares[vaga]!;
   if (saiId) l.sairam.push(saiId);
@@ -417,6 +445,13 @@ export function reorganizarEmCampo(esc: Escalacao, formacao: Escalacao['formacao
 }
 
 // ------------------------------------------------------------------ textos
+
+const CANSACO = [
+  '{j} está com a língua de fora: o cansaço já pesa.',
+  '{j} sente o desgaste e mal consegue acompanhar a jogada.',
+  'O {t} sente o ritmo: {j} pede para respirar e está esgotado.',
+  '{j} põe as mãos nos joelhos. Está sem pernas.',
+];
 
 function textoGol(rng: Rng, autor: string, assist: string | undefined, time: string, placar: string): string {
   const modelos = assist

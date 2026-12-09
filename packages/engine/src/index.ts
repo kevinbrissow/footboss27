@@ -10,3 +10,4 @@ export * from './noticias';
 export * from './confianca';
 export * from './salvar';
 export * from './partida';
+export * from './energia';

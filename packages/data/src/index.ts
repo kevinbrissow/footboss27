@@ -92,6 +92,7 @@ function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: (
         valor,
         salario: salarioPara(valor),
         contratoAte: Math.max(contrato, ANO_INICIAL + rng.int(0, 2)),
+        energia: 100,
         lesao: 0,
         suspensao: 0,
         amarelos: 0,

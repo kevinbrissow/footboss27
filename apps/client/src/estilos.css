@@ -387,3 +387,21 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .seletor-tecnicos button.ativa { border-color: #fff; background: rgba(255, 255, 255, 0.18); font-weight: 700; }
 .seletor-tecnicos button:disabled { cursor: default; opacity: 0.7; }
 .seletor-tecnicos small { color: var(--texto-suave); }
+
+/* Energia */
+.barra-energia { display: inline-flex; align-items: center; gap: 6px; }
+.barra-energia .trilho { display: block; width: 48px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.barra-energia .trilho i { display: block; height: 100%; background: currentColor; border-radius: 3px; }
+.vaga .barra-energia .trilho { width: 44px; height: 5px; background: rgba(6, 12, 24, 0.85); }
+.barra-energia small { font-family: var(--numeros); font-size: 0.75rem; min-width: 30px; text-align: right; }
+.energia-alta { color: #22c55e; }
+.energia-media { color: #a3e635; }
+.energia-baixa { color: #facc15; }
+.energia-esgotado { color: #ef4444; }
+
+.energia-em-campo ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.energia-em-campo li { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.energia-em-campo .pos { font-weight: 800; font-size: 0.7rem; min-width: 28px; opacity: 0.8; }
+.energia-em-campo .nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.energia-em-campo small { color: var(--texto-suave); font-size: 0.72rem; }
+.lance-cansaco { border-left: 3px solid #f97316; }

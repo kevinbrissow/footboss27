@@ -1,3 +1,4 @@
+import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
 import { gerarCalendario } from './calendario';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico } from './escalacao';
@@ -22,7 +23,7 @@ import { Rng } from './rng';
 import { iniciarRodada, simularAteOFim, type RodadaAoVivo } from './partida';
 import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
 
-export const VERSAO_ESTADO = 4;
+export const VERSAO_ESTADO = 5;
 
 export interface OpcoesNovoJogo {
   /** Um técnico por jogador humano, cada um num clube diferente. */
@@ -172,6 +173,9 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   for (const j of Object.values(estado.jogadores)) {
     if (j.suspensao > 0) j.suspensao--;
     if (j.lesao > 0) j.lesao--;
+    // Energia: termina o jogo como saiu de campo e recupera até a próxima rodada.
+    const fim = ao.energia[j.id] ?? j.energia ?? ENERGIA_CHEIA;
+    j.energia = Math.round(Math.min(ENERGIA_CHEIA, fim + recuperacaoPorRodada(j, estado.ano)));
   }
   for (const pu of punicoes) {
     const j = estado.jogadores[pu.jogadorId]!;
@@ -270,6 +274,7 @@ function agruparElencos(estado: EstadoJogo): Map<string, Jogador[]> {
 
 function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
   for (const j of Object.values(estado.jogadores)) {
+    j.energia = ENERGIA_CHEIA; // pré-temporada: todos descansados
     const idade = estado.ano - j.nascimento;
     const aposenta = idade >= 39 || (idade >= 35 && rng.chance((idade - 34) * 0.2));
     if (aposenta) {

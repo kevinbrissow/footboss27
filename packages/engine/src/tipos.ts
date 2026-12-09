@@ -41,6 +41,8 @@ export interface Jogador {
   /** Salário mensal em R$. */
   salario: number;
   contratoAte: number; // ano
+  /** Condição física, 0–100: cai em campo e volta entre as rodadas. */
+  energia: number;
   /** Rodadas restantes de lesão (0 = apto). */
   lesao: number;
   /** Rodadas restantes de suspensão (0 = apto). */
