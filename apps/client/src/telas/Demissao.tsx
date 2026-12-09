@@ -1,17 +1,19 @@
-import { campeonatoDo, classificacaoDe, metaDaDiretoria, temporadaEncerrada } from '@footboss/engine';
-import { Briefcase, Clock, Home } from 'lucide-react';
-import { useState } from 'react';
+import { campeonatoDo, ehUsuario, classificacaoDe, metaDaDiretoria, temporadaEncerrada } from '@footboss/engine';
+import { Briefcase, Clock } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Escudo } from '../components/Escudo';
 import { dinheiro } from '../lib/formato';
-import { useJogo } from '../store/jogo';
+import { useJogo, useTecnico } from '../store/jogo';
 import { Noticias } from './painel/Noticias';
 
 /** O técnico foi demitido: escolhe uma proposta ou aguarda a próxima rodada. */
-export function Demissao() {
+export function Demissao({ seletor, botoesTopo }: { seletor?: ReactNode; botoesTopo?: ReactNode }) {
   const estado = useJogo((s) => s.estado)!;
-  const { aceitarProposta, jogarRodada, encerrarTemporada, irPara } = useJogo();
+  const { aceitarProposta, comecarRodada, encerrarTemporada } = useJogo();
+  const { tecnico } = useTecnico();
   const [ocupado, setOcupado] = useState(false);
-  const d = estado.demissao!;
+  const d = tecnico.demissao!;
+  const varios = estado.tecnicos.length > 1;
   const antigo = estado.clubes[d.clubeId]!;
   const encerrada = temporadaEncerrada(estado);
 
@@ -26,11 +28,12 @@ export function Demissao() {
 
   return (
     <div className="painel">
+      {seletor}
       <div className="pilha">
         <div className="cartao demissao">
           <Escudo clube={antigo} tamanho={72} />
           <div>
-            <h1>Você foi demitido</h1>
+            <h1>{varios ? `${tecnico.nome} foi demitido` : 'Você foi demitido'}</h1>
             <p>
               {d.motivo === 'diretoria'
                 ? `A diretoria ${antigo.feminino ? 'da' : 'do'} ${antigo.nome} perdeu a confiança no seu trabalho.`
@@ -38,6 +41,7 @@ export function Demissao() {
               ({d.rodada > 0 ? `${d.rodada}ª rodada de ${d.ano}` : `fim de ${d.ano}`})
             </p>
           </div>
+          {botoesTopo}
         </div>
 
         <div className="cartao">
@@ -68,7 +72,7 @@ export function Demissao() {
                     <dt>Torcida</dt>
                     <dd>{Math.round(c.torcida)}%</dd>
                   </dl>
-                  <button className="botao primario" disabled={ocupado} onClick={() => void executar(() => aceitarProposta(id))}>
+                  <button className="botao primario" disabled={ocupado || ehUsuario(estado, id)} onClick={() => void executar(() => aceitarProposta(id))}>
                     Assumir
                   </button>
                 </div>
@@ -80,13 +84,10 @@ export function Demissao() {
             <button
               className="botao"
               disabled={ocupado}
-              onClick={() => void executar(encerrada ? encerrarTemporada : jogarRodada)}
+              onClick={() => void executar(encerrada ? encerrarTemporada : comecarRodada)}
               title="Novas propostas chegam a cada rodada"
             >
               <Clock size={18} /> {encerrada ? 'Aguardar a próxima temporada' : 'Aguardar a próxima rodada'}
-            </button>
-            <button className="botao" onClick={() => irPara('menu')}>
-              <Home size={18} /> Menu principal
             </button>
           </div>
         </div>

@@ -22,7 +22,7 @@ describe('banco de dados inicial', () => {
 
   it('roda uma temporada inteira do Brasileirão rapidamente', () => {
     const inicio = performance.now();
-    let e = novoJogo(db, { clubeId: 'flamengo', nomeTecnico: 'Teste', seed: 1 });
+    let e = novoJogo(db, { tecnicos: [{ clubeId: 'flamengo', nome: 'Teste' }], seed: 1 });
     while (!temporadaEncerrada(e)) e = jogarRodada(e);
     expect(classificacaoDe(e, 'serie-a')[0]!.jogos).toBe(38);
     expect(classificacaoDe(e, 'serie-c')[0]!.jogos).toBe(23);

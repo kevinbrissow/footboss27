@@ -1,15 +1,13 @@
-import { Play, Plus, Settings, Trash2 } from 'lucide-react';
+import { Play, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Fundo } from '../components/Fundo';
 import { armazenamentoLocal, SLOTS, type ResumoSave } from '../lib/armazenamento';
 import { useJogo } from '../store/jogo';
-import { Configuracoes } from './Configuracoes';
 
 export function Menu() {
   const { novoJogoNoSlot, carregar, erro } = useJogo();
   const [saves, setSaves] = useState<ResumoSave[]>([]);
   const [apagando, setApagando] = useState<number | null>(null);
-  const [configurando, setConfigurando] = useState(false);
 
   const atualizar = () => void armazenamentoLocal.listar().then(setSaves);
   useEffect(atualizar, []);
@@ -73,13 +71,7 @@ export function Menu() {
           })}
         </div>
         {erro && <p className="erro">{erro}</p>}
-        <div className="rodape-acoes menu-rodape">
-          <button className="botao" onClick={() => setConfigurando(true)}>
-            <Settings size={20} /> CONFIGURAÇÕES
-          </button>
-        </div>
       </main>
-      {configurando && <Configuracoes onFechar={() => setConfigurando(false)} />}
     </Fundo>
   );
 }

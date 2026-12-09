@@ -76,6 +76,15 @@ export interface Clube {
 
 export type MotivoDemissao = 'diretoria' | 'torcida';
 
+/** Técnico comandado por uma pessoa (pode haver vários no mesmo jogo). */
+export interface Tecnico {
+  nome: string;
+  /** Clube atual (ou o último, enquanto desempregado). */
+  clubeId: string;
+  /** Preenchido enquanto está desempregado escolhendo um novo clube. */
+  demissao: Demissao | null;
+}
+
 /** O técnico do usuário foi demitido e está escolhendo um novo clube. */
 export interface Demissao {
   clubeId: string;
@@ -186,8 +195,8 @@ export interface EstadoJogo {
   rodadaAtual: number;
   /** Estado do gerador aleatório: garante reprodutibilidade. */
   rng: number;
-  clubeUsuarioId: string;
-  nomeTecnico: string;
+  /** Técnicos humanos (1 ou mais jogadores). */
+  tecnicos: Tecnico[];
   clubes: Record<string, Clube>;
   jogadores: Record<string, Jogador>;
   campeonatos: Campeonato[];
@@ -198,6 +207,4 @@ export interface EstadoJogo {
   /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */
   noticias: Noticia[];
   seqNoticia: number;
-  /** Preenchido enquanto o técnico do usuário está desempregado. */
-  demissao: Demissao | null;
 }

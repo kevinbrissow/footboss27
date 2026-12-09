@@ -22,18 +22,24 @@ import { Rng } from './rng';
 import { iniciarRodada, simularAteOFim, type RodadaAoVivo } from './partida';
 import type { BancoDeDados, Escalacao, EstadoJogo, Jogador, Partida } from './tipos';
 
-export const VERSAO_ESTADO = 3;
+export const VERSAO_ESTADO = 4;
 
 export interface OpcoesNovoJogo {
-  clubeId: string;
-  nomeTecnico: string;
+  /** Um técnico por jogador humano, cada um num clube diferente. */
+  tecnicos: { nome: string; clubeId: string }[];
   seed?: number;
 }
 
 export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
-  if (!db.clubes.some((c) => c.id === opcoes.clubeId)) {
-    throw new Error(`Clube inexistente: ${opcoes.clubeId}`);
+  if (opcoes.tecnicos.length === 0) throw new Error('Informe ao menos um técnico');
+  for (const t of opcoes.tecnicos) {
+    if (!db.clubes.some((c) => c.id === t.clubeId)) throw new Error(`Clube inexistente: ${t.clubeId}`);
+    if (!t.nome.trim()) throw new Error('Todo técnico precisa de um nome');
   }
+  if (new Set(opcoes.tecnicos.map((t) => t.clubeId)).size !== opcoes.tecnicos.length) {
+    throw new Error('Dois técnicos não podem treinar o mesmo clube');
+  }
+  const humano = new Map(opcoes.tecnicos.map((t) => [t.clubeId, t.nome.trim()]));
   const rng = new Rng(opcoes.seed ?? Date.now());
   const estado: EstadoJogo = {
     versao: VERSAO_ESTADO,
@@ -41,14 +47,13 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     seqId: db.jogadores.length + 1,
     rodadaAtual: 1,
     rng: 0,
-    clubeUsuarioId: opcoes.clubeId,
-    nomeTecnico: opcoes.nomeTecnico,
+    tecnicos: opcoes.tecnicos.map((t) => ({ nome: t.nome.trim(), clubeId: t.clubeId, demissao: null })),
     clubes: Object.fromEntries(
       db.clubes.map((c) => [
         c.id,
         {
           ...structuredClone(c),
-          tecnico: c.id === opcoes.clubeId ? opcoes.nomeTecnico : (c.tecnico ?? gerarNomePessoa(rng)),
+          tecnico: humano.get(c.id) ?? c.tecnico ?? gerarNomePessoa(rng),
           tecnicoDesde: marco(db.ano, 0),
           torcida: c.torcida ?? CONFIANCA_INICIAL.torcida,
           diretoria: c.diretoria ?? CONFIANCA_INICIAL.diretoria,
@@ -62,7 +67,6 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
     historico: [],
     noticias: [],
     seqNoticia: 1,
-    demissao: null,
   };
   iniciarTemporada(estado, rng);
   estado.rng = rng.estado;
@@ -181,13 +185,13 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   }
 
   // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
-  const jaDesempregado = estado.demissao !== null;
+  const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasDaRodada(estado, lideresAntes, lesoes);
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
   movimentarMercado(estado, rng);
   // Desempregado aguardando: a cada rodada chegam novas propostas.
-  if (jaDesempregado && estado.demissao) estado.demissao.propostas = gerarPropostas(estado, rng, estado.demissao.clubeId);
+  for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
 
   estado.rodadaAtual++;
   estado.rng = rng.estado;
@@ -199,7 +203,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   if (!temporadaEncerrada(anterior)) throw new Error('A temporada ainda não terminou');
   const estado = structuredClone(anterior);
   const rng = new Rng(estado.rng);
-  const jaDesempregado = estado.demissao !== null;
+  const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasFimDeTemporada(estado);
   confiancaFimDeTemporada(estado);
   verificarDemissoes(estado, rng, true);
@@ -228,7 +232,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
 
   estado.ano++;
   renovarConfianca(estado);
-  if (jaDesempregado && estado.demissao) estado.demissao.propostas = gerarPropostas(estado, rng, estado.demissao.clubeId);
+  for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
   evoluirJogadores(estado, rng);
   iniciarTemporada(estado, rng);
   estado.rng = rng.estado;

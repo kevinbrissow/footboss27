@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
+import { useTecnico } from '../../store/jogo';
 
 const ICONES: Record<TipoNoticia, LucideIcon> = {
   titulo: Trophy,
@@ -43,13 +44,14 @@ type Filtro = keyof typeof FILTROS;
 const POR_PAGINA = 25;
 
 export function Noticias({ estado }: { estado: EstadoJogo }) {
+  const meuId = useTecnico().clubeId;
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [limite, setLimite] = useState(POR_PAGINA);
-  const camp = campeonatoDo(estado, estado.clubeUsuarioId);
+  const camp = campeonatoDo(estado, meuId);
 
   const visivel = (n: Noticia) =>
     filtro === 'todas' ||
-    (filtro === 'clube' && n.clubeIds.includes(estado.clubeUsuarioId)) ||
+    (filtro === 'clube' && n.clubeIds.includes(meuId)) ||
     (filtro === 'campeonato' && (n.campeonatoId === camp?.id || n.clubeIds.some((id) => camp?.clubeIds.includes(id))));
 
   const lista = estado.noticias.filter(visivel).reverse();
@@ -83,7 +85,7 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
           return (
             <li
               key={n.id}
-              className={`noticia tipo-${n.tipo} ${n.clubeIds.includes(estado.clubeUsuarioId) ? 'minha' : ''}`}
+              className={`noticia tipo-${n.tipo} ${n.clubeIds.includes(meuId) ? 'minha' : ''}`}
             >
               <span className="noticia-icone">
                 <Icone size={18} />

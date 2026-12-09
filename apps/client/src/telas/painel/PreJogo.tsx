@@ -3,12 +3,15 @@ import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
 import { Escudo } from '../../components/Escudo';
-import { useJogo } from '../../store/jogo';
+import { useJogo, useTecnico } from '../../store/jogo';
 
 /** Antes de cada rodada: escala o time no campinho e confirma. */
 export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; partida?: Partida; onFechar: () => void }) {
-  const iniciarPartida = useJogo((s) => s.iniciarPartida);
-  const meuId = estado.clubeUsuarioId;
+  const confirmarEscalacao = useJogo((s) => s.confirmarEscalacao);
+  const fila = useJogo((s) => s.filaEscalacao);
+  const { tecnico, clubeId: meuId } = useTecnico();
+  const varios = estado.tecnicos.length > 1;
+  const ultimo = (fila?.length ?? 1) <= 1;
   const elenco = elencoDo(estado, meuId);
   const atual = estado.escalacoes[meuId]!;
   // Quem se machucou ou foi suspenso já sai da escalação proposta.
@@ -33,8 +36,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
 
   const jogar = () => {
     setJogando(true);
-    iniciarPartida(esc);
-    onFechar();
+    confirmarEscalacao(esc);
   };
 
   return (
@@ -43,7 +45,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
         <header className="pre-jogo-topo">
           <div>
             <small>Rodada {estado.rodadaAtual} · {emCasa ? 'em casa' : 'fora de casa'}</small>
-            <h2>Escale o seu time</h2>
+            <h2>{varios ? `${tecnico.nome}, escale ${estado.clubes[meuId]!.feminino ? 'a' : 'o'} ${estado.clubes[meuId]!.nome}` : 'Escale o seu time'}</h2>
           </div>
           {adv && (
             <div className="adversario">
@@ -72,7 +74,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
             Cancelar
           </button>
           <button className="botao primario grande" disabled={!valida || jogando} onClick={jogar}>
-            <Play size={22} /> CONFIRMAR E JOGAR
+            <Play size={22} /> {ultimo ? 'CONFIRMAR E JOGAR' : 'CONFIRMAR · PRÓXIMO TÉCNICO'}
           </button>
         </footer>
       </div>

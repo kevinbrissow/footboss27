@@ -10,17 +10,15 @@ import { FastForward, Play, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { numero } from '../../lib/formato';
-import { useJogo } from '../../store/jogo';
+import { useJogo, useTecnico } from '../../store/jogo';
 import { Calendario } from './Calendario';
 import { Noticias } from './Noticias';
-import { PreJogo } from './PreJogo';
 
 export function AbaRodada() {
   const estado = useJogo((s) => s.estado)!;
-  const { jogarRodada, encerrarTemporada } = useJogo();
+  const { jogarRodada, encerrarTemporada, comecarRodada } = useJogo();
   const [simulando, setSimulando] = useState(false);
-  const [escalando, setEscalando] = useState(false);
-  const meuId = estado.clubeUsuarioId;
+  const meuId = useTecnico().clubeId;
   const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
 
@@ -35,7 +33,9 @@ export function AbaRodada() {
     setSimulando(true);
     // Uma rodada por frame, para a interface não travar.
     // Para se o técnico for demitido no caminho.
-    while (!temporadaEncerrada(useJogo.getState().estado!) && !useJogo.getState().estado!.demissao) {
+    const empregados = () => useJogo.getState().estado!.tecnicos.filter((t) => !t.demissao).length;
+    const antes = empregados();
+    while (!temporadaEncerrada(useJogo.getState().estado!) && empregados() === antes) {
       await jogarRodada();
       await new Promise((r) => requestAnimationFrame(r));
     }
@@ -61,7 +61,7 @@ export function AbaRodada() {
           <h2>Próximo jogo · rodada {estado.rodadaAtual}</h2>
           {proxima ? <Confronto estado={estado} partida={proxima} /> : <p>Seu clube folga nesta rodada.</p>}
           <div className="acoes">
-            <button className="botao primario grande" disabled={simulando} onClick={() => (proxima ? setEscalando(true) : void jogarRodada())}>
+            <button className="botao primario grande" disabled={simulando} onClick={() => void comecarRodada()}>
               <Play size={22} /> JOGAR RODADA
             </button>
             <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
@@ -87,7 +87,6 @@ export function AbaRodada() {
         <Calendario estado={estado} />
         <Noticias estado={estado} />
       </div>
-      {escalando && <PreJogo estado={estado} partida={proxima} onFechar={() => setEscalando(false)} />}
     </div>
   );
 }
@@ -173,9 +172,10 @@ function Sumula({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
 }
 
 function FimDeTemporada({ estado, onProxima }: { estado: EstadoJogo; onProxima: () => Promise<void> }) {
-  const camp = campeonatoDo(estado, estado.clubeUsuarioId)!;
+  const meuId = useTecnico().clubeId;
+  const camp = campeonatoDo(estado, meuId)!;
   const tabela = classificacaoDe(estado, camp.id);
-  const posicao = tabela.findIndex((l) => l.clubeId === estado.clubeUsuarioId) + 1;
+  const posicao = tabela.findIndex((l) => l.clubeId === meuId) + 1;
   const sobe = posicao <= camp.acessos;
   const cai = posicao > tabela.length - camp.rebaixamentos;
 

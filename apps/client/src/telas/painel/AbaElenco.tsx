@@ -1,25 +1,26 @@
 import { disponivel, elencoDo } from '@footboss/engine';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
 import { dinheiro } from '../../lib/formato';
-import { useJogo } from '../../store/jogo';
+import { useJogo, useTecnico } from '../../store/jogo';
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
 
 export function AbaElenco() {
+  const meuId = useTecnico().clubeId;
   const estado = useJogo((s) => s.estado)!;
   const escalar = useJogo((s) => s.escalar);
 
-  const elenco = elencoDo(estado, estado.clubeUsuarioId).sort(
+  const elenco = elencoDo(estado, meuId).sort(
     (a, b) => ORDEM_POSICAO.indexOf(a.posicao) - ORDEM_POSICAO.indexOf(b.posicao) || b.forca - a.forca,
   );
-  const esc = estado.escalacoes[estado.clubeUsuarioId]!;
+  const esc = estado.escalacoes[meuId]!;
   const titulares = new Set(esc.titulares);
 
   return (
     <div className="pilha">
       <div className="cartao">
         <h2>Escalação e tática</h2>
-        <EditorEscalacao estado={estado} clubeId={estado.clubeUsuarioId} esc={esc} onChange={escalar} />
+        <EditorEscalacao estado={estado} clubeId={meuId} esc={esc} onChange={escalar} />
       </div>
 
       <div className="cartao">

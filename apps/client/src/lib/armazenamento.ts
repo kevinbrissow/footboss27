@@ -61,8 +61,8 @@ export const armazenamentoLocal: Armazenamento = {
   async salvar(slot, estado) {
     const resumo: ResumoSave = {
       slot,
-      clube: estado.clubes[estado.clubeUsuarioId]?.nome ?? '?',
-      tecnico: estado.nomeTecnico,
+      clube: estado.tecnicos.map((t) => (t.demissao ? 'sem clube' : estado.clubes[t.clubeId]?.nome ?? '?')).join(' · '),
+      tecnico: estado.tecnicos.map((t) => t.nome).join(', '),
       ano: estado.ano,
       rodada: estado.rodadaAtual,
       salvoEm: new Date().toISOString(),

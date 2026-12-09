@@ -1,11 +1,12 @@
 import { campeonatoDo, classificacaoDe } from '@footboss/engine';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
-import { useJogo } from '../../store/jogo';
+import { useJogo, useTecnico } from '../../store/jogo';
 
 export function AbaClassificacao() {
+  const meuId = useTecnico().clubeId;
   const estado = useJogo((s) => s.estado)!;
-  const [campId, setCampId] = useState(campeonatoDo(estado, estado.clubeUsuarioId)!.id);
+  const [campId, setCampId] = useState(campeonatoDo(estado, meuId)!.id);
   const camp = estado.campeonatos.find((c) => c.id === campId)!;
   const tabela = classificacaoDe(estado, campId);
 
@@ -45,7 +46,7 @@ export function AbaClassificacao() {
           {tabela.map((l, i) => {
             const c = estado.clubes[l.clubeId]!;
             return (
-              <tr key={l.clubeId} className={`${zona(i + 1)} ${l.clubeId === estado.clubeUsuarioId ? 'meu' : ''}`}>
+              <tr key={l.clubeId} className={`${zona(i + 1)} ${l.clubeId === meuId ? 'meu' : ''}`}>
                 <td>{i + 1}</td>
                 <td className="esq clube-celula">
                   <Escudo clube={c} tamanho={22} /> {c.nome}

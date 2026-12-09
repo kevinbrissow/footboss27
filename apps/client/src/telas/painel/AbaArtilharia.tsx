@@ -1,10 +1,11 @@
 import { calcularArtilharia, campeonatoDo } from '@footboss/engine';
 import { Escudo } from '../../components/Escudo';
-import { useJogo } from '../../store/jogo';
+import { useJogo, useTecnico } from '../../store/jogo';
 
 export function AbaArtilharia() {
+  const meuId = useTecnico().clubeId;
   const estado = useJogo((s) => s.estado)!;
-  const camp = campeonatoDo(estado, estado.clubeUsuarioId)!;
+  const camp = campeonatoDo(estado, meuId)!;
   const artilheiros = calcularArtilharia(
     estado.partidas.filter((p) => p.campeonatoId === camp.id),
     20,
@@ -26,7 +27,7 @@ export function AbaArtilharia() {
           {artilheiros.map((a, i) => {
             const c = estado.clubes[a.clubeId]!;
             return (
-              <tr key={a.jogadorId} className={a.clubeId === estado.clubeUsuarioId ? 'meu' : ''}>
+              <tr key={a.jogadorId} className={a.clubeId === meuId ? 'meu' : ''}>
                 <td>{i + 1}</td>
                 <td className="esq">{estado.jogadores[a.jogadorId]?.nome ?? '(aposentado)'}</td>
                 <td className="esq clube-celula">

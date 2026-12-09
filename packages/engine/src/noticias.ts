@@ -1,4 +1,5 @@
 import { calcularArtilharia, calcularClassificacao } from './classificacao';
+import { ehUsuario } from './confianca';
 import { COMPOSICAO_ELENCO, salarioPara } from './gerador';
 import type { Rng } from './rng';
 import type { Campeonato, EstadoJogo, Jogador, Noticia, Partida, Posicao } from './tipos';
@@ -50,7 +51,7 @@ export const NOME_POSICAO: Record<Posicao, string> = {
   ATA: 'atacante',
 };
 /** Clube comandado pelo usuário (a IA não mexe nele). */
-const doUsuario = (e: EstadoJogo, id: string) => !e.demissao && id === e.clubeUsuarioId;
+const doUsuario = (e: EstadoJogo, id: string) => ehUsuario(e, id);
 const nomeJogador = (e: EstadoJogo, id: string) => e.jogadores[id]?.nome ?? '—';
 
 /** Resultados mais recentes de um clube, do mais recente para o mais antigo. */
@@ -90,13 +91,15 @@ export function lideresAtuais(estado: EstadoJogo): Map<string, string | undefine
 /** Notícias sobre os jogos da rodada recém-disputada (chamar antes de avançar rodadaAtual). */
 export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, string | undefined>, lesoes: LesaoRodada[]) {
   const rodada = estado.rodadaAtual;
-  const meuCampId = estado.campeonatos.find((c) => c.clubeIds.includes(estado.clubeUsuarioId))?.id;
+  const meusCamps = new Set(
+    estado.campeonatos.filter((c) => estado.tecnicos.some((t) => c.clubeIds.includes(t.clubeId))).map((c) => c.id),
+  );
 
   for (const camp of estado.campeonatos) {
     const doCamp = estado.partidas.filter((p) => p.campeonatoId === camp.id);
     const daRodada = doCamp.filter((p) => p.rodada === rodada);
     if (daRodada.length === 0) continue;
-    const meu = camp.id === meuCampId;
+    const meu = meusCamps.has(camp.id);
     const base = { campeonatoId: camp.id };
 
     for (const p of daRodada) noticiasDaPartida(estado, p, camp, meu);
@@ -203,10 +206,10 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
     const j = estado.jogadores[l.jogadorId];
     if (!j || l.rodadas < 3) continue;
     const camp = estado.campeonatos.find((c) => c.clubeIds.includes(j.clubeId));
-    if (!camp || camp.id !== meuCampId) continue;
+    if (!camp || !meusCamps.has(camp.id)) continue;
     const elenco = Object.values(estado.jogadores).filter((o) => o.clubeId === j.clubeId);
     const ranking = elenco.sort((a, b) => b.forca - a.forca).findIndex((o) => o.id === j.id);
-    if (ranking > 4 && j.clubeId !== estado.clubeUsuarioId) continue;
+    if (ranking > 4 && !ehUsuario(estado, j.clubeId)) continue;
     publicar(estado, {
       campeonatoId: camp.id,
       tipo: 'lesao',
@@ -224,7 +227,7 @@ function noticiasDaPartida(estado: EstadoJogo, p: Partida, camp: Campeonato, meu
   const perd = gm > gv ? p.visitanteId : p.mandanteId;
   const placar = `${Math.max(gm, gv)} a ${Math.min(gm, gv)}`;
   const base = { campeonatoId: camp.id };
-  const envolveUsuario = p.mandanteId === estado.clubeUsuarioId || p.visitanteId === estado.clubeUsuarioId;
+  const envolveUsuario = ehUsuario(estado, p.mandanteId) || ehUsuario(estado, p.visitanteId);
 
   if (Math.abs(gm - gv) >= (meu ? 4 : 5)) {
     publicar(estado, {

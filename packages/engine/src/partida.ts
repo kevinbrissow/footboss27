@@ -1,4 +1,5 @@
 import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
+import { clubesHumanos } from './confianca';
 import { Rng } from './rng';
 import { golsEsperados } from './simulacao';
 import { SETOR_DA_POSICAO, type Escalacao, type EstadoJogo, type EventoPartida, type Jogador, type Posicao } from './tipos';
@@ -76,14 +77,14 @@ export interface RodadaAoVivo {
   partidas: PartidaAoVivo[];
   rng: number;
   /** O jogo do usuário pede uma parada (ex.: jogador lesionado). */
-  parada: { motivo: 'lesao'; jogadorId: string } | null;
+  parada: { motivo: 'lesao'; jogadorId: string; clubeId: string } | null;
 }
 
 // ------------------------------------------------------------------ início
 
 export interface OpcoesRodada {
-  /** Clube cujo jogo é narrado e cujo time o usuário controla. */
-  usuarioId?: string;
+  /** Clubes cujos jogos são narrados e cujos times os usuários controlam. */
+  usuarioIds?: string[];
 }
 
 /** Prepara a rodada atual: escalações, público e acréscimos. Não altera o estado. */
@@ -95,12 +96,13 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
     if (l) l.push(j);
     else elencos.set(j.clubeId, [j]);
   }
-  const usuario = !estado.demissao ? estado.clubeUsuarioId : undefined;
+  const humanos = new Set(clubesHumanos(estado));
+  const controlados = new Set(opcoes.usuarioIds ?? []);
 
   const escDe = (clubeId: string): Escalacao => {
     const elenco = elencos.get(clubeId) ?? [];
     const atual = estado.escalacoes[clubeId];
-    if (clubeId !== usuario || !atual) return escalarAutomatico(elenco, atual?.formacao ?? '4-4-2');
+    if (!humanos.has(clubeId) || !atual) return escalarAutomatico(elenco, atual?.formacao ?? '4-4-2');
     return completarEscalacao(atual, elenco);
   };
   const lado = (clubeId: string): LadoAoVivo => {
@@ -114,7 +116,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
       substituicoes: 0,
       amarelos: {},
       gols: 0,
-      controlado: clubeId === opcoes.usuarioId,
+      controlado: controlados.has(clubeId),
     };
   };
 
@@ -123,7 +125,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
     if (p.rodada !== estado.rodadaAtual) continue;
     const mandante = estado.clubes[p.mandanteId]!;
     const ocupacao = Math.min(1, Math.max(0.15, 0.25 + mandante.reputacao / 140 + rng.normal(0, 0.08)));
-    const narrar = !!opcoes.usuarioId && (p.mandanteId === opcoes.usuarioId || p.visitanteId === opcoes.usuarioId);
+    const narrar = controlados.has(p.mandanteId) || controlados.has(p.visitanteId);
     partidas.push({
       partidaId: p.id,
       campeonatoId: p.campeonatoId,
@@ -278,7 +280,7 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       narrar(p, ao, 'lesao', `${x.j.nome} sente uma lesão e não tem condições de continuar.`, l.clubeId);
       if (l.controlado) {
         retirar(l, x.j.id, false);
-        ao.parada = { motivo: 'lesao', jogadorId: x.j.id };
+        ao.parada ??= { motivo: 'lesao', jogadorId: x.j.id, clubeId: l.clubeId };
       } else if (!substituirIA(p, ao, l, estado, x.i)) {
         retirar(l, x.j.id, false);
       }
@@ -404,7 +406,7 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
     const partes = [esquemaMudou && `passa a jogar no ${nova.formacao}`, posturaMudou && `adota postura ${ESTILOS[nova.estilo ?? 'equilibrado'].nome.toLowerCase()}`].filter(Boolean);
     narrar(p, ao, 'tatica', `O técnico ${estado.clubes[clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[clubeId]!.nome} mexe no time: ${partes.join(' e ')}.`, clubeId);
   }
-  ao.parada = null;
+  if (ao.parada?.clubeId === clubeId) ao.parada = null;
   return { ok: true };
 }
 

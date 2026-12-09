@@ -2,10 +2,11 @@ import { campeonatoDo, type EstadoJogo } from '@footboss/engine';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Escudo } from '../../components/Escudo';
+import { useTecnico } from '../../store/jogo';
 
 /** Todos os jogos do clube do usuário na temporada, com resultado ou "a jogar". */
 export function Calendario({ estado }: { estado: EstadoJogo }) {
-  const meuId = estado.clubeUsuarioId;
+  const meuId = useTecnico().clubeId;
   const camp = campeonatoDo(estado, meuId);
   const lista = useRef<HTMLOListElement>(null);
   const jogos = estado.partidas

@@ -20,11 +20,13 @@ export function desserializar(texto: string): EstadoJogo {
     throw new Error(`Jogo salvo em uma versão mais nova (${dados.versao}). Atualize o FootBoss.`);
   }
   const estado = dados as EstadoJogo;
+  // Campos da versão de um só técnico (até a v3).
+  const antigo = dados as unknown as { clubeUsuarioId?: string; nomeTecnico?: string; demissao?: EstadoJogo['tecnicos'][number]['demissao'] };
   // v1 → v2: técnicos nos clubes e feed de notícias.
   if (estado.versao < 2) {
     const rng = new Rng(estado.rng ^ 0x5eed);
     for (const c of Object.values(estado.clubes)) {
-      c.tecnico ??= c.id === estado.clubeUsuarioId ? estado.nomeTecnico : gerarNomePessoa(rng);
+      c.tecnico ??= c.id === antigo.clubeUsuarioId ? antigo.nomeTecnico! : gerarNomePessoa(rng);
       c.tecnicoDesde ??= marco(estado.ano, 0);
     }
     estado.noticias ??= [];
@@ -37,8 +39,16 @@ export function desserializar(texto: string): EstadoJogo {
       c.torcida ??= CONFIANCA_INICIAL.torcida;
       c.diretoria ??= CONFIANCA_INICIAL.diretoria;
     }
-    estado.demissao ??= null;
+    antigo.demissao ??= null;
     estado.versao = 3;
+  }
+  // v3 → v4: vários técnicos humanos.
+  if (estado.versao < 4) {
+    estado.tecnicos = [{ nome: antigo.nomeTecnico ?? 'Técnico', clubeId: antigo.clubeUsuarioId!, demissao: antigo.demissao ?? null }];
+    delete antigo.clubeUsuarioId;
+    delete antigo.nomeTecnico;
+    delete antigo.demissao;
+    estado.versao = 4;
   }
   return estado;
 }

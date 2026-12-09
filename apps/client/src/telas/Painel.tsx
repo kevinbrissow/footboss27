@@ -1,11 +1,13 @@
-import { campeonatoDo, metaDaDiretoria, temporadaEncerrada, totalRodadas } from '@footboss/engine';
-import { Home } from 'lucide-react';
+import { campeonatoDo, metaDaDiretoria, partidasDaRodada, temporadaEncerrada, totalRodadas } from '@footboss/engine';
+import { Home, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
 import { Escudo } from '../components/Escudo';
 import { Demissao } from './Demissao';
 import { dinheiro } from '../lib/formato';
-import { useJogo } from '../store/jogo';
+import { useJogo, useTecnico } from '../store/jogo';
+import { Configuracoes } from './Configuracoes';
+import { PreJogo } from './painel/PreJogo';
 import { AbaArtilharia } from './painel/AbaArtilharia';
 import { AbaClassificacao } from './painel/AbaClassificacao';
 import { AbaElenco } from './painel/AbaElenco';
@@ -21,13 +23,55 @@ type Aba = keyof typeof ABAS;
 
 export function Painel() {
   const estado = useJogo((s) => s.estado)!;
-  const { irPara, erro } = useJogo();
+  const { irPara, erro, verTecnico, cancelarEscalacao } = useJogo();
+  const fila = useJogo((s) => s.filaEscalacao);
+  const { tecnico, indice, clubeId } = useTecnico();
   const [aba, setAba] = useState<Aba>('rodada');
-  const clube = estado.clubes[estado.clubeUsuarioId]!;
+  const [configurando, setConfigurando] = useState(false);
+  const clube = estado.clubes[clubeId]!;
   const camp = campeonatoDo(estado, clube.id);
   const { Componente } = ABAS[aba];
-  if (estado.demissao) return <Demissao />;
   const meta = metaDaDiretoria(estado, clube.id);
+  const proxima = fila
+    ? partidasDaRodada(estado, estado.rodadaAtual).find((p) => p.mandanteId === clubeId || p.visitanteId === clubeId)
+    : undefined;
+
+  const seletor = estado.tecnicos.length > 1 && (
+    <nav className="seletor-tecnicos" aria-label="Técnicos">
+      {estado.tecnicos.map((t, i) => (
+        <button key={i} className={i === indice ? 'ativa' : ''} onClick={() => verTecnico(i)} disabled={!!fila}>
+          <Escudo clube={estado.clubes[t.clubeId]!} tamanho={24} />
+          {t.nome}
+          {t.demissao && <small>(sem clube)</small>}
+        </button>
+      ))}
+    </nav>
+  );
+  const botoesTopo = (
+    <div className="topo-botoes">
+      <button className="botao icone" title="Configurações" onClick={() => setConfigurando(true)}>
+        <Settings size={22} />
+      </button>
+      <button className="botao icone" title="Menu principal (o jogo é salvo automaticamente)" onClick={() => irPara('menu')}>
+        <Home size={22} />
+      </button>
+    </div>
+  );
+  const extras = (
+    <>
+      {fila && <PreJogo key={fila[0]} estado={estado} partida={proxima} onFechar={cancelarEscalacao} />}
+      {configurando && <Configuracoes onFechar={() => setConfigurando(false)} />}
+    </>
+  );
+
+  if (tecnico.demissao) {
+    return (
+      <>
+        <Demissao seletor={seletor} botoesTopo={botoesTopo} />
+        {extras}
+      </>
+    );
+  }
 
   return (
     <div className="painel">
@@ -36,7 +80,7 @@ export function Painel() {
         <div className="topo-clube">
           <h1>{clube.nome}</h1>
           <span>
-            {camp?.nome} · Técnico {estado.nomeTecnico}
+            {camp?.nome} · Técnico {tecnico.nome}
           </span>
           {meta && <span className="meta">Meta da diretoria: {meta.texto}</span>}
         </div>
@@ -57,10 +101,9 @@ export function Painel() {
             <strong className={clube.caixa < 0 ? 'negativo' : ''}>{dinheiro(clube.caixa)}</strong>
           </div>
         </div>
-        <button className="botao icone" title="Menu principal (o jogo é salvo automaticamente)" onClick={() => irPara('menu')}>
-          <Home size={22} />
-        </button>
+        {botoesTopo}
       </header>
+      {seletor}
 
       <nav className="abas">
         {(Object.keys(ABAS) as Aba[]).map((a) => (
@@ -72,8 +115,9 @@ export function Painel() {
 
       {erro && <p className="erro">{erro}</p>}
       <section className="conteudo">
-        <Componente />
+        <Componente key={indice} />
       </section>
+      {extras}
     </div>
   );
 }

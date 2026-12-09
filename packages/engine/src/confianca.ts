@@ -22,9 +22,14 @@ const CARENCIA = 5;
 
 const limitar = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
 
-/** O usuário está no comando deste clube (e não desempregado)? */
+/** Algum técnico humano está no comando deste clube (e não desempregado)? */
 export function ehUsuario(estado: EstadoJogo, clubeId: string): boolean {
-  return !estado.demissao && clubeId === estado.clubeUsuarioId;
+  return estado.tecnicos.some((t) => !t.demissao && t.clubeId === clubeId);
+}
+
+/** Clubes comandados por técnicos humanos empregados. */
+export function clubesHumanos(estado: EstadoJogo): string[] {
+  return estado.tecnicos.filter((t) => !t.demissao).map((t) => t.clubeId);
 }
 
 export interface Meta {
@@ -105,9 +110,10 @@ export function atualizarConfianca(estado: EstadoJogo) {
   }
 
   // Avisos para o usuário quando a situação fica crítica.
-  const meu = estado.demissao ? undefined : estado.clubes[estado.clubeUsuarioId];
-  const anterior = meu && antes.get(meu.id);
-  if (meu && anterior) {
+  for (const meuId of clubesHumanos(estado)) {
+    const meu = estado.clubes[meuId];
+    const anterior = antes.get(meuId);
+    if (!meu || !anterior) continue;
     if (anterior.d >= 30 && meu.diretoria < 30) {
       publicar(estado, {
         tipo: 'tecnico',
@@ -195,8 +201,9 @@ export function verificarDemissoes(estado: EstadoJogo, rng: Rng, fimDeTemporada 
       titulo: `${clube.nome} demite ${antigo}`,
       texto: `${razao} ${clube.tecnico} é o novo técnico.`,
     });
-    if (usuario) {
-      estado.demissao = {
+    const humano = usuario && estado.tecnicos.find((t) => !t.demissao && t.clubeId === clube.id);
+    if (humano) {
+      humano.demissao = {
         clubeId: clube.id,
         motivo,
         ano: estado.ano,
@@ -218,7 +225,7 @@ function trocarTecnico(estado: EstadoJogo, clube: Clube, nome: string) {
 export function gerarPropostas(estado: EstadoJogo, rng: Rng, anteriorId: string, qtd = 3): string[] {
   const rep = estado.clubes[anteriorId]?.reputacao ?? 60;
   const candidatos = Object.values(estado.clubes).filter(
-    (c) => c.id !== anteriorId && c.reputacao <= rep + 3 && c.reputacao >= rep - 25,
+    (c) => c.id !== anteriorId && !ehUsuario(estado, c.id) && c.reputacao <= rep + 3 && c.reputacao >= rep - 25,
   );
   const escolhidos: string[] = [];
   while (escolhidos.length < qtd && candidatos.length) {
@@ -229,21 +236,23 @@ export function gerarPropostas(estado: EstadoJogo, rng: Rng, anteriorId: string,
   return escolhidos;
 }
 
-/** O técnico desempregado assume um dos clubes que fizeram proposta. */
-export function aceitarProposta(anterior: EstadoJogo, clubeId: string): EstadoJogo {
-  if (!anterior.demissao?.propostas.includes(clubeId)) throw new Error('Esse clube não fez proposta');
+/** O técnico desempregado (índice em `tecnicos`) assume um dos clubes que fizeram proposta. */
+export function aceitarProposta(anterior: EstadoJogo, indice: number, clubeId: string): EstadoJogo {
+  if (!anterior.tecnicos[indice]?.demissao?.propostas.includes(clubeId)) throw new Error('Esse clube não fez proposta');
+  if (ehUsuario(anterior, clubeId)) throw new Error('Esse clube já tem um técnico humano');
   const estado = structuredClone(anterior);
+  const tecnico = estado.tecnicos[indice]!;
   const clube = estado.clubes[clubeId]!;
   const antigo = clube.tecnico;
-  trocarTecnico(estado, clube, estado.nomeTecnico);
+  trocarTecnico(estado, clube, tecnico.nome);
   clube.torcida = Math.max(clube.torcida, 50);
-  estado.clubeUsuarioId = clubeId;
-  estado.demissao = null;
+  tecnico.clubeId = clubeId;
+  tecnico.demissao = null;
   publicar(estado, {
     tipo: 'tecnico',
     clubeIds: [clubeId],
-    titulo: `${estado.nomeTecnico} é o novo técnico ${doClube(clube)}`,
-    texto: `${clube.feminino ? 'A' : 'O'} ${clube.nome} dispensa ${antigo} e aposta em ${estado.nomeTecnico}.`,
+    titulo: `${tecnico.nome} é o novo técnico ${doClube(clube)}`,
+    texto: `${clube.feminino ? 'A' : 'O'} ${clube.nome} dispensa ${antigo} e aposta em ${tecnico.nome}.`,
   });
   return estado;
 }
