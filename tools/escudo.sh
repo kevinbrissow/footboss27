@@ -8,6 +8,7 @@ set -euo pipefail
 DESTINO="$(dirname "$0")/../apps/client/src/assets/clubes"
 FUZZ="${FUZZ:-12%}"   # tolerância de cor para considerar "fundo"
 CONTORNO="${CONTORNO:-0}"  # 1 = contorno branco, para escudos escuros sem borda (ex.: Athletico)
+ESPESSURA="${ESPESSURA:-2.5}"  # espessura do contorno em px (num escudo de 512 px)
 
 while [ $# -ge 2 ]; do
   entrada="$1"; id="$2"; shift 2
@@ -24,7 +25,7 @@ while [ $# -ge 2 ]; do
   fi
   if [ "$CONTORNO" = "1" ]; then
     f="$DESTINO/$id.webp"
-    convert "$f" -bordercolor none -border 8 \( +clone -alpha extract -morphology Dilate Disk:6 -background white -alpha shape \) \
+    convert "$f" -bordercolor none -border 6 \( +clone -alpha extract -morphology Dilate "Disk:$ESPESSURA" -background white -alpha shape \) \
       +swap -compose over -composite -trim +repage -resize '512x512>' -quality 90 "$f"
   fi
   echo "$id: $(identify -format '%wx%h' "$DESTINO/$id.webp")"
