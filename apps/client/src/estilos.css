@@ -77,16 +77,14 @@ h2 { margin: 0 0 12px; font-size: 1.6rem; }
 .carrossel { display: flex; align-items: center; justify-content: center; gap: 24px; }
 .seta { background: none; border: none; color: #fff; transition: color 0.2s; }
 .seta:hover { color: var(--verde-claro); }
-.carrossel-centro { display: flex; align-items: center; gap: 28px; min-width: 520px; }
-.carrossel-info { display: grid; gap: 10px; justify-items: start; }
-.carrossel-info .ficha dt { text-align: left; }
-.carrossel-centro h2 { font-size: 2.6rem; margin: 0; }
+.carrossel-centro { display: grid; justify-items: center; gap: 8px; min-width: 380px; }
+.carrossel-centro h2 { font-size: 2.6rem; margin: 8px 0 0; }
 .ficha { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; }
 .ficha dt { color: var(--texto-suave); text-align: right; }
 .ficha dd { margin: 0; }
-.miniaturas { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; margin: 20px 0; }
+.miniaturas { display: grid; gap: 6px; justify-content: center; margin: 20px 0; }
 .miniaturas button.ocupado { opacity: 0.25; filter: grayscale(1); }
-.miniaturas button { background: none; border: 2px solid transparent; border-radius: 8px; padding: 3px; opacity: 0.6; line-height: 0; }
+.miniaturas button { background: none; border: 2px solid transparent; border-radius: 8px; padding: 4px; opacity: 0.6; }
 .miniaturas button:hover, .miniaturas button.ativa { opacity: 1; border-color: #fff; }
 .rodape-acoes { display: flex; justify-content: center; gap: 16px; }
 .rodape-acoes .campo { width: 260px; }
@@ -688,10 +686,9 @@ html, body, #root { height: 100%; overflow: hidden; }
 .aba-clube .acoes-linha .botao { padding: 4px 8px; font-size: 0.85rem; }
 .texto-curto { margin: 0 0 8px; font-size: 0.85rem; }
 .fundo { display: grid; place-items: center; }
-.fundo > .painel-vidro { max-height: 100%; overflow: hidden; padding: 16px 28px; }
-.painel-vidro.escolher { width: min(1320px, 100%); }
+.fundo > .painel-vidro { max-height: 100%; overflow: auto; padding: 16px 28px; }
 .escolher .titulo { font-size: clamp(1.6rem, 3.2vw, 2.6rem); margin-bottom: 10px; }
-.carrossel-centro .escudo { width: min(200px, 26vh) !important; height: min(200px, 26vh) !important; }
+.carrossel-centro .escudo { width: min(200px, 22vh) !important; height: min(200px, 22vh) !important; }
 .escolher .ficha { font-size: 0.92rem; }
 /* Camisas e textos do campinho crescem com o tamanho do campo */
 .campinho { container-type: size; }
@@ -879,3 +876,18 @@ html, body, #root { height: 100%; overflow: hidden; }
 .menu-contexto button:disabled { opacity: 0.45; cursor: not-allowed; }
 .menu-contexto button small { color: var(--texto-suave); font-size: 0.75rem; }
 .proposta-junior { width: min(560px, 100%); display: grid; gap: 14px; }
+/* Escolha de clube: mesmo layout, só aperta os espaços em telas baixas (escudos intactos) e esconde a barra. */
+.fundo > .painel-vidro { scrollbar-width: none; }
+.fundo > .painel-vidro::-webkit-scrollbar { display: none; }
+@media (max-height: 700px) {
+  .fundo > .painel-vidro { padding: 8px 24px; }
+  .escolher .titulo { margin-bottom: 4px; }
+  .carrossel-centro { gap: 4px; }
+  .carrossel-centro h2 { font-size: 2rem; margin-top: 2px; }
+  .escolher .ficha { font-size: 0.84rem; row-gap: 0; }
+  .miniaturas { margin: 8px 0; gap: 2px; }
+  .miniaturas button { padding: 2px; }
+  .fundo { padding-top: 64px; padding-bottom: 8px; }
+  .escolher .titulo { font-size: 1.7rem; }
+  .escolher nav, .escolher .abas { margin-bottom: 4px; }
+}
