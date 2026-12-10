@@ -2,7 +2,7 @@ import { IDADE_LIMITE_JUNIORES, MAX_JUNIORES, subir } from './clube';
 import { ehUsuario } from './confianca';
 import { movimentar } from './financas';
 import { valorDeMercado } from './gerador';
-import { emprestar, enviarMensagem, LIVRE, MAX_ELENCO, podeTransferir, type Resultado } from './mercado';
+import { emprestar, enviarMensagem, LIVRE, MAX_ELENCO, ofertarAHumano, podeTransferir, type Resultado } from './mercado';
 import { dinheiroCurto, NOME_POSICAO, publicar } from './noticias';
 import type { EstadoJogo, Jogador } from './tipos';
 
@@ -35,7 +35,7 @@ export function pedirEmprestimo(anterior: EstadoJogo, tecnico: number, jogadorId
   const j0 = anterior.jogadores[jogadorId];
   if (!t || t.demissao) return { estado: anterior, ok: false, texto: 'Você está sem clube.' };
   if (!j0 || j0.clubeId === t.clubeId || j0.clubeId === LIVRE) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
-  if (ehUsuario(anterior, j0.clubeId)) return { estado: anterior, ok: false, texto: 'Esse jogador é de outro técnico humano.' };
+  if (ehUsuario(anterior, j0.clubeId)) return ofertarAHumano(anterior, tecnico, jogadorId, 'emprestimo', taxaEmprestimo(j0));
   if (!podeTransferir(anterior)) return { estado: anterior, ok: false, texto: 'A janela de transferências está fechada.' };
   if (elenco(anterior, t.clubeId).length >= MAX_ELENCO)
     return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };

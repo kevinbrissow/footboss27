@@ -1,18 +1,12 @@
 import { Estrela } from './Estrela';
 import {
   CARACTERISTICAS,
-  dispensar,
   ehUsuario,
   LIVRE,
   podeTransferir,
   precoPedido,
-  proporContratacao,
-  pedirEmprestimo,
   taxaEmprestimo,
   motivoRecusaEmprestimo,
-  colocarAVenda,
-  colocarParaEmprestimo,
-  renovarContrato,
   salarioPedido,
   type Estatisticas,
   type EstadoJogo,
@@ -48,7 +42,7 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
   const meu = j.clubeId === meuId;
   const deOutroHumano = !meu && ehUsuario(estado, j.clubeId);
   const idade = estado.ano - j.nascimento;
-  const rodar = async (f: Parameters<typeof executar>[0]) => setAviso(await executar(f));
+  const rodar = async (p: Promise<{ ok: boolean; texto: string }>) => setAviso(await p);
 
   return (
     <div
@@ -156,19 +150,19 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
               estado={estado}
               j={j}
               clubeId={meuId}
-              onRenovar={(anos, sal) => void rodar((e, v) => renovarContrato(e, v, j.id, anos, sal))}
+              onRenovar={(anos, sal) => void rodar(executar('renovarContrato', j.id, anos, sal))}
             />
             <div className="acoes">
-              <button className="botao" onClick={() => void rodar((e, v) => colocarAVenda(e, v, j.id, !j.aVenda))}>
+              <button className="botao" onClick={() => void rodar(executar('colocarAVenda', j.id, !j.aVenda))}>
                 {j.aVenda ? 'Tirar da lista de venda' : 'Colocar à venda'}
               </button>
-              <button className="botao" onClick={() => void rodar((e, v) => colocarParaEmprestimo(e, v, j.id, !j.aEmprestimo))}>
+              <button className="botao" onClick={() => void rodar(executar('colocarParaEmprestimo', j.id, !j.aEmprestimo))}>
                 {j.aEmprestimo ? 'Tirar da lista de empréstimo' : 'Disponível para empréstimo'}
               </button>
               {confirmarDispensa ? (
                 <>
                   <span className="aviso">Multa de {dinheiro(j.salario * 3)}. Confirmar?</span>
-                  <button className="botao perigo" onClick={() => void rodar((e, v) => dispensar(e, v, j.id)).then(onFechar)}>
+                  <button className="botao perigo" onClick={() => void rodar(executar('dispensar', j.id)).then(onFechar)}>
                     Dispensar
                   </button>
                   <button className="botao" onClick={() => setConfirmarDispensa(false)}>
@@ -182,27 +176,29 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
               )}
             </div>
           </div>
-        ) : deOutroHumano ? (
-          <p className="vazio">Jogador de outro técnico humano.</p>
         ) : (
           <>
             <Proposta
               estado={estado}
               j={j}
               clubeId={meuId}
-              onPropor={(valor, sal, anos) => void rodar((e, v) => proporContratacao(e, v, j.id, valor, sal, anos))}
+              onPropor={(valor, sal, anos) => void rodar(executar('proporContratacao', j.id, valor, sal, anos))}
             />
             {j.clubeId !== LIVRE && !j.emprestimo && (
               <div className="linha-form">
                 <strong>Pedir emprestado</strong>
                 <small>
                   Até o fim da temporada · taxa {dinheiro(taxaEmprestimo(j))} · você paga o salário ({dinheiro(j.salario)}/mês)
-                  {motivoRecusaEmprestimo(estado, j) ? ` · ${motivoRecusaEmprestimo(estado, j)}` : ''}
+                  {deOutroHumano
+                    ? ' · o técnico dele decide'
+                    : motivoRecusaEmprestimo(estado, j)
+                      ? ` · ${motivoRecusaEmprestimo(estado, j)}`
+                      : ''}
                 </small>
                 <button
                   className="botao"
                   disabled={!podeTransferir(estado)}
-                  onClick={() => void rodar((e, v) => pedirEmprestimo(e, v, j.id))}
+                  onClick={() => void rodar(executar('pedirEmprestimo', j.id))}
                 >
                   Pedir empréstimo
                 </button>

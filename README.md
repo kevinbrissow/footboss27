@@ -12,6 +12,33 @@ npm test           # testes do motor e dos dados
 npm run build      # build de produção (apps/client/dist)
 ```
 
+## Jogar online com amigos
+
+Não precisa de servidor de jogo: quem cria a sala hospeda a partida no próprio navegador
+e os amigos se conectam direto a ele (WebRTC, com o servidor público de sinalização do PeerJS).
+
+1. Menu → **Jogar online com amigos** → digite seu nome → **Criar sala** (novo jogo ou um salvo).
+2. Passe o código de 5 letras. Cada amigo abre o site, digita o nome e o código → **Entrar**.
+3. Cada um escolhe o clube (ou, num jogo salvo, qual técnico é ele); o anfitrião clica **Começar**.
+4. A rodada só começa quando todos confirmam a escalação. Na partida, cada um vê o próprio jogo em
+   destaque e pode olhar os outros; intervalo, lesões, expulsões e alterações param o jogo para todos.
+5. Propostas de compra ou empréstimo por jogadores de outro amigo chegam nas mensagens dele para aceitar ou recusar.
+
+O anfitrião precisa deixar a aba aberta; o jogo fica salvo no slot dele. Quem cair pode voltar com o
+mesmo código. Se alguém sumir, o anfitrião pode seguir sem esperar.
+
+**Hospedagem (GitHub Pages):** o workflow `.github/workflows/pages.yml` publica o jogo a cada push na
+`main`. No GitHub: Settings → Pages → Source: **GitHub Actions**. O link fica
+`https://<usuario>.github.io/<repositorio>/`.
+
+Para testar localmente sem internet: rode um servidor PeerJS (`npx peerjs --port 9000`) e abra
+`http://localhost:5173/?peer=localhost:9000`.
+
+**Como funciona:** toda ação que muda o jogo vira um comando (`apps/client/src/lib/comandos.ts`) que vai
+ao anfitrião; ele numera e repassa a todos, e cada navegador aplica a mesma sequência com o mesmo
+motor determinístico (`apps/client/src/online/rede.ts`). Quem entra recebe o jogo inteiro comprimido;
+no fim de cada rodada um resumo (hash) confere se todos estão iguais e, se não, o anfitrião reenvia o jogo.
+
 ## Escudos
 
 Coloque o escudo em `apps/client/src/assets/clubes/<id-do-clube>.webp` (ids em
@@ -83,6 +110,5 @@ As funções de ação (`jogarRodada`, `encerrarTemporada`, `definirEscalacao`)
 2. **Dados reais**: `tools/importar` → gera `packages/data/elencos-AAAA.json` (offline, uma vez por temporada).
 3. **Gameplay**: transferências e propostas, contratos, finanças detalhadas, Copa do Brasil
    (mata-mata), estaduais, Libertadores, partida "ao vivo" minuto a minuto, moral e cansaço.
-4. **Online** (`apps/server`): Node + WebSocket, ligas com amigos. Cada técnico controla um
-   clube, a rodada roda quando todos dão "pronto" (ou por tempo limite), servidor autoritativo
-   com o mesmo `@footboss/engine` e Postgres para contas e ligas.
+4. **Online**: já existe com salas entre amigos (anfitrião no navegador). Próximos passos: servidor
+   dedicado (ligas que ficam no ar sem o anfitrião), contas e tempo limite por rodada.

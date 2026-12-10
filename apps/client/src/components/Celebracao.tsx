@@ -1,4 +1,4 @@
-import { marcarCelebrados, titulosParaCelebrar, type EstadoJogo } from '@footboss/engine';
+import { titulosParaCelebrar, type EstadoJogo } from '@footboss/engine';
 import { useEffect, useMemo, useState } from 'react';
 import { useJogo } from '../store/jogo';
 import { Escudo } from './Escudo';
@@ -9,17 +9,19 @@ const ORDINAL = (n: number) => `${n}º`;
 /** Animação de campeão na tela principal: taça, escudo, campanha e histórico do vencedor. */
 export function Celebracao({ estado }: { estado: EstadoJogo }) {
   const executar = useJogo((s) => s.executar);
-  const titulos = useMemo(() => titulosParaCelebrar(estado), [estado]);
+  const online = useJogo((s) => s.online);
+  const celebrarLocal = useJogo((s) => s.celebrarLocal);
+  const locais = useJogo((s) => s.celebradosLocal);
+  const titulos = useMemo(() => titulosParaCelebrar(estado).filter((x) => !locais.includes(x.chave)), [estado, locais]);
   const [i, setI] = useState(0);
   const t = titulos[i];
 
-  const fechar = () =>
-    void executar((e) =>
-      marcarCelebrados(
-        e,
-        titulos.map((x) => x.chave),
-      ),
-    );
+  // Online, cada um fecha a sua comemoração sem fechar a dos outros.
+  const fechar = () => {
+    const chaves = titulos.map((x) => x.chave);
+    if (online) celebrarLocal(chaves);
+    else void executar('marcarCelebrados', chaves);
+  };
   const proximo = () => (i + 1 < titulos.length ? setI(i + 1) : fechar());
 
   useEffect(() => {

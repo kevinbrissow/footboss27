@@ -23,6 +23,7 @@ import { useJogo, useTecnico } from '../../store/jogo';
 export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; partida?: Partida; onFechar: () => void }) {
   const confirmarEscalacao = useJogo((s) => s.confirmarEscalacao);
   const fila = useJogo((s) => s.filaEscalacao);
+  const online = useJogo((s) => !!s.online);
   const { tecnico, clubeId: meuId } = useTecnico();
   const varios = estado.tecnicos.length > 1;
   const ultimo = (fila?.length ?? 1) <= 1;
@@ -106,7 +107,8 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
             Cancelar
           </button>
           <button className="botao primario grande" disabled={!valida || jogando} onClick={jogar}>
-            <Play size={22} /> {ultimo ? 'CONFIRMAR E JOGAR' : 'CONFIRMAR · PRÓXIMO TÉCNICO'}
+            <Play size={22} />{' '}
+            {online ? 'CONFIRMAR E FICAR PRONTO' : ultimo ? 'CONFIRMAR E JOGAR' : 'CONFIRMAR · PRÓXIMO TÉCNICO'}
           </button>
         </footer>
       </div>

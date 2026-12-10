@@ -127,7 +127,6 @@ export function proporContratacao(
   const j0 = anterior.jogadores[jogadorId];
   if (!t || t.demissao) return { estado: anterior, ok: false, texto: 'Você está sem clube.' };
   if (!j0 || j0.clubeId === t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
-  if (ehUsuario(anterior, j0.clubeId)) return { estado: anterior, ok: false, texto: 'Esse jogador é de outro técnico humano.' };
   if (j0.emprestimo)
     return {
       estado: anterior,
@@ -146,6 +145,7 @@ export function proporContratacao(
     return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
   if (valor > meu.caixa) return { estado: anterior, ok: false, texto: 'O clube não tem caixa para essa proposta.' };
 
+  if (ehUsuario(anterior, j0.clubeId)) return ofertarAHumano(anterior, tecnico, jogadorId, 'compra', valor, salario, anos);
   const pedido = precoPedido(anterior, j0);
   if (!livre && valor < pedido * 0.95) {
     return {
@@ -168,6 +168,66 @@ export function proporContratacao(
     texto: `${j0.nome} assinou até ${estado.ano + anos}${livre ? '' : ` por ${dinheiroCurto(valor)}`}, com salário de ${dinheiroCurto(salario)}.`,
   });
   return { estado, ok: true, texto: `${j0.nome} é o novo reforço!` };
+}
+
+/**
+ * Proposta por um jogador de outro técnico humano: vira uma mensagem para ele
+ * aceitar ou recusar. O dinheiro só muda de mãos quando ele aceita.
+ */
+export function ofertarAHumano(
+  anterior: EstadoJogo,
+  tecnico: number,
+  jogadorId: string,
+  tipo: 'compra' | 'emprestimo',
+  valor: number,
+  salario?: number,
+  anos?: number,
+): Resultado {
+  const t = anterior.tecnicos[tecnico];
+  const j0 = anterior.jogadores[jogadorId];
+  if (!t || t.demissao) return { estado: anterior, ok: false, texto: 'Você está sem clube.' };
+  if (!j0 || j0.clubeId === t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
+  const dono = anterior.tecnicos.findIndex((x) => !x.demissao && x.clubeId === j0.clubeId);
+  if (dono < 0) return { estado: anterior, ok: false, texto: 'Esse jogador não é de um técnico humano.' };
+  if (j0.emprestimo) return { estado: anterior, ok: false, texto: `${j0.nome} está emprestado e não pode ser negociado agora.` };
+  if (!podeTransferir(anterior)) return { estado: anterior, ok: false, texto: 'A janela de transferências está fechada.' };
+  if (elenco(anterior, t.clubeId).length >= MAX_ELENCO)
+    return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
+  if (!(valor >= 0) || valor > anterior.clubes[t.clubeId]!.caixa)
+    return { estado: anterior, ok: false, texto: 'O clube não tem caixa para essa proposta.' };
+  const pendente = anterior.mensagens.some(
+    (m) =>
+      !m.respondida &&
+      m.oferta?.deTecnico === tecnico &&
+      m.oferta.jogadorId === jogadorId &&
+      m.ano === anterior.ano &&
+      m.oferta.validaAte >= anterior.rodadaAtual,
+  );
+  if (pendente) return { estado: anterior, ok: false, texto: `Você já tem uma proposta por ${j0.nome} esperando resposta.` };
+  const estado = structuredClone(anterior);
+  const meu = estado.clubes[t.clubeId]!;
+  const emprestimo = tipo === 'emprestimo';
+  const sal = emprestimo ? j0.salario : Math.max(1, Math.round(salario ?? j0.salario));
+  enviarMensagem(estado, dono, {
+    assunto: `${t.nome} quer ${emprestimo ? 'emprestado ' : ''}${j0.nome}`,
+    texto: emprestimo
+      ? `${t.nome}, técnico ${meu.feminino ? 'da' : 'do'} ${meu.nome}, pede ${j0.nome} emprestado até o fim de ${estado.ano} e paga ${dinheiroCurto(valor)} de taxa, além do salário.`
+      : `${t.nome}, técnico ${meu.feminino ? 'da' : 'do'} ${meu.nome}, oferece ${dinheiroCurto(valor)} por ${j0.nome} (salário de ${dinheiroCurto(sal)} por ${Math.max(1, Math.min(5, anos ?? 3))} ano(s)).`,
+    oferta: {
+      jogadorId,
+      clubeId: t.clubeId,
+      valor,
+      validaAte: estado.rodadaAtual + 2,
+      tipo,
+      deTecnico: tecnico,
+      ...(emprestimo ? {} : { salario: sal, anos: Math.max(1, Math.min(5, anos ?? 3)) }),
+    },
+  });
+  return {
+    estado,
+    ok: true,
+    texto: `Proposta enviada a ${anterior.tecnicos[dono]!.nome}. A resposta chega nas suas mensagens.`,
+  };
 }
 
 export function colocarAVenda(anterior: EstadoJogo, tecnico: number, jogadorId: string, aVenda: boolean): EstadoJogo {
@@ -302,6 +362,8 @@ export function responderOferta(anterior: EstadoJogo, mensagemId: number, aceita
     return { estado: anterior, ok: false, texto: 'A oferta expirou.' };
   if (aceitar && elenco(anterior, t.clubeId).length <= MIN_ELENCO)
     return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
+  const humano = m0.oferta.deTecnico;
+  if (humano !== undefined) return responderOfertaHumana(anterior, mensagemId, aceitar);
   const estado = structuredClone(anterior);
   const m = estado.mensagens.find((x) => x.id === mensagemId)!;
   m.respondida = aceitar ? 'aceita' : 'recusada';
@@ -316,6 +378,58 @@ export function responderOferta(anterior: EstadoJogo, mensagemId: number, aceita
   return { estado, ok: true, texto: `${j.nome} foi vendido por ${dinheiroCurto(m0.oferta.valor)}.` };
 }
 
+/** Resposta a uma proposta de outro técnico humano: ele fica sabendo pelas mensagens. */
+function responderOfertaHumana(anterior: EstadoJogo, mensagemId: number, aceitar: boolean): Resultado {
+  const m0 = anterior.mensagens.find((m) => m.id === mensagemId)!;
+  const o = m0.oferta!;
+  const comprador = anterior.tecnicos[o.deTecnico!];
+  const j0 = anterior.jogadores[o.jogadorId]!;
+  const vendedor = anterior.tecnicos[m0.tecnico]!;
+  const emprestimo = o.tipo === 'emprestimo';
+  if (aceitar) {
+    if (!comprador || comprador.demissao || comprador.clubeId !== o.clubeId)
+      return { estado: anterior, ok: false, texto: 'O técnico que fez a proposta não está mais nesse clube.' };
+    if (!podeTransferir(anterior)) return { estado: anterior, ok: false, texto: 'A janela de transferências está fechada.' };
+    if (anterior.clubes[o.clubeId]!.caixa < o.valor)
+      return { estado: anterior, ok: false, texto: `${anterior.clubes[o.clubeId]!.nome} não tem mais caixa para pagar.` };
+    if (elenco(anterior, o.clubeId).length >= MAX_ELENCO)
+      return {
+        estado: anterior,
+        ok: false,
+        texto: `O elenco ${anterior.clubes[o.clubeId]!.feminino ? 'da' : 'do'} ${anterior.clubes[o.clubeId]!.nome} está cheio.`,
+      };
+  }
+  const estado = structuredClone(anterior);
+  const m = estado.mensagens.find((x) => x.id === mensagemId)!;
+  m.respondida = aceitar ? 'aceita' : 'recusada';
+  m.lida = true;
+  const meuClube = estado.clubes[vendedor.clubeId]!;
+  if (!aceitar) {
+    if (comprador)
+      enviarMensagem(estado, o.deTecnico!, {
+        assunto: `Proposta por ${j0.nome} recusada`,
+        texto: `${vendedor.nome} (${meuClube.nome}) recusou ${emprestimo ? 'o pedido de empréstimo' : `a proposta de ${dinheiroCurto(o.valor)}`} por ${j0.nome}.`,
+      });
+    return { estado, ok: true, texto: 'Proposta recusada.' };
+  }
+  const j = estado.jogadores[j0.id]!;
+  if (emprestimo) emprestar(estado, j, o.clubeId, o.valor);
+  else transferir(estado, j, o.clubeId, o.valor, o.salario ?? Math.max(j.salario, salarioPara(j.valor)), o.anos ?? 3);
+  enviarMensagem(estado, o.deTecnico!, {
+    assunto: emprestimo ? `${j.nome} chega emprestado` : `${j.nome} contratado`,
+    texto: emprestimo
+      ? `${vendedor.nome} aceitou: ${j.nome} chega emprestado ${meuClube.feminino ? 'da' : 'do'} ${meuClube.nome} até o fim de ${estado.ano} (taxa de ${dinheiroCurto(o.valor)}).`
+      : `${vendedor.nome} aceitou: ${j.nome} deixa ${meuClube.feminino ? 'a' : 'o'} ${meuClube.nome} por ${dinheiroCurto(o.valor)} e assina até ${j.contratoAte}.`,
+  });
+  return {
+    estado,
+    ok: true,
+    texto: emprestimo
+      ? `${j.nome} foi emprestado até o fim da temporada.`
+      : `${j.nome} foi vendido por ${dinheiroCurto(o.valor)}.`,
+  };
+}
+
 /**
  * Pede mais pela venda (ou pelo empréstimo). O clube interessado melhora a
  * oferta (+10 a 20%) ou desiste — e quanto mais acima do valor de mercado
@@ -325,6 +439,8 @@ export function contraproposta(anterior: EstadoJogo, mensagemId: number): Result
   const m0 = anterior.mensagens.find((m) => m.id === mensagemId);
   if (!m0?.oferta || m0.respondida) return { estado: anterior, ok: false, texto: 'Oferta indisponível.' };
   if (m0.oferta.contra) return { estado: anterior, ok: false, texto: 'Já houve contraproposta: agora é aceitar ou recusar.' };
+  if (m0.oferta.deTecnico !== undefined)
+    return { estado: anterior, ok: false, texto: 'Com outro técnico humano é aceitar ou recusar (e conversar com ele!).' };
   const t = anterior.tecnicos[m0.tecnico];
   const j0 = anterior.jogadores[m0.oferta.jogadorId];
   if (!t || !j0 || j0.clubeId !== t.clubeId)

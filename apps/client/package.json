@@ -9,10 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/squada-one": "^5.2.0",
     "@footboss/data": "*",
     "@footboss/engine": "*",
-    "@fontsource/squada-one": "^5.2.0",
     "lucide-react": "^1.0.0",
+    "peerjs": "^1.5.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zustand": "^5.0.0"

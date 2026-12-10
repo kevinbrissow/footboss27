@@ -58,7 +58,7 @@ export function EscolherClube() {
   );
 }
 
-function SelecaoDeClube({
+export function SelecaoDeClube({
   jogador,
   total,
   ocupados,
@@ -66,7 +66,13 @@ function SelecaoDeClube({
   erro,
   onVoltar,
   onEscolher,
+  titulo,
+  nomeInicial = '',
+  rotulo,
 }: {
+  titulo?: string;
+  nomeInicial?: string;
+  rotulo?: string;
   jogador: number;
   total: number;
   ocupados: string[];
@@ -78,7 +84,7 @@ function SelecaoDeClube({
   const db = bancoInicial();
   const [divisao, setDivisao] = useState(db.campeonatos[0]!.id);
   const [indice, setIndice] = useState(0);
-  const [tecnico, setTecnico] = useState('');
+  const [tecnico, setTecnico] = useState(nomeInicial);
   const [tentou, setTentou] = useState(false);
 
   const clubes = useMemo(() => {
@@ -102,7 +108,7 @@ function SelecaoDeClube({
     <Fundo variante="fundo">
       <main className="painel-vidro escolher">
         <h1 className="titulo">
-          {total > 1 ? `TÉCNICO ${jogador} DE ${total}: ESCOLHA SEU CLUBE` : 'ESCOLHA SEU CLUBE PARA TREINAR'}
+          {titulo ?? (total > 1 ? `TÉCNICO ${jogador} DE ${total}: ESCOLHA SEU CLUBE` : 'ESCOLHA SEU CLUBE PARA TREINAR')}
         </h1>
 
         <nav className="abas">
@@ -180,7 +186,7 @@ function SelecaoDeClube({
             onChange={(e) => setTecnico(e.target.value)}
           />
           <button type="submit" className="botao primario" disabled={!!problema}>
-            {jogador < total ? 'PRÓXIMO TÉCNICO' : 'SELECIONAR'}
+            {rotulo ?? (jogador < total ? 'PRÓXIMO TÉCNICO' : 'SELECIONAR')}
           </button>
         </form>
         {(tentou || (nome && problema)) && problema && <p className="aviso centro">{problema}</p>}

@@ -343,6 +343,11 @@ export interface Mensagem {
     tipo?: 'compra' | 'emprestimo';
     /** Já houve contraproposta nesta negociação. */
     contra?: boolean;
+    /** Proposta de outro técnico humano (índice em `tecnicos`): ele recebe a resposta. */
+    deTecnico?: number;
+    /** Compra entre humanos: salário e anos de contrato oferecidos ao jogador. */
+    salario?: number;
+    anos?: number;
   };
   respondida?: 'aceita' | 'recusada' | 'multado' | 'perdoado' | 'contraproposta';
   /** Expulsão grave: o técnico decide se multa o jogador. */

@@ -891,3 +891,33 @@ html, body, #root { height: 100%; overflow: hidden; }
   .escolher .titulo { font-size: 1.7rem; }
   .escolher nav, .escolher .abas { margin-bottom: 4px; }
 }
+/* Online: sala, saguão e esperas */
+.painel-vidro.online { width: min(980px, 100%); display: grid; gap: 14px; justify-items: stretch; }
+.painel-vidro.online .titulo, .painel-vidro.online .subtitulo { text-align: center; margin-bottom: 0; }
+.online .campo-rotulo { display: grid; gap: 6px; font-size: 0.92rem; color: var(--texto-suave); }
+.online .campo-rotulo.largo { max-width: 420px; justify-self: center; width: 100%; }
+.online .campo-rotulo .campo { color: var(--texto); font-size: 1rem; }
+.online-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.online-opcoes .cartao { display: grid; gap: 12px; align-content: start; }
+.online-opcoes .botao { justify-self: start; }
+.campo.codigo-sala { font-family: var(--numeros); font-size: 1.6rem; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
+.codigo-grande { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.codigo-grande small { color: var(--texto-suave); }
+.codigo-grande strong { font-family: var(--numeros); font-size: 2.6rem; letter-spacing: 0.25em; color: #facc15; }
+.lista-sala { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 46vh; overflow: auto; }
+.lista-sala li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; background: var(--vidro-forte); border: 1px solid var(--borda); }
+.lista-sala li.meu { border-color: #facc15; }
+.lista-sala li.offline { opacity: 0.55; }
+.lista-sala li > div { display: grid; flex: 1; }
+.lista-sala li small { color: var(--texto-suave); }
+.lista-sala .dono { display: flex; align-items: center; gap: 6px; color: var(--texto-suave); font-size: 0.9rem; }
+.barra-online { display: grid; gap: 6px; margin-bottom: 10px; }
+.barra-online .seletor-tecnicos { margin: 0; align-items: center; }
+.tecnico-sala { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--vidro-forte); }
+.tecnico-sala.ativa { border-color: #fff; font-weight: 700; }
+.tecnico-sala.offline { opacity: 0.5; }
+.tecnico-sala .ok { color: #4ade80; }
+.codigo-sala-mini { margin-left: auto; display: flex; align-items: center; gap: 4px; color: #facc15; font-family: var(--numeros); font-size: 0.9rem; }
+.aviso-online { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 6px; background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.4); color: #fde68a; font-size: 0.92rem; }
+.aviso-online.erro { background: rgba(122, 18, 18, 0.35); border-color: #b91c1c; color: #fecaca; }
+.controles-partida .aviso-online { flex: 1 1 260px; }

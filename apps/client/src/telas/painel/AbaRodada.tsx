@@ -23,6 +23,8 @@ export function AbaRodada() {
   const { jogarRodada, encerrarTemporada, comecarRodada } = useJogo();
   const [simulando, setSimulando] = useState(false);
   const [qtdSimular, setQtdSimular] = useState(3);
+  const online = useJogo((s) => s.online);
+  const pronto = useJogo((s) => !!s.online && !!s.sala?.prontos.includes(s.online.meu));
   const meuId = useTecnico().clubeId;
   const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
@@ -76,22 +78,25 @@ export function AbaRodada() {
             <p>{ehCopa ? 'Seu clube não joga nesta data da Copa do Brasil.' : 'Seu clube folga nesta rodada.'}</p>
           )}
           <div className="acoes">
-            <button className="botao primario grande" disabled={simulando} onClick={() => void comecarRodada()}>
-              <Play size={22} /> {ehCopa ? (proxima ? 'JOGAR PELA COPA' : 'AVANÇAR DATA') : 'JOGAR RODADA'}
+            <button className="botao primario grande" disabled={simulando || pronto} onClick={() => void comecarRodada()}>
+              <Play size={22} />{' '}
+              {pronto ? 'PRONTO ✓ ESPERANDO OS OUTROS' : ehCopa ? (proxima ? 'JOGAR PELA COPA' : 'AVANÇAR DATA') : 'JOGAR RODADA'}
             </button>
-            <div className="simular">
-              <select value={qtdSimular} disabled={simulando} onChange={(e) => setQtdSimular(Number(e.target.value))}>
-                {[1, 2, 3, 5, 10].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? 'rodada' : 'rodadas'}
-                  </option>
-                ))}
-                <option value={0}>Até o fim</option>
-              </select>
-              <button className="botao" disabled={simulando} onClick={() => void simular(qtdSimular)}>
-                <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular'}
-              </button>
-            </div>
+            {!online && (
+              <div className="simular">
+                <select value={qtdSimular} disabled={simulando} onChange={(e) => setQtdSimular(Number(e.target.value))}>
+                  {[1, 2, 3, 5, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'rodada' : 'rodadas'}
+                    </option>
+                  ))}
+                  <option value={0}>Até o fim</option>
+                </select>
+                <button className="botao" disabled={simulando} onClick={() => void simular(qtdSimular)}>
+                  <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -222,6 +227,7 @@ function Sumula({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
 
 function FimDeTemporada({ estado, onProxima }: { estado: EstadoJogo; onProxima: () => Promise<void> }) {
   const meuId = useTecnico().clubeId;
+  const online = useJogo((s) => s.online);
   const camp = campeonatoDo(estado, meuId)!;
   const tabela = classificacaoDe(estado, camp.id);
   const posicao = tabela.findIndex((l) => l.clubeId === meuId) + 1;
@@ -255,9 +261,13 @@ function FimDeTemporada({ estado, onProxima }: { estado: EstadoJogo; onProxima: 
           );
         })}
       </ul>
-      <button className="botao primario grande" onClick={() => void onProxima()}>
-        INICIAR TEMPORADA {estado.ano + 1}
-      </button>
+      {online && !online.anfitriao ? (
+        <p className="vazio">Aguardando o anfitrião iniciar a temporada {estado.ano + 1}.</p>
+      ) : (
+        <button className="botao primario grande" onClick={() => void onProxima()}>
+          INICIAR TEMPORADA {estado.ano + 1}
+        </button>
+      )}
     </div>
   );
 }

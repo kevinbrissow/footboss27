@@ -1,9 +1,11 @@
 import { campeonatoDo, metaDaDiretoria, momentoDaData, naoLidas, partidasDaRodada, temporadaEncerrada } from '@footboss/engine';
-import { Home, Pencil, Settings } from 'lucide-react';
+import { Home, LogOut, Pencil, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
 import { Escudo } from '../components/Escudo';
 import { Celebracao } from '../components/Celebracao';
+import { BarraOnline } from '../components/BarraOnline';
+import { sair } from '../online/rede';
 import { Demissao } from './Demissao';
 import { dinheiro } from '../lib/formato';
 import { useJogo, useTecnico } from '../store/jogo';
@@ -41,6 +43,9 @@ export function Painel() {
   const { tecnico, indice, clubeId } = useTecnico();
   const [aba, setAba] = useState<Aba>('rodada');
   const [configurando, setConfigurando] = useState(false);
+  const online = useJogo((s) => s.online);
+  const sairOnline = useJogo((s) => s.sairOnline);
+  const [saindo, setSaindo] = useState(false);
   const clube = estado.clubes[clubeId]!;
   const camp = campeonatoDo(estado, clube.id);
   const { Componente } = ABAS[aba];
@@ -54,28 +59,61 @@ export function Painel() {
     ? partidasDaRodada(estado, estado.rodadaAtual).find((p) => p.mandanteId === clubeId || p.visitanteId === clubeId)
     : undefined;
 
-  const seletor = estado.tecnicos.length > 1 && (
-    <nav className="seletor-tecnicos" aria-label="Técnicos">
-      {estado.tecnicos.map((t, i) => (
-        <button key={i} className={i === indice ? 'ativa' : ''} onClick={() => verTecnico(i)} disabled={!!fila}>
-          <Escudo clube={estado.clubes[t.clubeId]!} tamanho={24} />
-          {t.nome}
-          {t.demissao && <small>(sem clube)</small>}
-        </button>
-      ))}
-    </nav>
+  const seletor = online ? (
+    <BarraOnline />
+  ) : (
+    estado.tecnicos.length > 1 && (
+      <nav className="seletor-tecnicos" aria-label="Técnicos">
+        {estado.tecnicos.map((t, i) => (
+          <button key={i} className={i === indice ? 'ativa' : ''} onClick={() => verTecnico(i)} disabled={!!fila}>
+            <Escudo clube={estado.clubes[t.clubeId]!} tamanho={24} />
+            {t.nome}
+            {t.demissao && <small>(sem clube)</small>}
+          </button>
+        ))}
+      </nav>
+    )
   );
   const botoesTopo = (
     <div className="topo-botoes">
-      <button className="botao icone" title="Editor de clubes e jogadores" onClick={() => irPara('editor')}>
-        <Pencil size={22} />
-      </button>
+      {!online && (
+        <button className="botao icone" title="Editor de clubes e jogadores" onClick={() => irPara('editor')}>
+          <Pencil size={22} />
+        </button>
+      )}
       <button className="botao icone" title="Configurações" onClick={() => setConfigurando(true)}>
         <Settings size={22} />
       </button>
-      <button className="botao icone" title="Menu principal (o jogo é salvo automaticamente)" onClick={() => irPara('menu')}>
-        <Home size={22} />
-      </button>
+      {online ? (
+        saindo ? (
+          <>
+            <button
+              className="botao perigo"
+              onClick={() => {
+                sair();
+                sairOnline();
+              }}
+            >
+              {online.anfitriao ? 'Encerrar a sala?' : 'Sair da sala?'}
+            </button>
+            <button className="botao" onClick={() => setSaindo(false)}>
+              Não
+            </button>
+          </>
+        ) : (
+          <button
+            className="botao icone"
+            title={online.anfitriao ? 'Encerrar a sala (o jogo fica salvo aqui)' : 'Sair da sala'}
+            onClick={() => setSaindo(true)}
+          >
+            <LogOut size={22} />
+          </button>
+        )
+      ) : (
+        <button className="botao icone" title="Menu principal (o jogo é salvo automaticamente)" onClick={() => irPara('menu')}>
+          <Home size={22} />
+        </button>
+      )}
     </div>
   );
   const extras = (

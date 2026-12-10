@@ -1,4 +1,4 @@
-import { contraproposta, dinheiroCurto, marcarLida, nomeDaData, responderMulta, responderOferta } from '@footboss/engine';
+import { dinheiroCurto, nomeDaData } from '@footboss/engine';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { FichaJogador } from '../../components/FichaJogador';
@@ -18,11 +18,15 @@ export function AbaMensagens() {
   const abrir = (id: number) => {
     setSelecionada(id);
     setAviso(null);
-    if (!minhas.find((x) => x.id === id)?.lida) void executar((e) => marcarLida(e, id));
+    if (!minhas.find((x) => x.id === id)?.lida) void executar('marcarLidas', [id]);
   };
   const expirada = m?.oferta && (m.ano !== estado.ano || m.oferta.validaAte < estado.rodadaAtual);
   const naoLidas = minhas.filter((x) => !x.lida);
-  const lerTodas = () => void executar((e) => naoLidas.reduce((acc, x) => marcarLida(acc, x.id), e));
+  const lerTodas = () =>
+    void executar(
+      'marcarLidas',
+      naoLidas.map((x) => x.id),
+    );
   const RESPOSTA: Record<string, string> = {
     aceita: 'Proposta aceita.',
     recusada: 'Proposta recusada.',
@@ -86,18 +90,18 @@ export function AbaMensagens() {
                     <div className="botoes-mensagem">
                       <button
                         className="botao primario"
-                        onClick={() => void executar((e) => responderOferta(e, m.id, true)).then(setAviso)}
+                        onClick={() => void executar('responderOferta', m.id, true).then(setAviso)}
                       >
                         {m.oferta.tipo === 'emprestimo' ? 'Emprestar' : 'Vender'}
                       </button>
-                      {!m.oferta.contra && (
-                        <button className="botao" onClick={() => void executar((e) => contraproposta(e, m.id)).then(setAviso)}>
+                      {!m.oferta.contra && m.oferta.deTecnico === undefined && (
+                        <button className="botao" onClick={() => void executar('contraproposta', m.id).then(setAviso)}>
                           Pedir mais
                         </button>
                       )}
                       <button
                         className="botao perigo"
-                        onClick={() => void executar((e) => responderOferta(e, m.id, false)).then(setAviso)}
+                        onClick={() => void executar('responderOferta', m.id, false).then(setAviso)}
                       >
                         Recusar
                       </button>
@@ -114,16 +118,10 @@ export function AbaMensagens() {
                     <strong>{RESPOSTA[m.respondida]}</strong>
                   ) : (
                     <div className="botoes-mensagem">
-                      <button
-                        className="botao perigo"
-                        onClick={() => void executar((e) => responderMulta(e, m.id, true)).then(setAviso)}
-                      >
+                      <button className="botao perigo" onClick={() => void executar('responderMulta', m.id, true).then(setAviso)}>
                         Multar em {dinheiroCurto(m.multa.valor)}
                       </button>
-                      <button
-                        className="botao"
-                        onClick={() => void executar((e) => responderMulta(e, m.id, false)).then(setAviso)}
-                      >
+                      <button className="botao" onClick={() => void executar('responderMulta', m.id, false).then(setAviso)}>
                         Perdoar
                       </button>
                     </div>

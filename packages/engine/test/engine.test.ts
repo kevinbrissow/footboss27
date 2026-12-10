@@ -915,6 +915,47 @@ describe('temporada completa', () => {
     expect(naBase || c.estado.jogadores[garoto.id]?.clubeId === 'c1-0').toBe(true);
   });
 
+  it('humanos negociam entre si: proposta vira mensagem para o dono aceitar ou recusar', () => {
+    let e = novoJogo(bancoDeTeste(8), {
+      tecnicos: [
+        { clubeId: 'c1-0', nome: 'Ana' },
+        { clubeId: 'c1-1', nome: 'Bia' },
+      ],
+      seed: 21,
+    });
+    e.clubes['c1-0']!.caixa = 1e9;
+    const alvo = elencoDo(e, 'c1-1').sort((a, b) => a.forca - b.forca)[0]!;
+    const caixaB = e.clubes['c1-1']!.caixa;
+    const r = proporContratacao(e, 0, alvo.id, 5_000_000, alvo.salario * 2, 2);
+    expect(r.ok).toBe(true);
+    expect(r.estado.jogadores[alvo.id]!.clubeId).toBe('c1-1');
+    const msg = r.estado.mensagens.find((m) => m.tecnico === 1 && m.oferta?.jogadorId === alvo.id)!;
+    expect(msg.oferta!.deTecnico).toBe(0);
+    // Proposta repetida enquanto a primeira espera resposta é barrada.
+    expect(proporContratacao(r.estado, 0, alvo.id, 6_000_000, alvo.salario * 2, 2).ok).toBe(false);
+    // Sem contraproposta automática entre humanos.
+    expect(contraproposta(r.estado, msg.id).ok).toBe(false);
+    // Recusa: Ana fica sabendo.
+    const recusa = responderOferta(r.estado, msg.id, false);
+    expect(recusa.estado.mensagens.some((m) => m.tecnico === 0 && /recusou/.test(m.texto))).toBe(true);
+    // Aceita: jogador muda de clube e o dinheiro vai para Bia.
+    const aceita = responderOferta(r.estado, msg.id, true);
+    expect(aceita.ok).toBe(true);
+    e = aceita.estado;
+    expect(e.jogadores[alvo.id]!.clubeId).toBe('c1-0');
+    expect(e.jogadores[alvo.id]!.salario).toBe(alvo.salario * 2);
+    expect(e.clubes['c1-1']!.caixa).toBe(caixaB + 5_000_000);
+    expect(e.mensagens.some((m) => m.tecnico === 0 && /aceitou/.test(m.texto))).toBe(true);
+    // Empréstimo entre humanos também pede a resposta do dono.
+    const outro = elencoDo(e, 'c1-1').sort((a, b) => a.forca - b.forca)[0]!;
+    const p = pedirEmprestimo(e, 0, outro.id);
+    expect(p.ok).toBe(true);
+    const m2 = p.estado.mensagens.find((m) => m.tecnico === 1 && m.oferta?.jogadorId === outro.id)!;
+    expect(m2.oferta!.tipo).toBe('emprestimo');
+    const ok = responderOferta(p.estado, m2.id, true);
+    expect(ok.estado.jogadores[outro.id]!.emprestimo?.origemId).toBe('c1-1');
+  });
+
   it('rejeita save de versão futura', () => {
     expect(() => desserializar(JSON.stringify({ versao: 999 }))).toThrow(/versão mais nova/);
   });

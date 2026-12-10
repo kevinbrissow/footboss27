@@ -1,11 +1,11 @@
-import { Play, Plus, Trash2 } from 'lucide-react';
+import { Globe, Play, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Fundo } from '../components/Fundo';
 import { armazenamentoLocal, SLOTS, type ResumoSave } from '../lib/armazenamento';
 import { useJogo } from '../store/jogo';
 
 export function Menu() {
-  const { novoJogoNoSlot, carregar, erro } = useJogo();
+  const { novoJogoNoSlot, carregar, erro, irPara } = useJogo();
   const [saves, setSaves] = useState<ResumoSave[]>([]);
   const [apagando, setApagando] = useState<number | null>(null);
 
@@ -69,6 +69,11 @@ export function Menu() {
               </section>
             );
           })}
+        </div>
+        <div className="rodape-acoes">
+          <button className="botao primario grande" onClick={() => irPara('online')}>
+            <Globe size={22} /> JOGAR ONLINE COM AMIGOS
+          </button>
         </div>
         {erro && <p className="erro">{erro}</p>}
       </main>

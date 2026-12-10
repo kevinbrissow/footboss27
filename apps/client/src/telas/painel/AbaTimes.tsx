@@ -1,17 +1,13 @@
 import {
   classificacaoDe,
-  colocarAVenda,
-  colocarParaEmprestimo,
   ehUsuario,
   elencoDo,
   forcaMediaPorReputacao,
   motivoRecusaEmprestimo,
   NOME_POSICAO,
-  pedirEmprestimo,
   podeTransferir,
   precoJunior,
   precoPedido,
-  proporJunior,
   salarioPedido,
   taxaEmprestimo,
   type EstadoJogo,
@@ -77,9 +73,10 @@ export function AbaTimes() {
     setClubeId(n.id);
     setAviso(null);
   };
-  const rodar = async (f: Parameters<typeof executar>[0]) => {
+  const rodar = async (p: Promise<{ ok: boolean; texto: string }>, seOk?: string) => {
     setMenu(null);
-    setAviso(await executar(f));
+    const r = await p;
+    setAviso(r.ok && seOk ? { ok: true, texto: seOk } : r);
   };
 
   useEffect(() => {
@@ -157,7 +154,7 @@ export function AbaTimes() {
         </div>
         <small className="suave">
           {humano
-            ? 'Clube de outro técnico humano: só para consulta.'
+            ? 'Clube de outro técnico humano: botão direito para propor compra ou empréstimo; ele aceita ou recusa nas mensagens.'
             : meu
               ? 'Seu clube. Botão direito num jogador para vender ou emprestar.'
               : `Botão direito num jogador: proposta, empréstimo e contrato. ${podeTransferir(estado) ? 'Janela de transferências aberta.' : 'Janela fechada: dá para ver, mas não negociar.'}`}
@@ -211,7 +208,7 @@ export function AbaTimes() {
           podeNegociar={!meu && !humano}
           onFechar={() => setJunior(null)}
           onPropor={async (valor) => {
-            const r = await executar((e, v) => proporJunior(e, v, junior, valor));
+            const r = await executar('proporJunior', junior, valor);
             setAviso(r);
             if (r.ok) setJunior(null);
             return r;
@@ -241,13 +238,14 @@ function MenuJogador({
   humano: boolean;
   j: Jogador | undefined;
   onFicha: () => void;
-  onAcao: (f: Parameters<ReturnType<typeof useJogo.getState>['executar']>[0]) => void;
+  onAcao: (p: Promise<{ ok: boolean; texto: string }>, seOk?: string) => void;
 }) {
+  const executar = useJogo((s) => s.executar);
   if (!j) return null;
   const x = Math.min(menu.x, window.innerWidth - 290);
   const y = Math.min(menu.y, window.innerHeight - 260);
   const aberta = podeTransferir(estado);
-  const recusa = !menu.junior && !meu ? motivoRecusaEmprestimo(estado, j) : null;
+  const recusa = !menu.junior && !meu && !humano ? motivoRecusaEmprestimo(estado, j) : null;
   return (
     <div className="menu-contexto" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()} role="menu">
       <div className="menu-contexto-topo">
@@ -267,7 +265,7 @@ function MenuJogador({
       <button role="menuitem" onClick={onFicha}>
         {menu.junior ? 'Ver garoto' : 'Ver ficha e contrato'}
       </button>
-      {!humano && !meu && !menu.junior && (
+      {!meu && !menu.junior && (
         <>
           <button role="menuitem" disabled={!aberta} onClick={onFicha}>
             Fazer proposta de compra…
@@ -277,10 +275,10 @@ function MenuJogador({
             role="menuitem"
             disabled={!aberta || !!recusa}
             title={recusa ?? undefined}
-            onClick={() => onAcao((e, v) => pedirEmprestimo(e, v, j.id))}
+            onClick={() => onAcao(executar('pedirEmprestimo', j.id))}
           >
             Pedir empréstimo
-            <small>{recusa ?? `taxa ${dinheiro(taxaEmprestimo(j))} + salário`}</small>
+            <small>{recusa ?? `taxa ${dinheiro(taxaEmprestimo(j))} + salário${humano ? ' · o técnico decide' : ''}`}</small>
           </button>
         </>
       )}
@@ -294,11 +292,10 @@ function MenuJogador({
           <button
             role="menuitem"
             onClick={() =>
-              onAcao((e, v) => ({
-                estado: colocarAVenda(e, v, j.id, !j.aVenda),
-                ok: true,
-                texto: `${j.nome} ${j.aVenda ? 'saiu da' : 'entrou na'} lista de venda.`,
-              }))
+              onAcao(
+                executar('colocarAVenda', j.id, !j.aVenda),
+                `${j.nome} ${j.aVenda ? 'saiu da' : 'entrou na'} lista de venda.`,
+              )
             }
           >
             {j.aVenda ? 'Tirar da lista de venda' : 'Colocar à venda'}
@@ -306,11 +303,10 @@ function MenuJogador({
           <button
             role="menuitem"
             onClick={() =>
-              onAcao((e, v) => ({
-                estado: colocarParaEmprestimo(e, v, j.id, !j.aEmprestimo),
-                ok: true,
-                texto: `${j.nome} ${j.aEmprestimo ? 'não está mais' : 'agora está'} disponível para empréstimo.`,
-              }))
+              onAcao(
+                executar('colocarParaEmprestimo', j.id, !j.aEmprestimo),
+                `${j.nome} ${j.aEmprestimo ? 'não está mais' : 'agora está'} disponível para empréstimo.`,
+              )
             }
           >
             {j.aEmprestimo ? 'Tirar da lista de empréstimo' : 'Disponível para empréstimo'}

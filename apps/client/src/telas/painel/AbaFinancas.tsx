@@ -1,5 +1,4 @@
 import {
-  assinarPatrocinio,
   cotaTv,
   descreverMeta,
   ESPACOS,
@@ -153,7 +152,7 @@ function Patrocinadores({ estado, clubeId }: { estado: EstadoJogo; clubeId: stri
   const aberto = estado.rodadaAtual <= PRAZO_PATROCINIO && lista.some((p) => p.situacao === 'oferta');
 
   const assinar = async (id: number) => {
-    const r = await executar((e, vez) => assinarPatrocinio(e, vez, id));
+    const r = await executar('assinarPatrocinio', id);
     setAviso(r.texto);
   };
 

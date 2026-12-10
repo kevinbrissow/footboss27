@@ -4,6 +4,7 @@ import { Menu } from './telas/Menu';
 import { Editor } from './telas/Editor';
 import { Painel } from './telas/Painel';
 import { PartidaAoVivo } from './telas/PartidaAoVivo';
+import { Online } from './telas/Online';
 
 export function App() {
   const tela = useJogo((s) => s.tela);
@@ -14,5 +15,6 @@ export function App() {
   if (tela === 'editor' && temJogo) return <Editor />;
   if ((tela === 'painel' || tela === 'partida') && temJogo) return <Painel />;
   if (tela === 'escolher-clube') return <EscolherClube />;
+  if (tela === 'online') return <Online />;
   return <Menu />;
 }

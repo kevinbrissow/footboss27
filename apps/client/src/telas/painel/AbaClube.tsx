@@ -1,9 +1,6 @@
 import {
-  ampliarEstadio,
   CAPACIDADE_MAX,
   CUSTO_POR_LUGAR,
-  definirPrecoIngresso,
-  dispensarJunior,
   duracaoObra,
   NOME_POSICAO,
   ocupacaoEsperada,
@@ -11,8 +8,6 @@ import {
   PRECO_MIN,
   precoDoIngresso,
   precoPadrao,
-  promoverJunior,
-  lancarUniformes,
   NOME_CAMISA,
   PADROES,
   podeLancarUniformes,
@@ -64,11 +59,11 @@ function Estadio() {
     .slice(0, 5);
 
   const aplicar = async () => {
-    await executar((e, vez) => definirPrecoIngresso(e, vez, preco));
+    await executar('definirPrecoIngresso', preco);
     setAviso(`Ingresso agora custa ${dinheiro(preco)}.`);
   };
   const ampliar = async (lugares: number) => {
-    const r = await executar((e, vez) => ampliarEstadio(e, vez, lugares));
+    const r = await executar('ampliarEstadio', lugares);
     setAviso(r.texto);
   };
 
@@ -193,7 +188,7 @@ function Camisas() {
   const mudar = (parte: Partial<Uniforme>) =>
     setRascunho((r) => r.map((x, i) => (i === aberta ? { ...x, ...parte } : x)) as [Uniforme, Uniforme, Uniforme]);
   const lancar = async () => {
-    const r = await executar((e, vez) => lancarUniformes(e, vez, rascunho));
+    const r = await executar('lancarUniformes', rascunho);
     setAviso(r.texto);
   };
 
@@ -270,11 +265,11 @@ function Juniores() {
   const [confirmar, setConfirmar] = useState<string | null>(null);
 
   const promover = async (id: string) => {
-    const r = await executar((e, vez) => promoverJunior(e, vez, id));
+    const r = await executar('promoverJunior', id);
     setAviso(r.texto);
   };
   const dispensar = async (id: string) => {
-    await executar((e, vez) => dispensarJunior(e, vez, id));
+    await executar('dispensarJunior', id);
     setConfirmar(null);
   };
   const potencial = (p: number) => (p >= 80 ? 'Craque em potencial' : p >= 70 ? 'Alto' : p >= 60 ? 'Bom' : 'Limitado');

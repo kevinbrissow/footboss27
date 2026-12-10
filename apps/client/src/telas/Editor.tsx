@@ -1,17 +1,4 @@
-import {
-  editarClube,
-  editarJogador,
-  elencoDo,
-  gerarElencoAleatorio,
-  NOME_POSICAO,
-  novoJogadorAleatorio,
-  removerJogador,
-  Rng,
-  type Clube,
-  type EstadoJogo,
-  type Jogador,
-  type Posicao,
-} from '@footboss/engine';
+import { elencoDo, NOME_POSICAO, type Clube, type EstadoJogo, type Jogador, type Posicao } from '@footboss/engine';
 import { ArrowLeft, Dices, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../components/Escudo';
@@ -19,7 +6,7 @@ import { useJogo, useTecnico } from '../store/jogo';
 
 const POSICOES = Object.keys(NOME_POSICAO) as Posicao[];
 const ORDEM: Record<Posicao, number> = Object.fromEntries(POSICOES.map((p, i) => [p, i])) as Record<Posicao, number>;
-const rngNovo = () => new Rng(Math.floor(Math.random() * 2 ** 31));
+const semente = () => Math.floor(Math.random() * 2 ** 31);
 
 /** Editor do save: clubes, elencos e jogadores aleatórios. */
 export function Editor() {
@@ -81,17 +68,15 @@ function FormClube({ clube }: { clube: Clube }) {
     setOk(false);
   };
   const salvar = async () => {
-    await executar((e) =>
-      editarClube(e, clube.id, {
-        nome: f.nome,
-        sigla: f.sigla,
-        cidade: f.cidade,
-        estadio: f.estadio,
-        capacidade: Number(f.capacidade),
-        reputacao: Number(f.reputacao),
-        cores: f.cores,
-      }),
-    );
+    await executar('editarClube', clube.id, {
+      nome: f.nome,
+      sigla: f.sigla,
+      cidade: f.cidade,
+      estadio: f.estadio,
+      capacidade: Number(f.capacidade),
+      reputacao: Number(f.reputacao),
+      cores: f.cores,
+    });
     setOk(true);
   };
   return (
@@ -182,7 +167,7 @@ function Elenco({ estado, clube }: { estado: EstadoJogo; clube: Clube }) {
         </select>
         <button
           className="botao"
-          onClick={() => void executar((e) => novoJogadorAleatorio(e, clube.id, rngNovo(), posNova || undefined))}
+          onClick={() => void executar('novoJogadorAleatorio', clube.id, semente(), posNova || undefined)}
         >
           <Plus size={18} /> Jogador aleatório
         </button>
@@ -190,7 +175,7 @@ function Elenco({ estado, clube }: { estado: EstadoJogo; clube: Clube }) {
           <button
             className="botao perigo"
             onClick={() => {
-              void executar((e) => gerarElencoAleatorio(e, clube.id, rngNovo()));
+              void executar('gerarElencoAleatorio', clube.id, semente());
               setConfirmar(false);
             }}
           >
@@ -242,16 +227,14 @@ function LinhaJogador({ estado, jogador: j }: { estado: EstadoJogo; jogador: Jog
     f.potencial !== j.potencial ||
     f.numero !== j.numero;
   const salvar = () =>
-    void executar((e) =>
-      editarJogador(e, j.id, {
-        nome: f.nome,
-        posicao: f.posicao,
-        nascimento: e.ano - Math.min(45, Math.max(15, f.idade)),
-        forca: f.forca,
-        potencial: Math.max(f.forca, f.potencial),
-        numero: Math.min(99, Math.max(1, f.numero)),
-      }),
-    );
+    void executar('editarJogador', j.id, {
+      nome: f.nome,
+      posicao: f.posicao,
+      nascimento: useJogo.getState().estado!.ano - Math.min(45, Math.max(15, f.idade)),
+      forca: f.forca,
+      potencial: Math.max(f.forca, f.potencial),
+      numero: Math.min(99, Math.max(1, f.numero)),
+    });
   const num = (k: 'idade' | 'forca' | 'potencial' | 'numero') => (
     <input
       className="campo num"
@@ -294,7 +277,7 @@ function LinhaJogador({ estado, jogador: j }: { estado: EstadoJogo; jogador: Jog
         <button className="botao pequeno primario" disabled={!mudou} title="Salvar" onClick={salvar}>
           <Save size={16} />
         </button>
-        <button className="botao pequeno" title="Remover do elenco" onClick={() => void executar((e) => removerJogador(e, j.id))}>
+        <button className="botao pequeno" title="Remover do elenco" onClick={() => void executar('removerJogador', j.id)}>
           <Trash2 size={16} />
         </button>
       </td>

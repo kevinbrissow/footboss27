@@ -144,7 +144,15 @@ export function ofertasDePatrocinio(estado: EstadoJogo, rng: Rng) {
       const media = arredondar(base * 1.1 * variar());
       const ousada = arredondar(base * 1.65 * variar());
       lista.push(
-        { id: seq++, ano: estado.ano, espaco, empresa: empresas[0]!, valor: segura, adiantamento: arredondar(segura * 0.4), situacao: 'oferta' },
+        {
+          id: seq++,
+          ano: estado.ano,
+          espaco,
+          empresa: empresas[0]!,
+          valor: segura,
+          adiantamento: arredondar(segura * 0.4),
+          situacao: 'oferta',
+        },
         {
           id: seq++,
           ano: estado.ano,
@@ -205,7 +213,12 @@ export interface SituacaoMeta {
 }
 
 /** Como está a meta neste momento da temporada (ou no fim, com `final`). */
-export function situacaoDaMeta(estado: EstadoJogo, clubeId: string, meta: MetaPatrocinio | undefined, final = false): SituacaoMeta {
+export function situacaoDaMeta(
+  estado: EstadoJogo,
+  clubeId: string,
+  meta: MetaPatrocinio | undefined,
+  final = false,
+): SituacaoMeta {
   if (!meta) return { resultado: final ? true : null, agora: 'garantido', noCaminho: true };
   const camp = campeonatoDoClube(estado, clubeId);
   if (meta.tipo === 'copa') {
@@ -221,7 +234,11 @@ export function situacaoDaMeta(estado: EstadoJogo, clubeId: string, meta: MetaPa
     });
     if (chegou >= meta.fase) return { resultado: true, agora: `na ${copa.fases[chegou]!.nome.toLowerCase()}`, noCaminho: true };
     if (eliminado || final || chegou < 0)
-      return { resultado: false, agora: chegou >= 0 ? `caiu na ${copa.fases[chegou]!.nome.toLowerCase()}` : 'fora da copa', noCaminho: false };
+      return {
+        resultado: false,
+        agora: chegou >= 0 ? `caiu na ${copa.fases[chegou]!.nome.toLowerCase()}` : 'fora da copa',
+        noCaminho: false,
+      };
     return { resultado: null, agora: `na ${copa.fases[chegou]!.nome.toLowerCase()}`, noCaminho: true };
   }
   if (meta.tipo === 'publico') {
@@ -242,7 +259,13 @@ export function situacaoDaMeta(estado: EstadoJogo, clubeId: string, meta: MetaPa
   const pos = tabela.findIndex((l) => l.clubeId === clubeId) + 1;
   const n = tabela.length;
   const limite =
-    meta.tipo === 'titulo' ? 1 : meta.tipo === 'posicao' ? meta.ate : meta.tipo === 'acesso' ? camp.acessos : n - camp.rebaixamentos;
+    meta.tipo === 'titulo'
+      ? 1
+      : meta.tipo === 'posicao'
+        ? meta.ate
+        : meta.tipo === 'acesso'
+          ? camp.acessos
+          : n - camp.rebaixamentos;
   const ok = pos > 0 && pos <= limite;
   const jogou = tabela.some((l) => l.jogos > 0);
   return { resultado: final ? ok : null, agora: jogou ? `${pos}º lugar` : 'campeonato não começou', noCaminho: ok };
@@ -335,7 +358,8 @@ export function acertarPatrocinios(estado: EstadoJogo) {
       if (p.situacao !== 'ativo') continue;
       const ok = situacaoDaMeta(estado, clube.id, p.meta, true).resultado === true;
       p.situacao = ok ? 'cumprido' : 'perdido';
-      if (ok && ehUsuario(estado, clube.id)) movimentar(estado, clube.id, 'patrocinio', p.valor - p.adiantamento, `${p.empresa}: restante`);
+      if (ok && ehUsuario(estado, clube.id))
+        movimentar(estado, clube.id, 'patrocinio', p.valor - p.adiantamento, `${p.empresa}: restante`);
       else if (ok) clube.caixa += p.valor - p.adiantamento;
       linhas.push(
         `${p.empresa}: ${ok ? `recebeu ${((p.valor - p.adiantamento) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : 'meta não cumprida'}`,

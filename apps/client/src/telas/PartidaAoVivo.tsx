@@ -45,21 +45,34 @@ const ICONE: Record<Lance['tipo'], string> = {
 export function PartidaAoVivo() {
   const estado = useJogo((s) => s.estado)!;
   const ao = useJogo((s) => s.aoVivo)!;
-  const { avancarMinuto, encerrarPartida } = useJogo();
+  const { avancarMinuto, encerrarPartida, pausarNoJogo, prontoIntervalo, forcar } = useJogo();
   const cfg = useSyncExternalStore(config.ouvir, config.get);
   const vez = useJogo((s) => s.vez);
-  const [pausado, setPausado] = useState(false);
+  const online = useJogo((s) => s.online);
+  const sala = useJogo((s) => s.sala);
+  const [pausadoLocal, setPausado] = useState(false);
   const [alteracoes, setAlteracoes] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
   // Clubes dos técnicos humanos em campo nesta rodada.
-  const controlados = ao.partidas
+  const emCampo = ao.partidas
     .flatMap((p) => [p.mandante, p.visitante])
     .filter((l) => l.controlado)
     .map((l) => l.clubeId);
+  // Online, cada um mexe só no próprio time (e assiste aos outros jogos).
+  const meuClube = online ? estado.tecnicos[online.meu]?.clubeId : undefined;
+  const controlados = online ? emCampo.filter((c) => c === meuClube) : emCampo;
   const [assistindo, setAssistindo] = useState(() => {
-    const daVez = estado.tecnicos[vez]?.clubeId;
-    return daVez && controlados.includes(daVez) ? daVez : controlados[0]!;
+    const daVez = meuClube ?? estado.tecnicos[vez]?.clubeId;
+    return daVez && emCampo.includes(daVez) ? daVez : emCampo[0]!;
   });
+  const nomeDoTecnico = (i: number) =>
+    `${estado.tecnicos[i]?.nome ?? '?'}${sala && !(sala.conectados ?? sala.presentes).includes(i) ? ' (desconectado)' : ''}`;
+  const pausasOnline = sala?.pausas ?? [];
+  const pausado = online ? pausasOnline.includes(online.meu) : pausadoLocal;
+  const abrirAlteracoes = () => {
+    setAlteracoes(true);
+    if (online) pausarNoJogo(true);
+  };
   // No intervalo, cada técnico faz as suas alterações, um de cada vez.
   const [prontosIntervalo, setProntosIntervalo] = useState<string[]>([]);
   const meuJogo = ao.partidas.find((p) => p.mandante.clubeId === assistindo || p.visitante.clubeId === assistindo)!;
@@ -71,15 +84,29 @@ export function PartidaAoVivo() {
   // Intervalo e lesão abrem as alterações automaticamente.
   const intervalo = ao.fase === 'intervalo';
   const parada = ao.paradas[0];
-  const alvo = intervalo
-    ? controlados.find((c) => !prontosIntervalo.includes(c))
-    : parada
-      ? parada.clubeId
-      : alteracoes
-        ? assistindo
-        : undefined;
+  const paradaMinha = online ? ao.paradas.find((x) => x.clubeId === meuClube) : parada;
+  const alvo = online
+    ? intervalo
+      ? meuClube && controlados.includes(meuClube) && !sala?.intervalo.includes(online.meu)
+        ? meuClube
+        : undefined
+      : paradaMinha
+        ? paradaMinha.clubeId
+        : alteracoes && meuClube && controlados.includes(meuClube)
+          ? meuClube
+          : undefined
+    : intervalo
+      ? controlados.find((c) => !prontosIntervalo.includes(c))
+      : parada
+        ? parada.clubeId
+        : alteracoes
+          ? assistindo
+          : undefined;
   const abrir = !!alvo;
-  const rodando = !pausado && !abrir && ao.fase !== 'fim';
+  // Online, só o anfitrião marca o relógio; o jogo para enquanto alguém mexe no time.
+  const rodando = online
+    ? online.anfitriao && ao.fase !== 'fim' && ao.fase !== 'intervalo' && ao.paradas.length === 0 && pausasOnline.length === 0
+    : !pausado && !abrir && ao.fase !== 'fim';
 
   useEffect(() => {
     if (!rodando) return;
@@ -87,19 +114,46 @@ export function PartidaAoVivo() {
     return () => window.clearInterval(id);
   }, [rodando, cfg.velocidade, avancarMinuto]);
 
+  // Online: o que (ou quem) está segurando o jogo agora.
+  const espera = (() => {
+    if (!online || !sala) return null;
+    const presentes = sala.presentes;
+    if (ao.fase === 'fim') {
+      const faltam = presentes.filter((i) => !sala.continuar.includes(i));
+      return sala.continuar.includes(online.meu) && faltam.length
+        ? `Esperando ${faltam.map(nomeDoTecnico).join(', ')} para voltar ao painel.`
+        : null;
+    }
+    if (intervalo) {
+      const ctl = estado.tecnicos
+        .map((t, i) => (presentes.includes(i) && !t.demissao && emCampo.includes(t.clubeId) ? i : -1))
+        .filter((i) => i >= 0 && !sala.intervalo.includes(i));
+      return ctl.length && !abrir ? `Intervalo: esperando ${ctl.map(nomeDoTecnico).join(', ')} voltar do vestiário.` : null;
+    }
+    const outras = ao.paradas.filter((x) => x.clubeId !== meuClube);
+    if (outras.length && !abrir) {
+      const quem = outras.map((x) => estado.tecnicos.find((t) => !t.demissao && t.clubeId === x.clubeId)?.nome ?? '?');
+      return `Jogo parado: ${quem.join(', ')} está ajustando o time (${outras[0]!.motivo === 'lesao' ? 'lesão' : 'expulsão'}).`;
+    }
+    const outrasPausas = pausasOnline.filter((i) => i !== online.meu);
+    if (outrasPausas.length) return `Jogo parado por ${outrasPausas.map(nomeDoTecnico).join(', ')}.`;
+    return null;
+  })();
+
   // Espaço: para o jogo e abre as alterações (ou fecha, se já estiverem abertas).
-  const abrirRef = useRef(abrir);
+  const abrirRef = useRef(abrir) as { current: boolean; abrirAlteracoes?: () => void };
   abrirRef.current = abrir;
+  abrirRef.abrirAlteracoes = abrirAlteracoes;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if ((e.code !== 'Space' && e.code !== 'Enter' && e.code !== 'NumpadEnter') || e.repeat) return;
       if ((e.target as HTMLElement).closest('input, select, textarea')) return;
       e.preventDefault();
-      if (!abrirRef.current && ao.fase !== 'fim') setAlteracoes(true);
+      if (!abrirRef.current && ao.fase !== 'fim' && controlados.length) abrirRef.abrirAlteracoes?.();
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [ao.fase]);
+  }, [ao.fase, controlados.length]);
 
   // Sons: apito no início, no intervalo e no fim; grito da torcida a cada gol do jogo assistido.
   const faseAnterior = useRef(ao.fase);
@@ -133,7 +187,7 @@ export function PartidaAoVivo() {
         onTime={(clubeId) => {
           if (ao.fase === 'fim' || abrir || !controlados.includes(clubeId)) return;
           setAssistindo(clubeId);
-          setAlteracoes(true);
+          abrirAlteracoes();
         }}
         controlados={controlados}
       />
@@ -145,17 +199,29 @@ export function PartidaAoVivo() {
           </button>
         ) : (
           <>
-            <button className="botao" onClick={() => setPausado((p) => !p)} disabled={abrir}>
+            <button className="botao" onClick={() => (online ? pausarNoJogo(!pausado) : setPausado((p) => !p))} disabled={abrir}>
               {pausado ? <Play size={18} /> : <Pause size={18} />} {pausado ? 'Continuar' : 'Pausar'}
             </button>
-            <button className="botao primario" onClick={() => setAlteracoes(true)} disabled={abrir}>
-              <Repeat size={18} /> Alterações <kbd>Espaço</kbd>
-            </button>
+            {controlados.length > 0 && (
+              <button className="botao primario" onClick={abrirAlteracoes} disabled={abrir}>
+                <Repeat size={18} /> Alterações <kbd>Espaço</kbd>
+              </button>
+            )}
           </>
         )}
-        {controlados.length > 1 && (
+        {espera && (
+          <span className="aviso-online">
+            {espera}
+            {online?.anfitriao && (
+              <button className="botao pequeno perigo" onClick={forcar}>
+                Seguir sem esperar
+              </button>
+            )}
+          </span>
+        )}
+        {(online ? emCampo.length > 1 : controlados.length > 1) && (
           <nav className="seletor-tecnicos" aria-label="Jogo assistido">
-            {controlados.map((c) => (
+            {(online ? emCampo : controlados).map((c) => (
               <button key={c} className={c === assistindo ? 'ativa' : ''} onClick={() => setAssistindo(c)}>
                 <Escudo clube={estado.clubes[c]!} tamanho={22} />
                 {tecnicoDe(c)}
@@ -167,6 +233,8 @@ export function PartidaAoVivo() {
           Velocidade
           <select
             className="campo"
+            disabled={!!online && !online.anfitriao}
+            title={online && !online.anfitriao ? 'Quem escolhe a velocidade é o anfitrião' : undefined}
             value={cfg.velocidade}
             onChange={(e) => config.mudar({ velocidade: e.target.value as Velocidade })}
           >
@@ -241,14 +309,21 @@ export function PartidaAoVivo() {
               .join('\n') || undefined
           }
           rotuloVoltar={
-            intervalo
-              ? controlados.filter((c) => !prontosIntervalo.includes(c)).length > 1
-                ? 'PRÓXIMO TÉCNICO'
-                : 'COMEÇAR 2º TEMPO'
-              : 'VOLTAR AO JOGO'
+            intervalo && online
+              ? 'PRONTO PARA O 2º TEMPO'
+              : intervalo
+                ? controlados.filter((c) => !prontosIntervalo.includes(c)).length > 1
+                  ? 'PRÓXIMO TÉCNICO'
+                  : 'COMEÇAR 2º TEMPO'
+                : 'VOLTAR AO JOGO'
           }
           onVoltar={() => {
             setAlteracoes(false);
+            if (online) {
+              if (intervalo) prontoIntervalo();
+              else if (pausado) pausarNoJogo(false);
+              return;
+            }
             setPausado(false);
             if (!intervalo) return;
             const prontos = [...prontosIntervalo, alvo];
