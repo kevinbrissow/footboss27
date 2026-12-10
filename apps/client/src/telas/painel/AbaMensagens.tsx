@@ -28,9 +28,14 @@ export function AbaMensagens() {
       <div className="mensagens-grade">
         <ul className="lista-mensagens">
           {minhas.map((x) => (
-            <li key={x.id} className={`${x.id === selecionada ? 'ativa' : ''} ${x.lida ? '' : 'nao-lida'}`} onClick={() => abrir(x.id)}>
+            <li
+              key={x.id}
+              className={`${x.id === selecionada ? 'ativa' : ''} ${x.lida ? '' : 'nao-lida'}`}
+              onClick={() => abrir(x.id)}
+            >
               <small>
-                {x.rodada > 0 ? (x.ano === estado.ano ? nomeDaData(estado, x.rodada) : `${x.rodada}ª data`) : 'Pré-temporada'} · {x.ano}
+                {x.rodada > 0 ? (x.ano === estado.ano ? nomeDaData(estado, x.rodada) : `${x.rodada}ª data`) : 'Pré-temporada'} ·{' '}
+                {x.ano}
               </small>
               <span>
                 {x.oferta && !x.respondida && '💰 '}
@@ -57,10 +62,16 @@ export function AbaMensagens() {
                     <strong>Proposta expirada.</strong>
                   ) : (
                     <>
-                      <button className="botao primario" onClick={() => void executar((e) => responderOferta(e, m.id, true)).then(setAviso)}>
+                      <button
+                        className="botao primario"
+                        onClick={() => void executar((e) => responderOferta(e, m.id, true)).then(setAviso)}
+                      >
                         Aceitar
                       </button>
-                      <button className="botao perigo" onClick={() => void executar((e) => responderOferta(e, m.id, false)).then(setAviso)}>
+                      <button
+                        className="botao perigo"
+                        onClick={() => void executar((e) => responderOferta(e, m.id, false)).then(setAviso)}
+                      >
                         Recusar
                       </button>
                     </>

@@ -42,6 +42,23 @@ export interface Lance {
   clubeId?: string;
 }
 
+export interface EstatisticasJogo {
+  /** Minutos (fracionados) com a bola. */
+  posse: number;
+  finalizacoes: number;
+  noGol: number;
+  desarmes: number;
+  faltas: number;
+}
+
+/** Posse de bola em % de cada lado. */
+export function possePercentual(a: EstatisticasJogo | undefined, b: EstatisticasJogo | undefined): [number, number] {
+  const t = (a?.posse ?? 0) + (b?.posse ?? 0);
+  if (!t) return [50, 50];
+  const pa = Math.round(((a?.posse ?? 0) / t) * 100);
+  return [pa, 100 - pa];
+}
+
 export interface LadoAoVivo {
   clubeId: string;
   /** Escalação em campo agora (vagas vazias = ''). */
@@ -58,6 +75,8 @@ export interface LadoAoVivo {
   controlado: boolean;
   /** Lesionados ainda em campo esperando o técnico (só times controlados). */
   lesionados: string[];
+  /** Números do jogo (posse em minutos com a bola). */
+  stats: EstatisticasJogo;
 }
 
 /** Algo que para o jogo até o técnico humano mexer no time. */
@@ -138,6 +157,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
       gols: 0,
       controlado: controlados.has(clubeId),
       lesionados: [],
+      stats: { posse: 0, finalizacoes: 0, noGol: 0, desarmes: 0, faltas: 0 },
     };
   };
 
@@ -294,23 +314,36 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
     const evento = (e: Omit<EventoPartida, 'minuto' | 'clubeId'>) =>
       p.eventos.push({ minuto, ...(acrescimo ? { acrescimo } : {}), clubeId: l.clubeId, ...e });
 
+    const s = (l.stats ??= { posse: 0, finalizacoes: 0, noGol: 0, desarmes: 0, faltas: 0 });
+    // Posse: quem tem meio-campo e ataque melhores fica mais com a bola.
+    const peso = (x: typeof f) => x.setores.MEI * 1.4 + x.ataque * 0.6;
+    s.posse += peso(f) ** 3 / (peso(f) ** 3 + peso(fa) ** 3);
+    if (rng.chance(0.16 * Math.sqrt(f.defesa / Math.max(fa.ataque, 1)))) s.desarmes++;
+    if (rng.chance(0.15)) s.faltas++;
+
     // Gol: mesma média de gols do modelo de Poisson, distribuída pelos minutos.
     const lambda = golsEsperados(f.ataque, fa.defesa, k === 0) / 90;
     if (rng.chance(lambda)) {
+      s.finalizacoes++;
+      s.noGol++;
       const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
       const outros = linha.filter((x) => x.j.id !== autor.j.id);
       const assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
       l.gols++;
       evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
       narrar(p, ao, 'gol', textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)), l.clubeId);
-    } else if (p.narrar && rng.chance(0.045 * (f.ataque / Math.max(fa.defesa, 1)) ** 2)) {
-      // Chances perdidas, só para dar vida à narração.
-      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * pesoGol(x.j));
-      const goleiro = emCampo(adv, estado).find((x) => x.pos === 'GOL')?.j.nome ?? 'o goleiro';
+    } else if (rng.chance(0.105 * Math.min(2.2, (f.ataque / Math.max(fa.defesa, 1)) ** 2))) {
+      // Finalização que não entrou: defesa do goleiro, trave ou para fora.
+      s.finalizacoes++;
       const r = rng.next();
-      if (r < 0.15) narrar(p, ao, 'trave', `NA TRAVE! ${autor.j.nome} acerta o poste e o ${nome(l)} quase marca!`, l.clubeId);
-      else if (r < 0.55) narrar(p, ao, 'defesa', rng.pick(DEFESAS).replace('{j}', autor.j.nome).replace('{g}', goleiro), l.clubeId);
-      else narrar(p, ao, 'chance', rng.pick(CHANCES).replace('{j}', autor.j.nome).replace('{t}', nome(l)), l.clubeId);
+      if (r >= 0.07 && r < 0.42) s.noGol++;
+      if (p.narrar && rng.chance(0.42)) {
+        const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * pesoGol(x.j));
+        const goleiro = emCampo(adv, estado).find((x) => x.pos === 'GOL')?.j.nome ?? 'o goleiro';
+        if (r < 0.07) narrar(p, ao, 'trave', `NA TRAVE! ${autor.j.nome} acerta o poste e o ${nome(l)} quase marca!`, l.clubeId);
+        else if (r < 0.42) narrar(p, ao, 'defesa', rng.pick(DEFESAS).replace('{j}', autor.j.nome).replace('{g}', goleiro), l.clubeId);
+        else narrar(p, ao, 'chance', rng.pick(CHANCES).replace('{j}', autor.j.nome).replace('{t}', nome(l)), l.clubeId);
+      }
     }
 
     // Disciplina.

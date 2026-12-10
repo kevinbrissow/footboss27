@@ -6,8 +6,7 @@ export function AbaTatica() {
   const estado = useJogo((s) => s.estado)!;
   const escalar = useJogo((s) => s.escalar);
   return (
-    <div className="cartao">
-      <h2>Escalação e tática</h2>
+    <div className="cartao tatica">
       <EditorEscalacao estado={estado} clubeId={meuId} esc={estado.escalacoes[meuId]!} onChange={escalar} />
     </div>
   );

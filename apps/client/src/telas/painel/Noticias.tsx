@@ -15,6 +15,8 @@ import {
   UserRoundX,
   type LucideIcon,
   Swords,
+  CalendarDays,
+  UserRoundPlus,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -34,6 +36,8 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   virada: RotateCcw,
   'hat-trick': Star,
   copa: Swords,
+  temporada: CalendarDays,
+  'novo-tecnico': UserRoundPlus,
 };
 
 const FILTROS = {
@@ -83,12 +87,12 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
           const Icone = ICONES[n.tipo];
           const clube = estado.clubes[n.clubeIds[0] ?? ''];
           // Notícias publicadas depois da última rodada são do encerramento da temporada.
-          const quando = n.rodada > fimDaTemporada ? `Fim de temporada ${n.ano}` : `${n.ano === estado.ano ? nomeDaData(estado, n.rodada) : `${n.rodada}ª data`} · ${n.ano}`;
+          const quando =
+            n.rodada > fimDaTemporada
+              ? `Fim de temporada ${n.ano}`
+              : `${n.ano === estado.ano ? nomeDaData(estado, n.rodada) : `${n.rodada}ª data`} · ${n.ano}`;
           return (
-            <li
-              key={n.id}
-              className={`noticia tipo-${n.tipo} ${n.clubeIds.includes(meuId) ? 'minha' : ''}`}
-            >
+            <li key={n.id} className={`noticia tipo-${n.tipo} ${n.clubeIds.includes(meuId) ? 'minha' : ''}`}>
               <span className="noticia-icone">
                 <Icone size={18} />
               </span>
@@ -103,9 +107,7 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
         })}
         {lista.length === 0 && (
           <li className="vazio">
-            {estado.noticias.length === 0
-              ? 'As notícias aparecem a partir da primeira rodada.'
-              : 'Nenhuma notícia neste filtro.'}
+            {estado.noticias.length === 0 ? 'As notícias aparecem a partir da primeira rodada.' : 'Nenhuma notícia neste filtro.'}
           </li>
         )}
       </ul>

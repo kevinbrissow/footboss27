@@ -30,7 +30,12 @@ export function Configuracoes({ onFechar }: { onFechar: () => void }) {
           <div className="opcoes-velocidade">
             {(Object.keys(VELOCIDADES) as Velocidade[]).map((v) => (
               <label key={v} className={cfg.velocidade === v ? 'ativa' : ''}>
-                <input type="radio" name="velocidade" checked={cfg.velocidade === v} onChange={() => config.mudar({ velocidade: v })} />
+                <input
+                  type="radio"
+                  name="velocidade"
+                  checked={cfg.velocidade === v}
+                  onChange={() => config.mudar({ velocidade: v })}
+                />
                 <strong>{VELOCIDADES[v].nome}</strong>
                 <small>{VELOCIDADES[v].descricao}</small>
               </label>

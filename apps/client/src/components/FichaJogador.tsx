@@ -47,7 +47,13 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
   const rodar = async (f: Parameters<typeof executar>[0]) => setAviso(await executar(f));
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label={`Ficha de ${j.nome}`} onClick={(e) => e.target === e.currentTarget && onFechar()}>
+    <div
+      className="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Ficha de ${j.nome}`}
+      onClick={(e) => e.target === e.currentTarget && onFechar()}
+    >
       <div className="modal-caixa ficha-jogador">
         <header className="pre-jogo-topo">
           {clube ? <Escudo clube={clube} tamanho={56} /> : <span className="sem-clube">Sem clube</span>}
@@ -139,7 +145,12 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
 
         {tecnico.demissao ? null : meu ? (
           <div className="acoes-ficha">
-            <Renovacao estado={estado} j={j} clubeId={meuId} onRenovar={(anos, sal) => void rodar((e, v) => renovarContrato(e, v, j.id, anos, sal))} />
+            <Renovacao
+              estado={estado}
+              j={j}
+              clubeId={meuId}
+              onRenovar={(anos, sal) => void rodar((e, v) => renovarContrato(e, v, j.id, anos, sal))}
+            />
             <div className="acoes">
               <button className="botao" onClick={() => void rodar((e, v) => colocarAVenda(e, v, j.id, !j.aVenda))}>
                 {j.aVenda ? 'Tirar da lista de venda' : 'Colocar à venda'}
@@ -164,7 +175,12 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
         ) : deOutroHumano ? (
           <p className="vazio">Jogador de outro técnico humano.</p>
         ) : (
-          <Proposta estado={estado} j={j} clubeId={meuId} onPropor={(valor, sal, anos) => void rodar((e, v) => proporContratacao(e, v, j.id, valor, sal, anos))} />
+          <Proposta
+            estado={estado}
+            j={j}
+            clubeId={meuId}
+            onPropor={(valor, sal, anos) => void rodar((e, v) => proporContratacao(e, v, j.id, valor, sal, anos))}
+          />
         )}
       </div>
     </div>
@@ -200,7 +216,17 @@ function Anos({ anos, onChange }: { anos: number; onChange: (n: number) => void 
   );
 }
 
-function Renovacao({ estado, j, clubeId, onRenovar }: { estado: EstadoJogo; j: Jogador; clubeId: string; onRenovar: (anos: number, salario: number) => void }) {
+function Renovacao({
+  estado,
+  j,
+  clubeId,
+  onRenovar,
+}: {
+  estado: EstadoJogo;
+  j: Jogador;
+  clubeId: string;
+  onRenovar: (anos: number, salario: number) => void;
+}) {
   const pedido = salarioPedido(estado, j, clubeId);
   const [salario, setSalario] = useState(pedido);
   const [anos, setAnos] = useState(2);
@@ -217,7 +243,17 @@ function Renovacao({ estado, j, clubeId, onRenovar }: { estado: EstadoJogo; j: J
   );
 }
 
-function Proposta({ estado, j, clubeId, onPropor }: { estado: EstadoJogo; j: Jogador; clubeId: string; onPropor: (valor: number, salario: number, anos: number) => void }) {
+function Proposta({
+  estado,
+  j,
+  clubeId,
+  onPropor,
+}: {
+  estado: EstadoJogo;
+  j: Jogador;
+  clubeId: string;
+  onPropor: (valor: number, salario: number, anos: number) => void;
+}) {
   const livre = j.clubeId === LIVRE;
   const pedido = precoPedido(estado, j);
   const salarioQuer = salarioPedido(estado, j, clubeId);
@@ -230,12 +266,18 @@ function Proposta({ estado, j, clubeId, onPropor }: { estado: EstadoJogo; j: Jog
     <div className="linha-form">
       <strong>{livre ? 'Contratar jogador livre' : 'Fazer proposta'}</strong>
       <small>
-        {livre ? 'Sem custo de transferência' : `Pedem ${dinheiro(pedido)}`} · quer {dinheiro(salarioQuer)}/mês · seu caixa {dinheiro(caixa)}
+        {livre ? 'Sem custo de transferência' : `Pedem ${dinheiro(pedido)}`} · quer {dinheiro(salarioQuer)}/mês · seu caixa{' '}
+        {dinheiro(caixa)}
       </small>
       {!livre && <CampoDinheiro rotulo="Valor" valor={valor} onChange={setValor} />}
       <CampoDinheiro rotulo="Salário" valor={salario} onChange={setSalario} />
       <Anos anos={anos} onChange={setAnos} />
-      <button className="botao primario" disabled={fechada} title={fechada ? 'Janela de transferências fechada' : undefined} onClick={() => onPropor(livre ? 0 : valor, salario, anos)}>
+      <button
+        className="botao primario"
+        disabled={fechada}
+        title={fechada ? 'Janela de transferências fechada' : undefined}
+        onClick={() => onPropor(livre ? 0 : valor, salario, anos)}
+      >
         {fechada ? 'Janela fechada' : 'Enviar proposta'}
       </button>
     </div>

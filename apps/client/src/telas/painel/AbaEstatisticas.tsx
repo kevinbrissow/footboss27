@@ -31,7 +31,7 @@ export function AbaEstatisticas() {
   const pct = (n: number) => (st.jogos ? `${Math.round((n / st.jogos) * 100)}%` : '—');
 
   return (
-    <div className="pilha">
+    <div className="aba-estatisticas">
       <nav className="filtros-fase">
         {competicoes.map((c) => (
           <button key={c.id} className={`botao pequeno ${c.id === campId ? 'ativa' : ''}`} onClick={() => setCampId(c.id)}>

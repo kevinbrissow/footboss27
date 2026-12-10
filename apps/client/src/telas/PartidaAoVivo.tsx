@@ -18,6 +18,7 @@ import { ArrowRight, Pause, Play, Repeat } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BarraEnergia, EditorEscalacao } from '../components/EditorEscalacao';
 import { Escudo } from '../components/Escudo';
+import { NumerosDoJogo } from '../components/NumerosDoJogo';
 import { config, VELOCIDADES, type Velocidade } from '../lib/config';
 import { numero } from '../lib/formato';
 import { apito, gritoDeGol } from '../lib/sons';
@@ -194,6 +195,14 @@ export function PartidaAoVivo() {
 
         <div className="pilha">
           <div className="cartao">
+            <h2>Números do jogo</h2>
+            <NumerosDoJogo
+              mandante={meuJogo.mandante.stats}
+              visitante={meuJogo.visitante.stats}
+              cartoes={[cartoesDe(meuJogo, meuJogo.mandante.clubeId), cartoesDe(meuJogo, meuJogo.visitante.clubeId)]}
+            />
+          </div>
+          <div className="cartao">
             <EnergiaEmCampo estado={estado} ao={ao} clubeId={assistindo} />
           </div>
           <div className="cartao">
@@ -310,6 +319,9 @@ function EnergiaEmCampo({ estado, ao, clubeId }: { estado: EstadoJogo; ao: Rodad
     </div>
   );
 }
+
+const cartoesDe = (p: Jogo, clubeId: string) =>
+  p.eventos.filter((e) => e.clubeId === clubeId && (e.tipo === 'amarelo' || e.tipo === 'vermelho')).length;
 
 function golRecente(p: Jogo, ao: RodadaAoVivo) {
   const ultimo = [...p.eventos].reverse().find((e) => e.tipo === 'gol');

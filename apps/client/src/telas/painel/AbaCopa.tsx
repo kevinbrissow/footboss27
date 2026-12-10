@@ -35,8 +35,8 @@ export function AbaCopa() {
   const campeoes = estado.historico.filter((h) => h.campeonatoId === COPA_ID).reverse();
 
   return (
-    <div className="pilha">
-      <div className="cartao">
+    <div className="aba-copa">
+      <div className="cartao chave-cartao">
         <h2 className="com-icone">
           <Trophy size={22} /> {copa.nome} {estado.ano}
         </h2>
@@ -70,7 +70,7 @@ export function AbaCopa() {
         </ul>
       </div>
 
-      <div className="grade-2">
+      <div className="coluna">
         <div className="cartao">
           <h2>Artilharia da copa</h2>
           <table className="tabela">

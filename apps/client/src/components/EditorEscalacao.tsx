@@ -1,4 +1,6 @@
 import {
+  CARACTERISTICAS,
+  NOME_POSICAO,
   disponivel,
   ESTILOS,
   escalarAutomatico,
@@ -14,15 +16,76 @@ import {
   type Jogador,
 } from '@footboss/engine';
 import { Wand2 } from 'lucide-react';
+import { Camisa } from './Camisa';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 /** Posição (x, y em %) de cada vaga no campinho, na mesma ordem de FORMACOES. Ataque para cima. */
 const COORDENADAS: Record<Formacao, [number, number][]> = {
-  '4-4-2': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [50, 60], [76, 47], [24, 47], [50, 37], [63, 17], [37, 17]],
-  '4-3-3': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [50, 58], [69, 44], [31, 42], [17, 21], [83, 21], [50, 14]],
-  '3-5-2': [[50, 91], [73, 76], [50, 78], [27, 76], [88, 50], [12, 50], [50, 60], [68, 43], [32, 40], [63, 17], [37, 17]],
-  '4-2-3-1': [[50, 91], [85, 71], [62, 76], [38, 76], [15, 71], [63, 58], [37, 58], [17, 34], [50, 36], [83, 34], [50, 14]],
-  '5-3-2': [[50, 91], [90, 62], [71, 76], [50, 78], [29, 76], [10, 62], [50, 55], [71, 43], [29, 41], [63, 17], [37, 17]],
+  '4-4-2': [
+    [50, 91],
+    [85, 71],
+    [62, 76],
+    [38, 76],
+    [15, 71],
+    [50, 60],
+    [76, 47],
+    [24, 47],
+    [50, 37],
+    [63, 17],
+    [37, 17],
+  ],
+  '4-3-3': [
+    [50, 91],
+    [85, 71],
+    [62, 76],
+    [38, 76],
+    [15, 71],
+    [50, 58],
+    [69, 44],
+    [31, 42],
+    [17, 21],
+    [83, 21],
+    [50, 14],
+  ],
+  '3-5-2': [
+    [50, 91],
+    [73, 76],
+    [50, 78],
+    [27, 76],
+    [88, 50],
+    [12, 50],
+    [50, 60],
+    [68, 43],
+    [32, 40],
+    [63, 17],
+    [37, 17],
+  ],
+  '4-2-3-1': [
+    [50, 91],
+    [85, 71],
+    [62, 76],
+    [38, 76],
+    [15, 71],
+    [63, 58],
+    [37, 58],
+    [17, 34],
+    [50, 36],
+    [83, 34],
+    [50, 14],
+  ],
+  '5-3-2': [
+    [50, 91],
+    [90, 62],
+    [71, 76],
+    [50, 78],
+    [29, 76],
+    [10, 62],
+    [50, 55],
+    [71, 43],
+    [29, 41],
+    [63, 17],
+    [37, 17],
+  ],
 };
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
@@ -108,6 +171,8 @@ export function EditorEscalacao({
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [alvo, setAlvo] = useState<Origem | null>(null);
   const arrastoRef = useRef<Arrasto | null>(null);
+  const [foco, setFoco] = useState<string | null>(null);
+  const clube = estado.clubes[clubeId]!;
 
   const trocar = (a: Origem, b: Origem) => {
     const nova = [...esc.titulares];
@@ -202,7 +267,13 @@ export function EditorEscalacao({
         </select>
         <div className="segmentado" role="radiogroup" aria-label="Estilo de jogo">
           {(Object.keys(ESTILOS) as Estilo[]).map((s) => (
-            <button key={s} role="radio" aria-checked={estilo === s} className={estilo === s ? 'ativo' : ''} onClick={() => onChange({ ...esc, estilo: s })}>
+            <button
+              key={s}
+              role="radio"
+              aria-checked={estilo === s}
+              className={estilo === s ? 'ativo' : ''}
+              onClick={() => onChange({ ...esc, estilo: s })}
+            >
               {ESTILOS[s].nome}
             </button>
           ))}
@@ -243,14 +314,31 @@ export function EditorEscalacao({
                 className={`vaga${marcado(o)}${j && (!disponivel(j) || partida?.lesionados.includes(j.id)) ? ' fora' : ''}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onPointerDown={iniciar(o)}
-                title={j ? `${j.nome} — ${pos} (força ${j.forca}, energia ${Math.round(energiaDe(j))}%)` : pos}
+                onPointerEnter={() => j && setFoco(j.id)}
+                title={
+                  j
+                    ? `${j.nome} — ${pos} (força ${j.forca}, rendimento na posição ${Math.round(rendimento(j, pos))}, energia ${Math.round(energiaDe(j))}%)`
+                    : pos
+                }
               >
-                <span className={`bola ${j ? classeEncaixe(j, pos) : ''}`}>{j ? Math.round(rendimento(j, pos)) : '?'}</span>
-                {j && partida?.lesionados.includes(j.id) && <span className="cruz-lesao" title="Lesionado: troque por um reserva">✚</span>}
+                <span className={`camisa-vaga ${j ? classeEncaixe(j, pos) : 'vazia'}`}>
+                  <Camisa clube={clube} goleiro={pos === 'GOL'} numero={j ? Math.round(rendimento(j, pos)) : '?'} />
+                </span>
+                {j && partida?.lesionados.includes(j.id) && (
+                  <span className="cruz-lesao" title="Lesionado: troque por um reserva">
+                    ✚
+                  </span>
+                )}
                 {j && partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
                 <span className="nome-vaga">{j ? apelido(j.nome) : 'vazio'}</span>
+                {j && (
+                  <span className="info-vaga">
+                    <b>{pos}</b> F{j.forca}
+                    {j.caracteristicas?.length ? ` · ${j.caracteristicas.map((c) => CARACTERISTICAS[c].sigla).join(' ')}` : ''}
+                  </span>
+                )}
                 {j && <BarraEnergia valor={energiaDe(j)} />}
-                <span className="pos-vaga">{pos}</span>
+                {!j && <span className="pos-vaga">{pos}</span>}
               </button>
             );
           })}
@@ -267,10 +355,14 @@ export function EditorEscalacao({
                   data-reserva={j.id}
                   className={`reserva${marcado(o)}${!disponivel(j) ? ' fora' : ''}`}
                   onPointerDown={disponivel(j) ? iniciar(o) : undefined}
-                  title={!disponivel(j) ? (j.lesao > 0 ? `Lesionado (${j.lesao} rodada(s))` : 'Suspenso') : 'Arraste para uma posição'}
+                  onPointerEnter={() => setFoco(j.id)}
+                  title={
+                    !disponivel(j) ? (j.lesao > 0 ? `Lesionado (${j.lesao} rodada(s))` : 'Suspenso') : 'Arraste para uma posição'
+                  }
                 >
                   <span className="pos">{j.posicao}</span>
                   <span className="nome">{j.nome}</span>
+                  <span className="siglas">{j.caracteristicas?.map((c) => CARACTERISTICAS[c].sigla).join(' ')}</span>
                   {partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
                   {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
                   {j.suspensao > 0 && <span className="situacao">🟥</span>}
@@ -280,6 +372,7 @@ export function EditorEscalacao({
               );
             })}
           </ul>
+          <FichaRapida estado={estado} jogador={estado.jogadores[foco ?? ''] ?? null} energia={(j) => energiaDe(j)} />
         </div>
       </div>
       <p className="dica">
@@ -293,6 +386,51 @@ export function EditorEscalacao({
           <span className="pos">{fantasma.posicao}</span> {fantasma.nome} <strong>{fantasma.forca}</strong>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Resumo do jogador sob o cursor: força, idade, características, energia e números da temporada. */
+function FichaRapida({
+  estado,
+  jogador: j,
+  energia,
+}: {
+  estado: EstadoJogo;
+  jogador: Jogador | null;
+  energia: (j: Jogador) => number;
+}) {
+  if (!j)
+    return <div className="ficha-rapida vazia">Passe o mouse sobre um jogador para ver força, idade e características.</div>;
+  const t = j.estatisticas?.temporada;
+  return (
+    <div className="ficha-rapida">
+      <div className="fr-topo">
+        <strong>{j.nome}</strong>
+        <span className="fr-forca" title="Força">
+          {j.forca}
+        </span>
+      </div>
+      <div className="fr-linha">
+        {NOME_POSICAO[j.posicao]} · {estado.ano - j.nascimento} anos · pé{' '}
+        {j.pe === 'E' ? 'esquerdo' : j.pe === 'A' ? 'ambidestro' : 'direito'}
+        {j.posicoesSecundarias.length ? ` · também ${j.posicoesSecundarias.join(', ')}` : ''}
+      </div>
+      <div className="fr-carac">
+        {j.caracteristicas?.map((c) => (
+          <span key={c} className="tag-carac">
+            {CARACTERISTICAS[c].nome}
+          </span>
+        ))}
+      </div>
+      <div className="fr-linha">
+        <BarraEnergia valor={energia(j)} comNumero />
+        {t && (
+          <span>
+            {t.jogos} j · {t.gols} gols · {t.assistencias} assist.{t.jogos ? ` · nota ${(t.somaNotas / t.jogos).toFixed(1)}` : ''}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

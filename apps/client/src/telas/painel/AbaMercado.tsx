@@ -58,11 +58,25 @@ export function AbaMercado() {
         </select>
         <label className="campo-rotulo">
           Força mín.
-          <input className="campo curto" type="number" min={0} max={99} value={forcaMin} onChange={(e) => setForcaMin(Number(e.target.value))} />
+          <input
+            className="campo curto"
+            type="number"
+            min={0}
+            max={99}
+            value={forcaMin}
+            onChange={(e) => setForcaMin(Number(e.target.value))}
+          />
         </label>
         <label className="campo-rotulo">
           Idade máx.
-          <input className="campo curto" type="number" min={16} max={45} value={idadeMax} onChange={(e) => setIdadeMax(Number(e.target.value))} />
+          <input
+            className="campo curto"
+            type="number"
+            min={16}
+            max={45}
+            value={idadeMax}
+            onChange={(e) => setIdadeMax(Number(e.target.value))}
+          />
         </label>
         <select className="campo" value={precoMax} onChange={(e) => setPrecoMax(Number(e.target.value))}>
           <option value={0}>Qualquer valor</option>

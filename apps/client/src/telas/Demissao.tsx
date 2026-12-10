@@ -72,7 +72,11 @@ export function Demissao({ seletor, botoesTopo }: { seletor?: ReactNode; botoesT
                     <dt>Torcida</dt>
                     <dd>{Math.round(c.torcida)}%</dd>
                   </dl>
-                  <button className="botao primario" disabled={ocupado || ehUsuario(estado, id)} onClick={() => void executar(() => aceitarProposta(id))}>
+                  <button
+                    className="botao primario"
+                    disabled={ocupado || ehUsuario(estado, id)}
+                    onClick={() => void executar(() => aceitarProposta(id))}
+                  >
                     Assumir
                   </button>
                 </div>

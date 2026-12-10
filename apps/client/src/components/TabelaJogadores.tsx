@@ -7,7 +7,23 @@ import { Escudo } from './Escudo';
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
 
-type Coluna = 'pos' | 'nome' | 'clube' | 'pe' | 'forca' | 'energia' | 'idade' | 'salario' | 'valor' | 'contrato' | 'jogos' | 'gols' | 'assist' | 'cartoes' | 'nota' | 'carac';
+type Coluna =
+  | 'pos'
+  | 'nome'
+  | 'clube'
+  | 'pe'
+  | 'forca'
+  | 'energia'
+  | 'idade'
+  | 'salario'
+  | 'valor'
+  | 'contrato'
+  | 'jogos'
+  | 'gols'
+  | 'assist'
+  | 'cartoes'
+  | 'nota'
+  | 'carac';
 
 const media = (j: Jogador) => {
   const t = j.estatisticas?.temporada;
@@ -97,7 +113,11 @@ export function TabelaJogadores({
           {lista.map((j) => {
             const t = j.estatisticas?.temporada;
             return (
-              <tr key={j.id} className={`${destaque?.has(j.id) ? 'titular' : ''} ${j.lesao > 0 || j.suspensao > 0 ? 'indisponivel' : ''}`} onClick={() => onAbrir(j.id)}>
+              <tr
+                key={j.id}
+                className={`${destaque?.has(j.id) ? 'titular' : ''} ${j.lesao > 0 || j.suspensao > 0 ? 'indisponivel' : ''}`}
+                onClick={() => onAbrir(j.id)}
+              >
                 {colunas.map((c) => {
                   switch (c) {
                     case 'pos':
@@ -111,8 +131,18 @@ export function TabelaJogadores({
                         <td key={c} className="esq nome-jogador">
                           {ehCraque(j) && <Star className="estrela" size={14} fill="currentColor" />}
                           {j.nome}
-                          {j.lesao > 0 && <span className="situacao" title={`Lesionado (${j.lesao})`}> ✚{j.lesao}</span>}
-                          {j.suspensao > 0 && <span className="situacao" title="Suspenso"> 🟥</span>}
+                          {j.lesao > 0 && (
+                            <span className="situacao" title={`Lesionado (${j.lesao})`}>
+                              {' '}
+                              ✚{j.lesao}
+                            </span>
+                          )}
+                          {j.suspensao > 0 && (
+                            <span className="situacao" title="Suspenso">
+                              {' '}
+                              🟥
+                            </span>
+                          )}
                           {j.aVenda && <span className="tag-venda">à venda</span>}
                         </td>
                       );
@@ -173,7 +203,11 @@ export function TabelaJogadores({
                       return <td key={c}>{t?.jogos ? (t.somaNotas / t.jogos).toFixed(1) : '—'}</td>;
                     case 'carac':
                       return (
-                        <td key={c} className="carac" title={(j.caracteristicas ?? []).map((x) => CARACTERISTICAS[x].nome).join(', ')}>
+                        <td
+                          key={c}
+                          className="carac"
+                          title={(j.caracteristicas ?? []).map((x) => CARACTERISTICAS[x].nome).join(', ')}
+                        >
                           {(j.caracteristicas ?? []).map((x) => CARACTERISTICAS[x].sigla).join('/')}
                         </td>
                       );

@@ -10,6 +10,7 @@ import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, gerarNomePesso
 import {
   atualizarConfianca,
   CONFIANCA_INICIAL,
+  metaDaDiretoria,
   confiancaFimDeTemporada,
   gerarPropostas,
   renovarConfianca,
@@ -19,6 +20,7 @@ import {
   lideresAtuais,
   marco,
   movimentarMercado,
+  publicar,
   noticiasDaRodada,
   noticiasFimDeTemporada,
   type LesaoRodada,
@@ -85,6 +87,19 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
       texto: `Olá, ${t.nome}! Aqui você recebe as mensagens da diretoria: propostas pelos seus jogadores, contratos terminando e outros avisos. Boa sorte e muitas vitórias!`,
     });
   });
+  noticiaInicioDeTemporada(estado);
+  // Cada técnico humano assume o lugar de alguém: a imprensa anuncia a chegada.
+  for (const t of estado.tecnicos) {
+    const c = estado.clubes[t.clubeId]!;
+    const anterior = db.clubes.find((x) => x.id === c.id)?.tecnico;
+    const meta = metaDaDiretoria(estado, c.id);
+    publicar(estado, {
+      tipo: 'novo-tecnico',
+      clubeIds: [c.id],
+      titulo: `${t.nome} é o novo técnico ${c.feminino ? 'da' : 'do'} ${c.nome}`,
+      texto: `${anterior && anterior !== t.nome ? `Substituto de ${anterior}, o novo comandante` : 'O novo comandante'} chega para a temporada ${estado.ano} com uma meta definida pela diretoria: ${meta ? meta.texto.toLowerCase() : 'fazer uma boa campanha'}. A torcida está na expectativa.`,
+    });
+  }
   estado.rng = rng.estado;
   return estado;
 }
@@ -161,6 +176,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     p.publico = pa.publico;
     p.eventos = pa.eventos;
     if (pa.penaltis) p.penaltis = pa.penaltis;
+    p.stats = [pa.mandante.stats, pa.visitante.stats];
     p.notas = calcularNotas(pa, estado, rng);
     registrarEstatisticas(estado, p);
     estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
@@ -268,6 +284,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   evoluirJogadores(estado, rng);
   iniciarTemporada(estado, rng);
   revelarJuniores(estado, rng);
+  noticiaInicioDeTemporada(estado);
   estado.rng = rng.estado;
   return estado;
 }
@@ -296,6 +313,23 @@ function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
     const formacao = estado.escalacoes[clubeId]?.formacao ?? '4-4-2';
     estado.escalacoes[clubeId] = escalarAutomatico(elencos.get(clubeId) ?? [], formacao);
   }
+}
+
+/** Manchete da abertura da temporada: competições, datas e favoritos. */
+function noticiaInicioDeTemporada(estado: EstadoJogo) {
+  const favoritos = [...(estado.campeonatos.find((c) => c.nivel === 1)?.clubeIds ?? [])]
+    .sort((a, b) => estado.clubes[b]!.reputacao - estado.clubes[a]!.reputacao)
+    .slice(0, 3)
+    .map((id) => estado.clubes[id]!.nome);
+  const comps = [...estado.campeonatos.map((c) => c.nome), ...(estado.copa ? [estado.copa.nome] : [])];
+  publicar(estado, {
+    tipo: 'temporada',
+    clubeIds: [],
+    titulo: `Começa a temporada ${estado.ano}!`,
+    texto: `A bola vai rolar: ${comps.slice(0, -1).join(', ')} e ${comps.at(-1)}. ${
+      favoritos.length ? `${favoritos.join(', ')} aparecem como favoritos ao título nacional.` : ''
+    } Os jogos da copa acontecem no meio de semana.`,
+  });
 }
 
 /** Jogadores sem clube, disponíveis no mercado a qualquer momento. */

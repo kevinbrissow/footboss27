@@ -514,3 +514,181 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .tabela-editor tr.alterada td { background: rgba(245, 197, 66, 0.08); }
 .editor .topo-clube { display: flex; align-items: center; gap: 16px; }
 .editor .topo-clube h1 { margin: 0; }
+
+/* ---------------------------------------------------------------- Camisas no campinho */
+.camisa { display: block; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+.vaga .camisa-vaga { display: grid; place-items: center; border-radius: 50%; padding: 1px; transition: transform 0.12s; position: relative; }
+.vaga .camisa-vaga::after { content: ''; position: absolute; bottom: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #0b1325; background: #94a3b8; }
+.vaga .camisa-vaga.encaixe-ok::after { background: #22c55e; }
+.vaga .camisa-vaga.encaixe-medio::after { background: #facc15; }
+.vaga .camisa-vaga.encaixe-ruim::after { background: #ef4444; }
+.vaga .camisa-vaga.vazia { opacity: 0.35; }
+.vaga .camisa-vaga.vazia::after { display: none; }
+.vaga:hover .camisa-vaga { transform: scale(1.08); }
+.vaga.selecionado .camisa-vaga, .vaga.alvo .camisa-vaga { transform: scale(1.18); background: rgba(250, 204, 21, 0.55); box-shadow: 0 0 0 3px #facc15; }
+.vaga.fora .camisa-vaga { background: rgba(220, 38, 38, 0.6); }
+.vaga .info-vaga { font-size: 0.66rem; font-weight: 700; background: rgba(6, 12, 24, 0.7); padding: 0 5px; border-radius: 4px; white-space: nowrap; font-family: var(--numeros); }
+.vaga .info-vaga b { color: #facc15; }
+.reserva .siglas { font-size: 0.7rem; color: var(--texto-suave); font-family: var(--numeros); white-space: nowrap; }
+.ficha-rapida { margin-top: 8px; padding: 10px 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--borda); border-radius: 6px; display: grid; gap: 5px; font-size: 0.85rem; flex-shrink: 0; }
+.ficha-rapida.vazia { color: var(--texto-suave); }
+.fr-topo { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; }
+.fr-forca { font-family: var(--numeros); font-weight: 800; background: var(--verde-claro); border-radius: 4px; padding: 1px 8px; }
+.fr-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--texto-suave); }
+.fr-carac { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag-carac { background: rgba(250, 204, 21, 0.14); color: #fde68a; border: 1px solid rgba(250, 204, 21, 0.35); border-radius: 4px; padding: 0 6px; font-size: 0.78rem; }
+
+/* ---------------------------------------------------------------- Números do jogo */
+.numeros-jogo { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin: 6px 0; }
+.numeros-jogo td { padding: 3px 4px; }
+.numeros-jogo .valor { width: 44px; text-align: center; font-family: var(--numeros); font-weight: 800; }
+.numeros-jogo .rotulo { width: 110px; text-align: center; color: var(--texto-suave); white-space: nowrap; }
+.numeros-jogo .barra { width: 30%; }
+.numeros-jogo .barra i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
+.numeros-jogo .barra.esq i { margin-left: auto; }
+.numeros-jogo .barra i.mais { background: var(--verde-claro); }
+
+/* ================================================================
+   Tela cheia: a página nunca rola. Cada tela ocupa exatamente a
+   janela; listas longas rolam dentro do próprio cartão.
+   ================================================================ */
+html, body, #root { height: 100%; overflow: hidden; }
+.painel { height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 10px 16px 12px; overflow: hidden; background-attachment: scroll; }
+.painel > * { flex-shrink: 0; }
+.painel > .topo { margin-bottom: 8px; padding: 8px 16px; }
+.painel > .topo .topo-clube h1 { font-size: 2rem; }
+.painel > .abas { margin-bottom: 8px; }
+.painel > .abas button { padding: 6px 14px; font-size: 1.15rem; }
+.painel > .seletor-tecnicos { margin-bottom: 8px; }
+.conteudo { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.conteudo > * { flex: 1 1 0; min-height: 0; }
+.conteudo .cartao { min-height: 0; overflow: auto; padding: 12px 16px; }
+.conteudo h2 { font-size: 1.4rem; margin-bottom: 8px; }
+.tabela thead th { position: sticky; top: -12px; z-index: 1; background: #0d1410; }
+.coluna { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+.coluna > .cartao { flex: 1 1 0; }
+
+/* Rodada: jogo e resultados | calendário | notícias */
+.aba-rodada { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1fr); gap: 12px; }
+.aba-rodada > .cartao { display: flex; flex-direction: column; overflow: hidden; }
+.aba-rodada .coluna > .proximo-jogo { flex: 0 0 auto; }
+.aba-rodada .coluna > .fim-temporada { flex: 1 1 0; overflow: auto; }
+.aba-rodada .confronto { padding: 4px 0; gap: 6px; }
+.aba-rodada .confronto .escudo { width: 64px !important; height: 64px !important; }
+.aba-rodada .confronto > div { font-size: 1.25rem; gap: 4px; }
+.aba-rodada .acoes { margin-top: 8px; }
+.aba-rodada .acoes .botao.grande { font-size: 1.4rem; padding: 8px 22px; }
+.calendario, .noticias { flex: 1 1 0; min-height: 0; max-height: none; }
+
+/* Tática, pré-jogo e alterações: o campinho se ajusta à altura disponível */
+.conteudo .cartao.tatica, .modal-caixa.pre-jogo { display: flex; flex-direction: column; overflow: hidden; }
+.modal-caixa.pre-jogo { height: calc(100vh - 32px); padding: 14px 18px; }
+.modal-caixa.pre-jogo .pre-jogo-topo { margin-bottom: 8px; flex-shrink: 0; }
+.modal-caixa.pre-jogo footer { position: static; margin: 8px -18px -14px; flex-shrink: 0; }
+.editor-escalacao { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.editor-controles { flex-shrink: 0; margin-bottom: 8px; }
+.editor-controles .campo { padding: 6px 10px; }
+.editor-corpo { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 12px; }
+.campinho { height: 100%; width: auto; max-width: 100%; aspect-ratio: 100 / 118; margin: 0 auto; }
+.reservas { display: flex; flex-direction: column; min-height: 0; }
+.reservas ul { flex: 1 1 0; min-height: 0; max-height: none; }
+.editor-escalacao .dica { flex-shrink: 0; margin: 6px 0 0; font-size: 0.8rem; }
+.vaga { min-width: 64px; padding: 0; gap: 0; }
+.vaga .camisa { width: 34px; height: 34px; }
+.vaga .nome-vaga { font-size: 0.72rem; padding: 0 6px; max-width: 96px; }
+.vaga .info-vaga { font-size: 0.6rem; }
+.vaga .barra-energia .trilho { width: 40px; height: 4px; }
+.vaga .cruz-lesao { top: -4px; right: 14px; width: 18px; height: 18px; font-size: 0.75rem; }
+.reserva { padding: 4px 8px; }
+
+/* Classificação, elenco, mercado e mensagens */
+.mensagens { display: flex; flex-direction: column; overflow: hidden; }
+.mensagens-grade { flex: 1 1 0; min-height: 0; }
+.lista-mensagens { max-height: none; min-height: 0; }
+
+/* Estatísticas */
+.aba-estatisticas { display: flex; flex-direction: column; gap: 10px; }
+.aba-estatisticas > * { flex: 0 0 auto; }
+.aba-estatisticas > .filtros-fase { margin: 0; }
+.aba-estatisticas .resumo-numeros { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.aba-estatisticas .numero-resumo { padding: 6px 10px; }
+.aba-estatisticas .numero-resumo strong { font-size: 1.25rem; }
+.aba-estatisticas > .grade-3 { flex: 1 1 0; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { .aba-estatisticas .resumo-numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Copa */
+.aba-copa { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+
+/* Clube: estádio ilustrado + juniores */
+.aba-clube { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 12px; }
+.estadio-cartao { display: flex; flex-direction: column; overflow: hidden !important; }
+.estadio-cartao h2 small { font-family: system-ui, sans-serif; font-size: 0.85rem; }
+.estadio-corpo { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+.estadio-desenho { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.estadio-ilustrado { width: 100%; height: 100%; border-radius: 8px; }
+.estadio-controles { min-height: 0; overflow: auto; padding-right: 4px; }
+.estadio-controles h3 { margin-top: 12px; }
+.estadio-controles .resumo-numeros { grid-template-columns: 1fr 1fr; gap: 6px; }
+.estadio-controles .numero-resumo strong { font-size: 1.15rem; }
+
+/* Editor */
+.painel.editor .editor-grade { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.painel.editor .editor-grade > * { min-height: 0; overflow: auto; }
+.painel.editor .cartao { padding: 12px 16px; }
+.painel.editor .form-editor { gap: 6px; }
+.painel.editor .form-editor .campo { padding: 6px 10px; }
+
+/* Partida ao vivo */
+.partida-ao-vivo .placar-ao-vivo { margin-bottom: 8px; padding: 10px 16px; }
+.partida-ao-vivo .controles-partida { margin-bottom: 8px; }
+.partida-ao-vivo > .grade-2 { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); gap: 12px; }
+.partida-ao-vivo > .grade-2 > .cartao { display: flex; flex-direction: column; overflow: hidden; }
+.narracao { flex: 1 1 0; min-height: 0; max-height: none; }
+.partida-ao-vivo > .grade-2 > .pilha { min-height: 0; overflow: auto; align-content: start; gap: 12px; }
+.partida-ao-vivo .cartao { padding: 12px 16px; }
+.partida-ao-vivo h2 { font-size: 1.35rem; margin-bottom: 6px; }
+
+/* Telas de entrada (menu, quantos técnicos, escolher clube) */
+.fundo { height: 100%; min-height: 0; overflow: hidden; padding: 90px 24px 16px; }
+.escolher .carrossel-centro h2 { font-size: 2.1rem; }
+.escolher .miniaturas { margin: 10px 0; }
+
+/* Janelas baixas (notebooks): tudo um pouco mais compacto */
+@media (max-height: 820px) {
+  .painel > .topo { padding: 6px 14px; }
+  .painel > .topo .topo-clube h1 { font-size: 1.7rem; }
+  .painel > .topo .escudo { width: 52px !important; height: 52px !important; }
+  .topo-dados strong { font-size: 1.15rem; }
+  .botao.icone { padding: 8px; }
+  .partida-ao-vivo .centro-placar .gols { font-size: 3.2rem; }
+  .partida-ao-vivo .time-placar .escudo { width: 64px !important; height: 64px !important; }
+  .fundo { padding-top: 70px; }
+  .logo-topo { width: min(240px, 30vw); top: 12px; }
+}
+/* ajustes finos da tela cheia */
+.painel.editor .editor-grade { align-items: stretch; }
+.vaga .camisa { width: 40px; height: 40px; }
+.campinho { aspect-ratio: 100 / 108; }
+.botoes-obra { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.botoes-obra .botao { font-size: 1.05rem; padding: 6px 12px; border-radius: 10px; }
+.aba-clube { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr); }
+.aba-clube .tabela td { padding: 4px 4px; font-size: 0.88rem; }
+.aba-clube .acoes-linha .botao { padding: 4px 8px; font-size: 0.85rem; }
+.texto-curto { margin: 0 0 8px; font-size: 0.85rem; }
+.fundo { display: grid; place-items: center; }
+.fundo > .painel-vidro { max-height: 100%; overflow: auto; padding: 16px 28px; }
+.escolher .titulo { font-size: clamp(1.6rem, 3.2vw, 2.6rem); margin-bottom: 10px; }
+.carrossel-centro .escudo { width: min(200px, 22vh) !important; height: min(200px, 22vh) !important; }
+.escolher .ficha { font-size: 0.92rem; }
+/* Camisas e textos do campinho crescem com o tamanho do campo */
+.campinho { container-type: size; }
+.vaga .camisa { width: clamp(34px, 7.2cqh, 64px); height: clamp(34px, 7.2cqh, 64px); }
+.vaga .nome-vaga { font-size: clamp(0.7rem, 1.9cqh, 1rem); max-width: clamp(90px, 20cqh, 150px); }
+.vaga .info-vaga { font-size: clamp(0.58rem, 1.5cqh, 0.8rem); }
+.vaga .barra-energia .trilho { width: clamp(40px, 8cqh, 70px); }
+@media (max-height: 760px) {
+  .vaga .camisa { width: clamp(26px, 7.2cqh, 64px); height: clamp(26px, 7.2cqh, 64px); }
+  .vaga .nome-vaga { font-size: clamp(0.6rem, 1.9cqh, 1rem); }
+  .vaga .info-vaga { font-size: clamp(0.52rem, 1.5cqh, 0.8rem); }
+}
+.noticias, .calendario, .lista-mensagens, .narracao { align-content: start; }

@@ -162,6 +162,8 @@ export interface Partida {
   copa?: { fase: number; jogo: 1 | 2 };
   /** Disputa de pênaltis (mandante, visitante), quando houve. */
   penaltis?: [number, number];
+  /** Números do jogo: mandante e visitante. */
+  stats?: [import('./partida').EstatisticasJogo, import('./partida').EstatisticasJogo];
   mandanteId: string;
   visitanteId: string;
   golsMandante: number | null;
@@ -184,6 +186,8 @@ export type TipoNoticia =
   | 'contratacao'
   | 'titulo'
   | 'copa'
+  | 'temporada'
+  | 'novo-tecnico'
   | 'acesso'
   | 'rebaixamento';
 

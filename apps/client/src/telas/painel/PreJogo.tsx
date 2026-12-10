@@ -1,4 +1,14 @@
-import { campeonatoDo, classificacaoDe, nomeDaData, completarEscalacao, elencoDo, escalacaoValida, forcaDoTime, type EstadoJogo, type Partida } from '@footboss/engine';
+import {
+  campeonatoDo,
+  classificacaoDe,
+  nomeDaData,
+  completarEscalacao,
+  elencoDo,
+  escalacaoValida,
+  forcaDoTime,
+  type EstadoJogo,
+  type Partida,
+} from '@footboss/engine';
 import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
@@ -45,8 +55,14 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
       <div className="modal-caixa pre-jogo">
         <header className="pre-jogo-topo">
           <div>
-            <small>{nomeDaData(estado, estado.rodadaAtual)} · {emCasa ? 'em casa' : 'fora de casa'}</small>
-            <h2>{varios ? `${tecnico.nome}, escale ${estado.clubes[meuId]!.feminino ? 'a' : 'o'} ${estado.clubes[meuId]!.nome}` : 'Escale o seu time'}</h2>
+            <small>
+              {nomeDaData(estado, estado.rodadaAtual)} · {emCasa ? 'em casa' : 'fora de casa'}
+            </small>
+            <h2>
+              {varios
+                ? `${tecnico.nome}, escale ${estado.clubes[meuId]!.feminino ? 'a' : 'o'} ${estado.clubes[meuId]!.nome}`
+                : 'Escale o seu time'}
+            </h2>
           </div>
           {adv && (
             <div className="adversario">
@@ -56,7 +72,9 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
                   {adv.nome} {classico && <span className="tag-classico">CLÁSSICO</span>}
                 </strong>
                 <small>
-                  {posAdv > 0 && tabela[posAdv - 1]!.jogos > 0 ? `${posAdv}º lugar${campAdv && campAdv.id !== campeonatoDo(estado, meuId)?.id ? ` na ${campAdv.nome.replace('Brasileirão ', '')}` : ''} · ` : ''}
+                  {posAdv > 0 && tabela[posAdv - 1]!.jogos > 0
+                    ? `${posAdv}º lugar${campAdv && campAdv.id !== campeonatoDo(estado, meuId)?.id ? ` na ${campAdv.nome.replace('Brasileirão ', '')}` : ''} · `
+                    : ''}
                   {escAdv?.formacao} · Ataque {forcaAdv?.ataque.toFixed(0)} · Defesa {forcaAdv?.defesa.toFixed(0)}
                 </small>
               </div>

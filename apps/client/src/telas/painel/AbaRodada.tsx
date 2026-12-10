@@ -12,6 +12,7 @@ import {
 import { FastForward, Play, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
+import { NumerosDoJogo } from '../../components/NumerosDoJogo';
 import { numero } from '../../lib/formato';
 import { useJogo, useTecnico } from '../../store/jogo';
 import { Calendario } from './Calendario';
@@ -49,20 +50,20 @@ export function AbaRodada() {
 
   if (encerrada) {
     return (
-      <div className="pilha">
-        <FimDeTemporada estado={estado} onProxima={encerrarTemporada} />
-        <div className="grade-2">
-          <Calendario estado={estado} />
-          <Noticias estado={estado} />
+      <div className="aba-rodada">
+        <div className="coluna">
+          <FimDeTemporada estado={estado} onProxima={encerrarTemporada} />
         </div>
+        <Calendario estado={estado} />
+        <Noticias estado={estado} />
       </div>
     );
   }
 
   return (
-    <div className="pilha">
-      <div className="grade-2">
-        <div className="cartao">
+    <div className="aba-rodada">
+      <div className="coluna">
+        <div className="cartao proximo-jogo">
           <h2>Próximo jogo · {nomeDaData(estado, estado.rodadaAtual)}</h2>
           {proxima ? (
             <Confronto estado={estado} partida={proxima} />
@@ -79,7 +80,7 @@ export function AbaRodada() {
           </div>
         </div>
 
-        <div className="cartao">
+        <div className="cartao resultados">
           <h2>{resultados.length ? `Resultados · ${nomeDaData(estado, ultimaRodada)}` : 'Resultados'}</h2>
           {meuJogo && <Sumula estado={estado} partida={meuJogo} />}
           <ul className="lista-jogos">
@@ -92,10 +93,8 @@ export function AbaRodada() {
           </ul>
         </div>
       </div>
-      <div className="grade-2">
-        <Calendario estado={estado} />
-        <Noticias estado={estado} />
-      </div>
+      <Calendario estado={estado} />
+      <Noticias estado={estado} />
     </div>
   );
 }
@@ -143,7 +142,11 @@ function Confronto({ estado, partida }: { estado: EstadoJogo; partida: Partida }
             · Ida: {vantagem.golsVisitante} × {vantagem.golsMandante}
           </>
         )}
-        {partida.copa && !vantagem && partida.copa.jogo === 1 && !estado.copa?.fases[partida.copa.fase]?.idaEVolta && ' · Jogo único: empate leva aos pênaltis'}
+        {partida.copa &&
+          !vantagem &&
+          partida.copa.jogo === 1 &&
+          !estado.copa?.fases[partida.copa.fase]?.idaEVolta &&
+          ' · Jogo único: empate leva aos pênaltis'}
       </small>
     </div>
   );
@@ -184,6 +187,7 @@ function Sumula({ estado, partida }: { estado: EstadoJogo; partida: Partida }) {
     <div className="sumula">
       <Placar estado={estado} partida={partida} />
       <small>Público: {numero(partida.publico ?? 0)}</small>
+      {partida.stats && <NumerosDoJogo mandante={partida.stats[0]} visitante={partida.stats[1]} />}
       <ul>
         {partida.eventos.map((e, i) => (
           <li key={i} className={e.clubeId === partida.mandanteId ? 'casa' : 'fora'}>

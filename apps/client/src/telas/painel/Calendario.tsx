@@ -10,7 +10,9 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
   const camp = campeonatoDo(estado, meuId);
   const lista = useRef<HTMLOListElement>(null);
   const jogos = estado.partidas
-    .filter((p) => (p.campeonatoId === camp?.id || p.campeonatoId === COPA_ID) && (p.mandanteId === meuId || p.visitanteId === meuId))
+    .filter(
+      (p) => (p.campeonatoId === camp?.id || p.campeonatoId === COPA_ID) && (p.mandanteId === meuId || p.visitanteId === meuId),
+    )
     .sort((a, b) => a.rodada - b.rodada);
 
   // Mantém a próxima rodada visível (rolando só a lista, não a página).

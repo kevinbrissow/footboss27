@@ -43,7 +43,10 @@ export function Painel() {
   const { Componente } = ABAS[aba];
   const meta = metaDaDiretoria(estado, clube.id);
   const momento = momentoDaData(estado, estado.rodadaAtual);
-  const rodadasDoCamp = estado.partidas.reduce((m, p) => (p.campeonatoId === camp?.id ? Math.max(m, p.rodadaCamp ?? p.rodada) : m), 0);
+  const rodadasDoCamp = estado.partidas.reduce(
+    (m, p) => (p.campeonatoId === camp?.id ? Math.max(m, p.rodadaCamp ?? p.rodada) : m),
+    0,
+  );
   const proxima = fila
     ? partidasDaRodada(estado, estado.rodadaAtual).find((p) => p.mandanteId === clubeId || p.visitanteId === clubeId)
     : undefined;

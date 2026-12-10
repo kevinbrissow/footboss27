@@ -17,13 +17,30 @@ export function AbaElenco() {
   return (
     <div className="cartao">
       <h2>
-        Elenco ({elenco.length}) <small className="sub">Folha salarial {dinheiro(folha)}/mês · clique no jogador para ver a ficha</small>
+        Elenco ({elenco.length}){' '}
+        <small className="sub">Folha salarial {dinheiro(folha)}/mês · clique no jogador para ver a ficha</small>
       </h2>
       <TabelaJogadores
         estado={estado}
         jogadores={elenco}
         destaque={titulares}
-        colunas={['pos', 'nome', 'pe', 'forca', 'energia', 'idade', 'salario', 'valor', 'contrato', 'jogos', 'gols', 'assist', 'cartoes', 'nota', 'carac']}
+        colunas={[
+          'pos',
+          'nome',
+          'pe',
+          'forca',
+          'energia',
+          'idade',
+          'salario',
+          'valor',
+          'contrato',
+          'jogos',
+          'gols',
+          'assist',
+          'cartoes',
+          'nota',
+          'carac',
+        ]}
         onAbrir={setAberto}
       />
       {aberto && <FichaJogador jogadorId={aberto} onFechar={() => setAberto(null)} />}
