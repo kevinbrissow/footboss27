@@ -1,12 +1,33 @@
-import { campeonatoDo, classificacaoDe } from '@footboss/engine';
+import { campeonatoDo, classificacaoDe, COPA_ID } from '@footboss/engine';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { useJogo, useTecnico } from '../../store/jogo';
+import { AbaCopa } from './AbaCopa';
 
 export function AbaClassificacao() {
   const meuId = useTecnico().clubeId;
   const estado = useJogo((s) => s.estado)!;
   const [campId, setCampId] = useState(campeonatoDo(estado, meuId)!.id);
+  const nav = (
+    <nav className="abas pequenas">
+      {estado.campeonatos.map((c) => (
+        <button key={c.id} className={c.id === campId ? 'ativa' : ''} onClick={() => setCampId(c.id)}>
+          {c.nome}
+        </button>
+      ))}
+      <button className={campId === COPA_ID ? 'ativa' : ''} onClick={() => setCampId(COPA_ID)}>
+        Copa do Brasil
+      </button>
+    </nav>
+  );
+  if (campId === COPA_ID) {
+    return (
+      <div className="classificacao-copa">
+        {nav}
+        <AbaCopa />
+      </div>
+    );
+  }
   const camp = estado.campeonatos.find((c) => c.id === campId)!;
   const tabela = classificacaoDe(estado, campId);
 
@@ -19,13 +40,7 @@ export function AbaClassificacao() {
 
   return (
     <div className="cartao">
-      <nav className="abas pequenas">
-        {estado.campeonatos.map((c) => (
-          <button key={c.id} className={c.id === campId ? 'ativa' : ''} onClick={() => setCampId(c.id)}>
-            {c.nome}
-          </button>
-        ))}
-      </nav>
+      {nav}
       <table className="tabela">
         <thead>
           <tr>

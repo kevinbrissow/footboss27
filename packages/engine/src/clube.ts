@@ -181,6 +181,8 @@ export interface LinhaRanking {
   jogadorId: string;
   clubeId: string;
   valor: number;
+  /** Cartões: vermelhos (o valor são os amarelos). */
+  extra?: number;
   jogos: number;
 }
 
@@ -207,10 +209,13 @@ export function estatisticasDoCampeonato(estado: EstadoJogo, campeonatoId: strin
   let emp = 0;
   let vv = 0;
   let publico = 0;
-  const por = new Map<string, { clubeId: string; jogos: number; somaNotas: number; assist: number; cartoes: number }>();
+  const por = new Map<
+    string,
+    { clubeId: string; jogos: number; somaNotas: number; assist: number; amarelos: number; vermelhos: number }
+  >();
   const reg = (id: string, clubeId: string) => {
     let r = por.get(id);
-    if (!r) por.set(id, (r = { clubeId, jogos: 0, somaNotas: 0, assist: 0, cartoes: 0 }));
+    if (!r) por.set(id, (r = { clubeId, jogos: 0, somaNotas: 0, assist: 0, amarelos: 0, vermelhos: 0 }));
     return r;
   };
   for (const p of jogos) {
@@ -223,8 +228,8 @@ export function estatisticasDoCampeonato(estado: EstadoJogo, campeonatoId: strin
     publico += p.publico ?? 0;
     for (const e of p.eventos) {
       if (e.tipo === 'gol' && e.outroJogadorId) reg(e.outroJogadorId, e.clubeId).assist++;
-      if (e.tipo === 'amarelo') reg(e.jogadorId, e.clubeId).cartoes++;
-      if (e.tipo === 'vermelho') reg(e.jogadorId, e.clubeId).cartoes += 2;
+      if (e.tipo === 'amarelo') reg(e.jogadorId, e.clubeId).amarelos++;
+      if (e.tipo === 'vermelho') reg(e.jogadorId, e.clubeId).vermelhos++;
     }
     for (const [id, nota] of Object.entries(p.notas ?? {})) {
       const clubeId = estado.jogadores[id]?.clubeId ?? p.mandanteId;
@@ -264,7 +269,12 @@ export function estatisticasDoCampeonato(estado: EstadoJogo, campeonatoId: strin
       (r) => r.somaNotas / r.jogos,
       (r) => r.jogos >= minimoJogos,
     ),
-    cartoes: ranking((r) => r.cartoes),
+    // Mais punidos: vermelho pesa como três amarelos na ordem; os dois números aparecem separados.
+    cartoes: lista
+      .filter((r) => r.amarelos + r.vermelhos > 0)
+      .sort((a, b) => b.vermelhos * 3 + b.amarelos - (a.vermelhos * 3 + a.amarelos))
+      .slice(0, limite)
+      .map((r) => ({ jogadorId: r.jogadorId, clubeId: r.clubeId, valor: r.amarelos, extra: r.vermelhos, jogos: r.jogos })),
   };
 }
 

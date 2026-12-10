@@ -22,6 +22,7 @@ export function AbaRodada() {
   const estado = useJogo((s) => s.estado)!;
   const { jogarRodada, encerrarTemporada, comecarRodada } = useJogo();
   const [simulando, setSimulando] = useState(false);
+  const [qtdSimular, setQtdSimular] = useState(3);
   const meuId = useTecnico().clubeId;
   const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
@@ -35,13 +36,17 @@ export function AbaRodada() {
   const grupo = meuJogo?.campeonatoId ?? (daUltima.some((p) => p.campeonatoId === camp.id) ? camp.id : COPA_ID);
   const resultados = daUltima.filter((p) => p.campeonatoId === grupo);
 
-  const simularTudo = async () => {
+  /** Simula `qtd` rodadas do campeonato (as datas de copa no meio também são jogadas); 0 = até o fim. */
+  const simular = async (qtd: number) => {
     setSimulando(true);
-    // Uma rodada por frame, para a interface não travar.
+    // Uma data por frame, para a interface não travar.
     // Para se o técnico for demitido no caminho.
-    const empregados = () => useJogo.getState().estado!.tecnicos.filter((t) => !t.demissao).length;
+    const atual = () => useJogo.getState().estado!;
+    const empregados = () => atual().tecnicos.filter((t) => !t.demissao).length;
     const antes = empregados();
-    while (!temporadaEncerrada(useJogo.getState().estado!) && empregados() === antes) {
+    let rodadas = 0;
+    while (!temporadaEncerrada(atual()) && empregados() === antes && (qtd === 0 || rodadas < qtd)) {
+      if (momentoDaData(atual(), atual().rodadaAtual).tipo !== 'copa') rodadas++;
       await jogarRodada();
       await new Promise((r) => requestAnimationFrame(r));
     }
@@ -74,9 +79,19 @@ export function AbaRodada() {
             <button className="botao primario grande" disabled={simulando} onClick={() => void comecarRodada()}>
               <Play size={22} /> {ehCopa ? (proxima ? 'JOGAR PELA COPA' : 'AVANÇAR DATA') : 'JOGAR RODADA'}
             </button>
-            <button className="botao" disabled={simulando} onClick={() => void simularTudo()}>
-              <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular até o fim'}
-            </button>
+            <div className="simular">
+              <select value={qtdSimular} disabled={simulando} onChange={(e) => setQtdSimular(Number(e.target.value))}>
+                {[1, 2, 3, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'rodada' : 'rodadas'}
+                  </option>
+                ))}
+                <option value={0}>Até o fim</option>
+              </select>
+              <button className="botao" disabled={simulando} onClick={() => void simular(qtdSimular)}>
+                <FastForward size={20} /> {simulando ? 'Simulando…' : 'Simular'}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -23,13 +23,22 @@ export function calcularClassificacao(clubeIds: readonly string[], partidas: rea
   const linhas = new Map<string, LinhaClassificacao>(
     clubeIds.map((id) => [
       id,
-      { clubeId: id, jogos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0, pontos: 0, ultimos: [] },
+      {
+        clubeId: id,
+        jogos: 0,
+        vitorias: 0,
+        empates: 0,
+        derrotas: 0,
+        golsPro: 0,
+        golsContra: 0,
+        saldo: 0,
+        pontos: 0,
+        ultimos: [],
+      },
     ]),
   );
 
-  const jogadas = partidas
-    .filter((p) => p.golsMandante !== null && p.golsVisitante !== null)
-    .sort((a, b) => a.rodada - b.rodada);
+  const jogadas = partidas.filter((p) => p.golsMandante !== null && p.golsVisitante !== null).sort((a, b) => a.rodada - b.rodada);
 
   for (const p of jogadas) {
     const m = linhas.get(p.mandanteId);

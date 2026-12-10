@@ -62,7 +62,10 @@ export function metaDaDiretoria(estado: EstadoJogo, clubeId: string): Meta | nul
 }
 
 function tabelaDe(estado: EstadoJogo, camp: Campeonato): LinhaClassificacao[] {
-  return calcularClassificacao(camp.clubeIds, estado.partidas.filter((p) => p.campeonatoId === camp.id));
+  return calcularClassificacao(
+    camp.clubeIds,
+    estado.partidas.filter((p) => p.campeonatoId === camp.id),
+  );
 }
 
 /** Atualiza a confiança após a rodada atual (chamar antes de avançar rodadaAtual). */
@@ -229,7 +232,10 @@ export function gerarPropostas(estado: EstadoJogo, rng: Rng, anteriorId: string,
   );
   const escolhidos: string[] = [];
   while (escolhidos.length < qtd && candidatos.length) {
-    const c = rng.pickPeso(candidatos, (x) => (1 + Math.max(0, 50 - x.diretoria) / 10) / (1 + Math.abs(x.reputacao - (rep - 8)) / 8));
+    const c = rng.pickPeso(
+      candidatos,
+      (x) => (1 + Math.max(0, 50 - x.diretoria) / 10) / (1 + Math.abs(x.reputacao - (rep - 8)) / 8),
+    );
     escolhidos.push(c.id);
     candidatos.splice(candidatos.indexOf(c), 1);
   }

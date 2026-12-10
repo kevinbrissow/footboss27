@@ -22,7 +22,11 @@ export function desserializar(texto: string): EstadoJogo {
   }
   const estado = dados as EstadoJogo;
   // Campos da versão de um só técnico (até a v3).
-  const antigo = dados as unknown as { clubeUsuarioId?: string; nomeTecnico?: string; demissao?: EstadoJogo['tecnicos'][number]['demissao'] };
+  const antigo = dados as unknown as {
+    clubeUsuarioId?: string;
+    nomeTecnico?: string;
+    demissao?: EstadoJogo['tecnicos'][number]['demissao'];
+  };
   // v1 → v2: técnicos nos clubes e feed de notícias.
   if (estado.versao < 2) {
     const rng = new Rng(estado.rng ^ 0x5eed);
@@ -45,7 +49,9 @@ export function desserializar(texto: string): EstadoJogo {
   }
   // v3 → v4: vários técnicos humanos.
   if (estado.versao < 4) {
-    estado.tecnicos = [{ nome: antigo.nomeTecnico ?? 'Técnico', clubeId: antigo.clubeUsuarioId!, demissao: antigo.demissao ?? null }];
+    estado.tecnicos = [
+      { nome: antigo.nomeTecnico ?? 'Técnico', clubeId: antigo.clubeUsuarioId!, demissao: antigo.demissao ?? null },
+    ];
     delete antigo.clubeUsuarioId;
     delete antigo.nomeTecnico;
     delete antigo.demissao;

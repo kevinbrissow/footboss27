@@ -66,7 +66,14 @@ export interface Estatisticas {
   somaNotas: number;
 }
 
-export const estatisticasZeradas = (): Estatisticas => ({ jogos: 0, gols: 0, assistencias: 0, amarelos: 0, vermelhos: 0, somaNotas: 0 });
+export const estatisticasZeradas = (): Estatisticas => ({
+  jogos: 0,
+  gols: 0,
+  assistencias: 0,
+  amarelos: 0,
+  vermelhos: 0,
+  somaNotas: 0,
+});
 
 export interface Clube {
   id: string;

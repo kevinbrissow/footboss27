@@ -1,4 +1,13 @@
-import { disponivel, encaixar, escalarAutomatico, FORMACOES, forcaDoTime, completarEscalacao, rendimento, ESTILOS } from './escalacao';
+import {
+  disponivel,
+  encaixar,
+  escalarAutomatico,
+  FORMACOES,
+  forcaDoTime,
+  completarEscalacao,
+  rendimento,
+  ESTILOS,
+} from './escalacao';
 import { pesoAssistencia, pesoGol } from './caracteristicas';
 import { clubesHumanos } from './confianca';
 import { disputarPenaltis, vantagemTrazida } from './copa';
@@ -199,8 +208,30 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
 
 // ------------------------------------------------------------------ andamento
 
-const PESO_GOL: Record<Posicao, number> = { ATA: 6, PE: 4, PD: 4, MEI: 3, MC: 1.5, VOL: 1, LD: 0.6, LE: 0.6, ZAG: 0.5, GOL: 0.01 };
-const PESO_ASSIST: Record<Posicao, number> = { MEI: 5, PE: 4, PD: 4, MC: 3, ATA: 2.5, LD: 2, LE: 2, VOL: 1.5, ZAG: 0.5, GOL: 0.1 };
+const PESO_GOL: Record<Posicao, number> = {
+  ATA: 6,
+  PE: 4,
+  PD: 4,
+  MEI: 3,
+  MC: 1.5,
+  VOL: 1,
+  LD: 0.6,
+  LE: 0.6,
+  ZAG: 0.5,
+  GOL: 0.01,
+};
+const PESO_ASSIST: Record<Posicao, number> = {
+  MEI: 5,
+  PE: 4,
+  PD: 4,
+  MC: 3,
+  ATA: 2.5,
+  LD: 2,
+  LE: 2,
+  VOL: 1.5,
+  ZAG: 0.5,
+  GOL: 0.1,
+};
 
 export function tempoDeJogo(ao: RodadaAoVivo): { minuto: number; acrescimo: number; texto: string } {
   const m = ao.minuto;
@@ -225,7 +256,14 @@ export function avancarMinuto(ao: RodadaAoVivo, estado: EstadoJogo): boolean {
     for (const p of ao.partidas) {
       const m = estado.clubes[p.mandante.clubeId]!;
       const v = estado.clubes[p.visitante.clubeId]!;
-      narrar(p, ao, 'inicio', `Rola a bola no ${m.estadio}! ${m.nome} x ${v.nome}, com ${p.publico.toLocaleString('pt-BR')} torcedores.`, undefined, "0'");
+      narrar(
+        p,
+        ao,
+        'inicio',
+        `Rola a bola no ${m.estadio}! ${m.nome} x ${v.nome}, com ${p.publico.toLocaleString('pt-BR')} torcedores.`,
+        undefined,
+        "0'",
+      );
     }
   }
   ao.minuto++;
@@ -280,7 +318,14 @@ function decidirNosPenaltis(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJo
     );
   }
   const venc = placar[0] > placar[1] ? p.mandante.clubeId : p.visitante.clubeId;
-  narrar(p, ao, 'fim', `${nome(venc)} vence nos pênaltis por ${Math.max(...placar)} a ${Math.min(...placar)} e se classifica!`, venc, 'Pên');
+  narrar(
+    p,
+    ao,
+    'fim',
+    `${nome(venc)} vence nos pênaltis por ${Math.max(...placar)} a ${Math.min(...placar)} e se classifica!`,
+    venc,
+    'Pên',
+  );
 }
 
 function placarTexto(p: PartidaAoVivo, estado: EstadoJogo) {
@@ -328,7 +373,8 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       s.noGol++;
       const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
       const outros = linha.filter((x) => x.j.id !== autor.j.id);
-      const assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
+      const assist =
+        outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
       l.gols++;
       evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
       narrar(p, ao, 'gol', textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)), l.clubeId);
@@ -341,14 +387,20 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
         const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * pesoGol(x.j));
         const goleiro = emCampo(adv, estado).find((x) => x.pos === 'GOL')?.j.nome ?? 'o goleiro';
         if (r < 0.07) narrar(p, ao, 'trave', `NA TRAVE! ${autor.j.nome} acerta o poste e o ${nome(l)} quase marca!`, l.clubeId);
-        else if (r < 0.42) narrar(p, ao, 'defesa', rng.pick(DEFESAS).replace('{j}', autor.j.nome).replace('{g}', goleiro), l.clubeId);
+        else if (r < 0.42)
+          narrar(p, ao, 'defesa', rng.pick(DEFESAS).replace('{j}', autor.j.nome).replace('{g}', goleiro), l.clubeId);
         else narrar(p, ao, 'chance', rng.pick(CHANCES).replace('{j}', autor.j.nome).replace('{t}', nome(l)), l.clubeId);
       }
     }
 
     // Disciplina.
-    if (linha.length && rng.chance(2 / 90)) {
-      const x = rng.pick(linha);
+    // Quem marca (zagueiros, volantes, bons de desarme) leva mais cartão; quem já tem amarelo se cuida.
+    const pesoCartao = (x: (typeof linha)[number]) =>
+      (x.pos === 'ZAG' || x.pos === 'VOL' ? 1.4 : x.pos === 'ATA' || x.pos === 'MEI' ? 0.75 : 1) *
+      (x.j.caracteristicas?.some((c) => c === 'marcacao' || c === 'desarme') ? 1.25 : 1) *
+      (l.amarelos[x.j.id] ? 0.3 : 1);
+    if (linha.length && rng.chance(2.1 / 90)) {
+      const x = rng.pickPeso(linha, pesoCartao);
       const n = (l.amarelos[x.j.id] ?? 0) + 1;
       l.amarelos[x.j.id] = n;
       evento({ tipo: 'amarelo', jogadorId: x.j.id });
@@ -356,7 +408,13 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
         evento({ tipo: 'vermelho', jogadorId: x.j.id });
         retirar(l, x.j.id, true);
         if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
-        narrar(p, ao, 'vermelho', `Segundo amarelo para ${x.j.nome}! Está expulso e o ${nome(l)} fica com um a menos.`, l.clubeId);
+        narrar(
+          p,
+          ao,
+          'vermelho',
+          `Segundo amarelo para ${x.j.nome}! Está expulso e o ${nome(l)} fica com um a menos.`,
+          l.clubeId,
+        );
       } else {
         narrar(p, ao, 'amarelo', rng.pick(AMARELOS).replace('{j}', x.j.nome).replace('{t}', nome(l)), l.clubeId);
       }
@@ -365,7 +423,13 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       evento({ tipo: 'vermelho', jogadorId: x.j.id });
       retirar(l, x.j.id, true);
       if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
-      narrar(p, ao, 'vermelho', `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`, l.clubeId);
+      narrar(
+        p,
+        ao,
+        'vermelho',
+        `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`,
+        l.clubeId,
+      );
     }
 
     // Cansaço: cada minuto em campo gasta energia (mais nos veteranos).
@@ -399,7 +463,10 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       const candidatos = emCampo(l, estado).filter((x) => x.pos !== 'GOL');
       const energia = (x: (typeof candidatos)[number]) => ao.energia[x.j.id] ?? 100;
       // Até dois esgotados por vez; se ninguém está mal, às vezes mexe por opção.
-      const exaustos = candidatos.filter((x) => energia(x) < 45).sort((a, b) => energia(a) - energia(b)).slice(0, 2);
+      const exaustos = candidatos
+        .filter((x) => energia(x) < 45)
+        .sort((a, b) => energia(a) - energia(b))
+        .slice(0, 2);
       if (exaustos.length) for (const x of exaustos) substituirIA(p, ao, l, estado, x.i);
       else if (candidatos.length && rng.chance(0.35)) {
         const cansado = candidatos.reduce((a, b) => (energia(b) < energia(a) ? b : a));
@@ -438,7 +505,14 @@ function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado:
   return true;
 }
 
-function registrarSubstituicao(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, entraId: string, saiId: string) {
+function registrarSubstituicao(
+  p: PartidaAoVivo,
+  ao: RodadaAoVivo,
+  l: LadoAoVivo,
+  estado: EstadoJogo,
+  entraId: string,
+  saiId: string,
+) {
   const { minuto, acrescimo } = tempoDeJogo(ao);
   p.eventos.push({
     minuto: ao.fase === 'intervalo' ? 46 : minuto,
@@ -454,7 +528,9 @@ function registrarSubstituicao(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo
     p,
     ao,
     'substituicao',
-    sai ? `Substituição no ${estado.clubes[l.clubeId]!.nome}: sai ${sai}, entra ${entra}.` : `${entra} entra no ${estado.clubes[l.clubeId]!.nome}.`,
+    sai
+      ? `Substituição no ${estado.clubes[l.clubeId]!.nome}: sai ${sai}, entra ${entra}.`
+      : `${entra} entra no ${estado.clubes[l.clubeId]!.nome}.`,
     l.clubeId,
   );
 }
@@ -495,7 +571,8 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   nova = { ...nova, titulares: nova.titulares.map((id) => (l.lesionados.includes(id) ? '' : id)) };
   const ids = nova.titulares.filter(Boolean);
   if (new Set(ids).size !== ids.length) return { ok: false, erro: 'Jogador repetido na escalação.' };
-  if (ids.length > maximoEmCampo(l)) return { ok: false, erro: `Com ${l.expulsos.length} expulso(s), só ${maximoEmCampo(l)} podem estar em campo.` };
+  if (ids.length > maximoEmCampo(l))
+    return { ok: false, erro: `Com ${l.expulsos.length} expulso(s), só ${maximoEmCampo(l)} podem estar em campo.` };
   const antes = new Set(l.esc.titulares.filter(Boolean));
   const saidos = new Set(l.sairam);
   for (const id of ids) {
@@ -521,8 +598,17 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   for (const id of entram.slice(saem.length)) registrarSubstituicao(p, ao, l, estado, id, '');
   l.substituicoes += entram.length;
   if (esquemaMudou || posturaMudou) {
-    const partes = [esquemaMudou && `passa a jogar no ${nova.formacao}`, posturaMudou && `adota postura ${ESTILOS[nova.estilo ?? 'equilibrado'].nome.toLowerCase()}`].filter(Boolean);
-    narrar(p, ao, 'tatica', `O técnico ${estado.clubes[clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[clubeId]!.nome} mexe no time: ${partes.join(' e ')}.`, clubeId);
+    const partes = [
+      esquemaMudou && `passa a jogar no ${nova.formacao}`,
+      posturaMudou && `adota postura ${ESTILOS[nova.estilo ?? 'equilibrado'].nome.toLowerCase()}`,
+    ].filter(Boolean);
+    narrar(
+      p,
+      ao,
+      'tatica',
+      `O técnico ${estado.clubes[clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[clubeId]!.nome} mexe no time: ${partes.join(' e ')}.`,
+      clubeId,
+    );
   }
   l.lesionados = [];
   ao.paradas = ao.paradas.filter((x) => x.clubeId !== clubeId);

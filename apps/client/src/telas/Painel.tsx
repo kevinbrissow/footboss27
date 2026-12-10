@@ -11,7 +11,6 @@ import { PreJogo } from './painel/PreJogo';
 import { AbaClassificacao } from './painel/AbaClassificacao';
 import { AbaClube } from './painel/AbaClube';
 import { AbaEstatisticas } from './painel/AbaEstatisticas';
-import { AbaCopa } from './painel/AbaCopa';
 import { AbaElenco } from './painel/AbaElenco';
 import { AbaMensagens } from './painel/AbaMensagens';
 import { AbaMercado } from './painel/AbaMercado';
@@ -24,7 +23,6 @@ const ABAS = {
   tatica: { titulo: 'Tática', Componente: AbaTatica },
   classificacao: { titulo: 'Classificação', Componente: AbaClassificacao },
   estatisticas: { titulo: 'Estatísticas', Componente: AbaEstatisticas },
-  copa: { titulo: 'Copa do Brasil', Componente: AbaCopa },
   mercado: { titulo: 'Mercado', Componente: AbaMercado },
   clube: { titulo: 'Clube', Componente: AbaClube },
   mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },

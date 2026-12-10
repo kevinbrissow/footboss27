@@ -84,7 +84,10 @@ export function lideresAtuais(estado: EstadoJogo): Map<string, string | undefine
   return new Map(
     estado.campeonatos.map((c) => [
       c.id,
-      calcularClassificacao(c.clubeIds, estado.partidas.filter((p) => p.campeonatoId === c.id))[0]?.clubeId,
+      calcularClassificacao(
+        c.clubeIds,
+        estado.partidas.filter((p) => p.campeonatoId === c.id),
+      )[0]?.clubeId,
     ]),
   );
 }
@@ -126,9 +129,10 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
         tipo: 'titulo',
         clubeIds: [lider.clubeId],
         titulo: `${nomeClube(estado, lider.clubeId)} é campeão da ${nomeCamp(camp)} ${estado.ano}!`,
-        texto: restantes > 0
-          ? `Com ${restantes} rodada(s) de antecedência, ninguém alcança mais o líder.`
-          : `O título foi confirmado na última rodada, com ${lider.pontos} pontos.`,
+        texto:
+          restantes > 0
+            ? `Com ${restantes} rodada(s) de antecedência, ninguém alcança mais o líder.`
+            : `O título foi confirmado na última rodada, com ${lider.pontos} pontos.`,
       });
     }
     if (camp.acessos > 0) {
@@ -272,9 +276,10 @@ function noticiasDaPartida(estado: EstadoJogo, p: Partida, camp: Campeonato, meu
         tipo: 'virada',
         clubeIds: [venc, perd],
         titulo: `De virada, ${nomeClube(estado, venc)} vence ${oClube(estado, perd)}`,
-        texto: piorMomento <= -2
-          ? `O time chegou a perder por ${-piorMomento} gols de diferença, mas reagiu e fechou o placar em ${placar}.`
-          : `O time saiu atrás, mas reagiu e fechou o placar em ${placar}.`,
+        texto:
+          piorMomento <= -2
+            ? `O time chegou a perder por ${-piorMomento} gols de diferença, mas reagiu e fechou o placar em ${placar}.`
+            : `O time saiu atrás, mas reagiu e fechou o placar em ${placar}.`,
       });
     }
   }
@@ -333,7 +338,10 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
 
     comprador.caixa -= preco;
     vendedor.caixa += preco;
-    elencos.set(vendedor.id, (elencos.get(vendedor.id) ?? []).filter((o) => o.id !== j.id));
+    elencos.set(
+      vendedor.id,
+      (elencos.get(vendedor.id) ?? []).filter((o) => o.id !== j.id),
+    );
     elencoComprador.push(j);
     elencos.set(comprador.id, elencoComprador);
 
@@ -358,7 +366,10 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
 export function noticiasFimDeTemporada(estado: EstadoJogo) {
   const porNivel = [...estado.campeonatos].sort((a, b) => a.nivel - b.nivel);
   for (const camp of porNivel) {
-    const tabela = calcularClassificacao(camp.clubeIds, estado.partidas.filter((p) => p.campeonatoId === camp.id));
+    const tabela = calcularClassificacao(
+      camp.clubeIds,
+      estado.partidas.filter((p) => p.campeonatoId === camp.id),
+    );
     const campeao = tabela[0];
     if (campeao && !jaPublicada(estado, 'titulo', campeao.clubeId)) {
       publicar(estado, {

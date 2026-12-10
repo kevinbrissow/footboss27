@@ -15,7 +15,11 @@ const elenco = (estado: EstadoJogo, clubeId: string) => Object.values(estado.jog
 
 // ------------------------------------------------------------------ mensagens
 
-export function enviarMensagem(estado: EstadoJogo, tecnico: number, m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta'>>) {
+export function enviarMensagem(
+  estado: EstadoJogo,
+  tecnico: number,
+  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta'>>,
+) {
   estado.mensagens ??= [];
   estado.seqMensagem ??= 1;
   estado.mensagens.push({ id: estado.seqMensagem++, ano: estado.ano, rodada: estado.rodadaAtual, tecnico, lida: false, ...m });
@@ -43,7 +47,9 @@ export function podeTransferir(estado: EstadoJogo): boolean {
 /** Quanto o clube pede pelo jogador: titular e craque custam mais caro. */
 export function precoPedido(estado: EstadoJogo, j: Jogador): number {
   if (j.clubeId === LIVRE) return 0;
-  const doClube = elenco(estado, j.clubeId).filter((o) => o.posicao === j.posicao).sort((a, b) => b.forca - a.forca);
+  const doClube = elenco(estado, j.clubeId)
+    .filter((o) => o.posicao === j.posicao)
+    .sort((a, b) => b.forca - a.forca);
   const titular = doClube[0]?.id === j.id;
   const anosContrato = Math.max(0, j.contratoAte - estado.ano);
   let fator = titular ? 1.45 : 1.15;
@@ -117,9 +123,15 @@ export function proporContratacao(
   if (!j0 || j0.clubeId === t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
   if (ehUsuario(anterior, j0.clubeId)) return { estado: anterior, ok: false, texto: 'Esse jogador é de outro técnico humano.' };
   const livre = j0.clubeId === LIVRE;
-  if (!livre && !podeTransferir(anterior)) return { estado: anterior, ok: false, texto: 'A janela de transferências está fechada. Só dá para contratar quem está sem clube.' };
+  if (!livre && !podeTransferir(anterior))
+    return {
+      estado: anterior,
+      ok: false,
+      texto: 'A janela de transferências está fechada. Só dá para contratar quem está sem clube.',
+    };
   const meu = anterior.clubes[t.clubeId]!;
-  if (elenco(anterior, t.clubeId).length >= MAX_ELENCO) return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
+  if (elenco(anterior, t.clubeId).length >= MAX_ELENCO)
+    return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
   if (valor > meu.caixa) return { estado: anterior, ok: false, texto: 'O clube não tem caixa para essa proposta.' };
 
   const pedido = precoPedido(anterior, j0);
@@ -134,7 +146,8 @@ export function proporContratacao(
     };
   }
   const quer = salarioPedido(anterior, j0, t.clubeId);
-  if (salario < quer) return { estado: anterior, ok: false, texto: `${j0.nome} só aceita assinar por ${dinheiroCurto(quer)} de salário.` };
+  if (salario < quer)
+    return { estado: anterior, ok: false, texto: `${j0.nome} só aceita assinar por ${dinheiroCurto(quer)} de salário.` };
 
   const estado = structuredClone(anterior);
   transferir(estado, estado.jogadores[jogadorId]!, t.clubeId, livre ? 0 : valor, salario, Math.max(1, Math.min(5, anos)));
@@ -154,12 +167,19 @@ export function colocarAVenda(anterior: EstadoJogo, tecnico: number, jogadorId: 
 }
 
 /** Renova o contrato: o jogador pede um salário e aceita se for pago. */
-export function renovarContrato(anterior: EstadoJogo, tecnico: number, jogadorId: string, anos: number, salario: number): Resultado {
+export function renovarContrato(
+  anterior: EstadoJogo,
+  tecnico: number,
+  jogadorId: string,
+  anos: number,
+  salario: number,
+): Resultado {
   const t = anterior.tecnicos[tecnico];
   const j0 = anterior.jogadores[jogadorId];
   if (!t || !j0 || j0.clubeId !== t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
   const quer = salarioPedido(anterior, j0, t.clubeId);
-  if (salario < quer) return { estado: anterior, ok: false, texto: `${j0.nome} quer ${dinheiroCurto(quer)} por mês para renovar.` };
+  if (salario < quer)
+    return { estado: anterior, ok: false, texto: `${j0.nome} quer ${dinheiroCurto(quer)} por mês para renovar.` };
   const estado = structuredClone(anterior);
   const j = estado.jogadores[jogadorId]!;
   j.salario = salario;
@@ -172,7 +192,8 @@ export function dispensar(anterior: EstadoJogo, tecnico: number, jogadorId: stri
   const t = anterior.tecnicos[tecnico];
   const j0 = anterior.jogadores[jogadorId];
   if (!t || !j0 || j0.clubeId !== t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
-  if (elenco(anterior, t.clubeId).length <= MIN_ELENCO) return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
+  if (elenco(anterior, t.clubeId).length <= MIN_ELENCO)
+    return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
   const estado = structuredClone(anterior);
   const j = estado.jogadores[jogadorId]!;
   estado.clubes[t.clubeId]!.caixa -= j.salario * 3;
@@ -189,9 +210,12 @@ export function responderOferta(anterior: EstadoJogo, mensagemId: number, aceita
   if (!m0?.oferta || m0.respondida) return { estado: anterior, ok: false, texto: 'Oferta indisponível.' };
   const t = anterior.tecnicos[m0.tecnico];
   const j0 = anterior.jogadores[m0.oferta.jogadorId];
-  if (!t || !j0 || j0.clubeId !== t.clubeId) return { estado: anterior, ok: false, texto: 'O jogador não está mais no seu clube.' };
-  if (m0.oferta.validaAte < anterior.rodadaAtual && anterior.ano === m0.ano) return { estado: anterior, ok: false, texto: 'A oferta expirou.' };
-  if (aceitar && elenco(anterior, t.clubeId).length <= MIN_ELENCO) return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
+  if (!t || !j0 || j0.clubeId !== t.clubeId)
+    return { estado: anterior, ok: false, texto: 'O jogador não está mais no seu clube.' };
+  if (m0.oferta.validaAte < anterior.rodadaAtual && anterior.ano === m0.ano)
+    return { estado: anterior, ok: false, texto: 'A oferta expirou.' };
+  if (aceitar && elenco(anterior, t.clubeId).length <= MIN_ELENCO)
+    return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
   const estado = structuredClone(anterior);
   const m = estado.mensagens.find((x) => x.id === mensagemId)!;
   m.respondida = aceitar ? 'aceita' : 'recusada';
@@ -259,7 +283,10 @@ export function encerrarContratos(estado: EstadoJogo, rng: Rng) {
     if (j.clubeId === LIVRE || j.contratoAte > estado.ano) continue;
     const t = estado.tecnicos.findIndex((x) => !x.demissao && x.clubeId === j.clubeId);
     if (t >= 0) {
-      enviarMensagem(estado, t, { assunto: `${j.nome} deixou o clube`, texto: `O contrato de ${j.nome} terminou e ele saiu sem custo.` });
+      enviarMensagem(estado, t, {
+        assunto: `${j.nome} deixou o clube`,
+        texto: `O contrato de ${j.nome} terminou e ele saiu sem custo.`,
+      });
       const esc = estado.escalacoes[j.clubeId];
       if (esc) esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
       j.clubeId = LIVRE;
@@ -272,4 +299,3 @@ export function encerrarContratos(estado: EstadoJogo, rng: Rng) {
     }
   }
 }
-

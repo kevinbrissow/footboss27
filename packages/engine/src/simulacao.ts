@@ -65,13 +65,7 @@ export function simularPartida(
   return { golsMandante, golsVisitante, publico, eventos };
 }
 
-function gerarGols(
-  rng: Rng,
-  qtd: number,
-  clubeId: string,
-  esc: Escalacao,
-  jogadores: Record<string, Jogador>,
-): EventoPartida[] {
+function gerarGols(rng: Rng, qtd: number, clubeId: string, esc: Escalacao, jogadores: Record<string, Jogador>): EventoPartida[] {
   const posicoes = FORMACOES[esc.formacao];
   const candidatos = esc.titulares.map((id, i) => ({ id, pos: posicoes[i] ?? 'MC' }));
   const eventos: EventoPartida[] = [];

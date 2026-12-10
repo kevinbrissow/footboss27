@@ -6,7 +6,15 @@ import { avancarObras, precoDoIngresso, revelarJuniores, temporadaDaBase } from 
 import { avancarCopa, COPA_ID, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico } from './escalacao';
-import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, gerarNomePessoa, limitar, salarioPara, valorDeMercado } from './gerador';
+import {
+  COMPOSICAO_ELENCO,
+  forcaMediaPorReputacao,
+  gerarJogador,
+  gerarNomePessoa,
+  limitar,
+  salarioPara,
+  valorDeMercado,
+} from './gerador';
 import {
   atualizarConfianca,
   CONFIANCA_INICIAL,
@@ -27,7 +35,16 @@ import {
 } from './noticias';
 import { Rng } from './rng';
 import { iniciarRodada, simularAteOFim, type RodadaAoVivo } from './partida';
-import { estatisticasZeradas, type BancoDeDados, type Escalacao, type EstadoJogo, type Estatisticas, type Jogador, type Partida, type Posicao } from './tipos';
+import {
+  estatisticasZeradas,
+  type BancoDeDados,
+  type Escalacao,
+  type EstadoJogo,
+  type Estatisticas,
+  type Jogador,
+  type Partida,
+  type Posicao,
+} from './tipos';
 
 export const VERSAO_ESTADO = 6;
 
@@ -223,10 +240,11 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
 
   // 5) Folha salarial (aprox. 4 rodadas por mês; datas só de copa não contam).
   const soCopa = ao.partidas.length > 0 && ao.partidas.every((p) => p.campeonatoId === COPA_ID);
-  if (!soCopa) for (const [clubeId, elenco] of elencos) {
-    const clube = estado.clubes[clubeId];
-    if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
-  }
+  if (!soCopa)
+    for (const [clubeId, elenco] of elencos) {
+      const clube = estado.clubes[clubeId];
+      if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
+    }
 
   // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
@@ -270,8 +288,20 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
     const tabelaBaixo = tabelas.get(baixo.id)!;
     const caem = tabelaCima.slice(-qtd);
     const sobem = tabelaBaixo.slice(0, qtd);
-    novasListas.set(cima.id, novasListas.get(cima.id)!.filter((id) => !caem.includes(id)).concat(sobem));
-    novasListas.set(baixo.id, novasListas.get(baixo.id)!.filter((id) => !sobem.includes(id)).concat(caem));
+    novasListas.set(
+      cima.id,
+      novasListas
+        .get(cima.id)!
+        .filter((id) => !caem.includes(id))
+        .concat(sobem),
+    );
+    novasListas.set(
+      baixo.id,
+      novasListas
+        .get(baixo.id)!
+        .filter((id) => !sobem.includes(id))
+        .concat(caem),
+    );
   }
   for (const c of estado.campeonatos) c.clubeIds = novasListas.get(c.id) ?? c.clubeIds;
 
@@ -293,9 +323,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
 
 function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
   estado.rodadaAtual = 1;
-  estado.partidas = estado.campeonatos.flatMap((c) =>
-    gerarCalendario(c.id, rng.embaralhar([...c.clubeIds]), !c.turnoUnico),
-  );
+  estado.partidas = estado.campeonatos.flatMap((c) => gerarCalendario(c.id, rng.embaralhar([...c.clubeIds]), !c.turnoUnico));
   // Rodadas dos campeonatos viram datas no calendário, abrindo espaço para a copa no meio de semana.
   for (const p of estado.partidas) {
     p.rodadaCamp = p.rodada;
@@ -397,7 +425,11 @@ function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
         forca: forcaMediaPorReputacao(clube?.reputacao ?? 50) - 10 + rng.normal(0, 5),
         ano: estado.ano,
         numero: j.numero,
-        nomesUsados: new Set(Object.values(estado.jogadores).filter((o) => o.clubeId === j.clubeId).map((o) => o.nome)),
+        nomesUsados: new Set(
+          Object.values(estado.jogadores)
+            .filter((o) => o.clubeId === j.clubeId)
+            .map((o) => o.nome),
+        ),
       });
       delete estado.jogadores[j.id];
       estado.jogadores[novo.id] = novo;
@@ -413,4 +445,3 @@ function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
     j.salario = Math.max(j.salario, salarioPara(j.valor));
   }
 }
-

@@ -3,23 +3,120 @@ import { sortearCaracteristicas } from './caracteristicas';
 import { estatisticasZeradas, type Jogador, type PeDominante, type Posicao } from './tipos';
 
 const PRENOMES = [
-  'Gabriel', 'Lucas', 'Matheus', 'Pedro', 'Rafael', 'Gustavo', 'Felipe', 'Bruno', 'Thiago', 'Vitor',
-  'João', 'Arthur', 'Caio', 'Diego', 'Eduardo', 'Fábio', 'Henrique', 'Igor', 'Júlio', 'Kauã',
-  'Leandro', 'Marcelo', 'Nathan', 'Otávio', 'Paulo', 'Renan', 'Samuel', 'Tiago', 'Wesley', 'Yuri',
-  'Alisson', 'Danilo', 'Everton', 'Fernando', 'Guilherme', 'Hugo', 'Ivan', 'Jefferson', 'Luan', 'Murilo',
-  'Neto', 'Rodrigo', 'Vinícius', 'William', 'André', 'Breno', 'Cauã', 'Davi', 'Enzo', 'Lorenzo',
+  'Gabriel',
+  'Lucas',
+  'Matheus',
+  'Pedro',
+  'Rafael',
+  'Gustavo',
+  'Felipe',
+  'Bruno',
+  'Thiago',
+  'Vitor',
+  'João',
+  'Arthur',
+  'Caio',
+  'Diego',
+  'Eduardo',
+  'Fábio',
+  'Henrique',
+  'Igor',
+  'Júlio',
+  'Kauã',
+  'Leandro',
+  'Marcelo',
+  'Nathan',
+  'Otávio',
+  'Paulo',
+  'Renan',
+  'Samuel',
+  'Tiago',
+  'Wesley',
+  'Yuri',
+  'Alisson',
+  'Danilo',
+  'Everton',
+  'Fernando',
+  'Guilherme',
+  'Hugo',
+  'Ivan',
+  'Jefferson',
+  'Luan',
+  'Murilo',
+  'Neto',
+  'Rodrigo',
+  'Vinícius',
+  'William',
+  'André',
+  'Breno',
+  'Cauã',
+  'Davi',
+  'Enzo',
+  'Lorenzo',
 ];
 const SOBRENOMES = [
-  'Silva', 'Santos', 'Oliveira', 'Souza', 'Lima', 'Pereira', 'Costa', 'Ferreira', 'Rodrigues', 'Almeida',
-  'Nascimento', 'Carvalho', 'Gomes', 'Martins', 'Araújo', 'Ribeiro', 'Barbosa', 'Rocha', 'Dias', 'Moreira',
-  'Cardoso', 'Teixeira', 'Correia', 'Mendes', 'Nunes', 'Freitas', 'Vieira', 'Monteiro', 'Batista', 'Pinto',
-  'Moura', 'Campos', 'Ramos', 'Lopes', 'Fonseca', 'Cavalcanti', 'Farias', 'Andrade', 'Machado', 'Xavier',
+  'Silva',
+  'Santos',
+  'Oliveira',
+  'Souza',
+  'Lima',
+  'Pereira',
+  'Costa',
+  'Ferreira',
+  'Rodrigues',
+  'Almeida',
+  'Nascimento',
+  'Carvalho',
+  'Gomes',
+  'Martins',
+  'Araújo',
+  'Ribeiro',
+  'Barbosa',
+  'Rocha',
+  'Dias',
+  'Moreira',
+  'Cardoso',
+  'Teixeira',
+  'Correia',
+  'Mendes',
+  'Nunes',
+  'Freitas',
+  'Vieira',
+  'Monteiro',
+  'Batista',
+  'Pinto',
+  'Moura',
+  'Campos',
+  'Ramos',
+  'Lopes',
+  'Fonseca',
+  'Cavalcanti',
+  'Farias',
+  'Andrade',
+  'Machado',
+  'Xavier',
 ];
 const ESTRANGEIROS: { pais: string; nomes: string[]; sobrenomes: string[] }[] = [
-  { pais: 'Argentina', nomes: ['Facundo', 'Nicolás', 'Agustín', 'Lautaro', 'Franco'], sobrenomes: ['González', 'Fernández', 'López', 'Romero', 'Acosta'] },
-  { pais: 'Uruguai', nomes: ['Matías', 'Federico', 'Rodrigo', 'Diego', 'Martín'], sobrenomes: ['Suárez', 'Pereyra', 'Cáceres', 'Olivera', 'Núñez'] },
-  { pais: 'Colômbia', nomes: ['Juan', 'Andrés', 'Jhon', 'Camilo', 'Santiago'], sobrenomes: ['Cuesta', 'Arias', 'Borja', 'Mosquera', 'Quintero'] },
-  { pais: 'Paraguai', nomes: ['Óscar', 'Gustavo', 'Ramón', 'Alejandro', 'Ángel'], sobrenomes: ['Gómez', 'Benítez', 'Romero', 'Alonso', 'Cardozo'] },
+  {
+    pais: 'Argentina',
+    nomes: ['Facundo', 'Nicolás', 'Agustín', 'Lautaro', 'Franco'],
+    sobrenomes: ['González', 'Fernández', 'López', 'Romero', 'Acosta'],
+  },
+  {
+    pais: 'Uruguai',
+    nomes: ['Matías', 'Federico', 'Rodrigo', 'Diego', 'Martín'],
+    sobrenomes: ['Suárez', 'Pereyra', 'Cáceres', 'Olivera', 'Núñez'],
+  },
+  {
+    pais: 'Colômbia',
+    nomes: ['Juan', 'Andrés', 'Jhon', 'Camilo', 'Santiago'],
+    sobrenomes: ['Cuesta', 'Arias', 'Borja', 'Mosquera', 'Quintero'],
+  },
+  {
+    pais: 'Paraguai',
+    nomes: ['Óscar', 'Gustavo', 'Ramón', 'Alejandro', 'Ángel'],
+    sobrenomes: ['Gómez', 'Benítez', 'Romero', 'Alonso', 'Cardozo'],
+  },
 ];
 
 export const SECUNDARIAS: Record<Posicao, Posicao[]> = {
@@ -88,7 +185,15 @@ export function gerarJogador(rng: Rng, p: ParamsJogador): Jogador {
   const valor = valorDeMercado(forca, p.idade);
   const secundarias = SECUNDARIAS[p.posicao].filter(() => rng.chance(0.5));
   const pe: PeDominante =
-    p.posicao === 'LE' || p.posicao === 'PD' ? (rng.chance(0.75) ? 'E' : 'D') : rng.chance(0.08) ? 'A' : rng.chance(0.25) ? 'E' : 'D';
+    p.posicao === 'LE' || p.posicao === 'PD'
+      ? rng.chance(0.75)
+        ? 'E'
+        : 'D'
+      : rng.chance(0.08)
+        ? 'A'
+        : rng.chance(0.25)
+          ? 'E'
+          : 'D';
 
   return {
     id: p.id,
@@ -116,7 +221,16 @@ export function gerarJogador(rng: Rng, p: ParamsJogador): Jogador {
 
 /** Composição padrão de elenco (27 jogadores). */
 export const COMPOSICAO_ELENCO: [Posicao, number][] = [
-  ['GOL', 3], ['LD', 2], ['LE', 2], ['ZAG', 4], ['VOL', 3], ['MC', 3], ['MEI', 3], ['PE', 2], ['PD', 2], ['ATA', 3],
+  ['GOL', 3],
+  ['LD', 2],
+  ['LE', 2],
+  ['ZAG', 4],
+  ['VOL', 3],
+  ['MC', 3],
+  ['MEI', 3],
+  ['PE', 2],
+  ['PD', 2],
+  ['ATA', 3],
 ];
 
 /** Força média de elenco esperada para uma reputação de clube. */

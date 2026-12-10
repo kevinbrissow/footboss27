@@ -40,16 +40,76 @@ export const CARACTERISTICAS: Record<Caracteristica, { nome: string; sigla: stri
 
 /** Características possíveis por posição, com peso de sorteio. */
 const POR_POSICAO: Record<Posicao, [Caracteristica, number][]> = {
-  GOL: [['reflexo', 3], ['colocacao', 3], ['penalti', 2], ['saida', 2]],
-  ZAG: [['desarme', 3], ['marcacao', 3], ['cabeceio', 3], ['velocidade', 1], ['passe', 1]],
-  LD: [['marcacao', 2], ['velocidade', 3], ['cruzamento', 3], ['desarme', 2], ['resistencia', 2]],
-  LE: [['marcacao', 2], ['velocidade', 3], ['cruzamento', 3], ['desarme', 2], ['resistencia', 2]],
-  VOL: [['desarme', 3], ['marcacao', 3], ['passe', 2], ['resistencia', 2], ['cabeceio', 1]],
-  MC: [['passe', 3], ['armacao', 2], ['resistencia', 2], ['desarme', 1], ['finalizacao', 1], ['drible', 1]],
-  MEI: [['armacao', 3], ['passe', 3], ['drible', 2], ['finalizacao', 2], ['velocidade', 1]],
-  PE: [['velocidade', 3], ['drible', 3], ['cruzamento', 2], ['finalizacao', 2], ['passe', 1]],
-  PD: [['velocidade', 3], ['drible', 3], ['cruzamento', 2], ['finalizacao', 2], ['passe', 1]],
-  ATA: [['finalizacao', 4], ['cabeceio', 3], ['velocidade', 2], ['drible', 2], ['resistencia', 1]],
+  GOL: [
+    ['reflexo', 3],
+    ['colocacao', 3],
+    ['penalti', 2],
+    ['saida', 2],
+  ],
+  ZAG: [
+    ['desarme', 3],
+    ['marcacao', 3],
+    ['cabeceio', 3],
+    ['velocidade', 1],
+    ['passe', 1],
+  ],
+  LD: [
+    ['marcacao', 2],
+    ['velocidade', 3],
+    ['cruzamento', 3],
+    ['desarme', 2],
+    ['resistencia', 2],
+  ],
+  LE: [
+    ['marcacao', 2],
+    ['velocidade', 3],
+    ['cruzamento', 3],
+    ['desarme', 2],
+    ['resistencia', 2],
+  ],
+  VOL: [
+    ['desarme', 3],
+    ['marcacao', 3],
+    ['passe', 2],
+    ['resistencia', 2],
+    ['cabeceio', 1],
+  ],
+  MC: [
+    ['passe', 3],
+    ['armacao', 2],
+    ['resistencia', 2],
+    ['desarme', 1],
+    ['finalizacao', 1],
+    ['drible', 1],
+  ],
+  MEI: [
+    ['armacao', 3],
+    ['passe', 3],
+    ['drible', 2],
+    ['finalizacao', 2],
+    ['velocidade', 1],
+  ],
+  PE: [
+    ['velocidade', 3],
+    ['drible', 3],
+    ['cruzamento', 2],
+    ['finalizacao', 2],
+    ['passe', 1],
+  ],
+  PD: [
+    ['velocidade', 3],
+    ['drible', 3],
+    ['cruzamento', 2],
+    ['finalizacao', 2],
+    ['passe', 1],
+  ],
+  ATA: [
+    ['finalizacao', 4],
+    ['cabeceio', 3],
+    ['velocidade', 2],
+    ['drible', 2],
+    ['resistencia', 1],
+  ],
 };
 
 /** Hash estável de texto (para características de quem ainda não tem). */
@@ -95,12 +155,19 @@ export function bonusCaracteristicas(j: Jogador, posicao: Posicao): number {
 
 /** Peso extra para marcar gol (finalizadores, cabeceadores, dribladores). */
 export function pesoGol(j: Jogador): number {
-  return (tem(j, 'finalizacao') ? 1.6 : 1) * (tem(j, 'cabeceio') ? 1.25 : 1) * (tem(j, 'drible') ? 1.15 : 1) * (tem(j, 'velocidade') ? 1.1 : 1);
+  return (
+    (tem(j, 'finalizacao') ? 1.6 : 1) *
+    (tem(j, 'cabeceio') ? 1.25 : 1) *
+    (tem(j, 'drible') ? 1.15 : 1) *
+    (tem(j, 'velocidade') ? 1.1 : 1)
+  );
 }
 
 /** Peso extra para dar assistência. */
 export function pesoAssistencia(j: Jogador): number {
-  return (tem(j, 'passe') ? 1.5 : 1) * (tem(j, 'armacao') ? 1.6 : 1) * (tem(j, 'cruzamento') ? 1.5 : 1) * (tem(j, 'drible') ? 1.1 : 1);
+  return (
+    (tem(j, 'passe') ? 1.5 : 1) * (tem(j, 'armacao') ? 1.6 : 1) * (tem(j, 'cruzamento') ? 1.5 : 1) * (tem(j, 'drible') ? 1.1 : 1)
+  );
 }
 
 /** Craque do jogo: aparece com estrela. */

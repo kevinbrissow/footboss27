@@ -62,7 +62,7 @@ export function AbaEstatisticas() {
         <Ranking titulo="Artilharia" estado={estado} linhas={artilharia} meuId={meuId} formato={(v) => `${v}`} />
         <Ranking titulo="Assistências" estado={estado} linhas={st.assistencias} meuId={meuId} formato={(v) => `${v}`} />
         <Ranking titulo="Melhores notas" estado={estado} linhas={st.notas} meuId={meuId} formato={(v) => v.toFixed(2)} comJogos />
-        <Ranking titulo="Cartões (vermelho = 2)" estado={estado} linhas={st.cartoes} meuId={meuId} formato={(v) => `${v}`} />
+        <Ranking titulo="Cartões" estado={estado} linhas={st.cartoes} meuId={meuId} formato={(v) => `${v}`} cartoes />
         <div className="cartao">
           <h2>Maiores goleadas</h2>
           <ul className="lista-simples">
@@ -101,6 +101,7 @@ function Ranking({
   meuId,
   formato,
   comJogos,
+  cartoes,
 }: {
   titulo: string;
   estado: EstadoJogo;
@@ -108,6 +109,7 @@ function Ranking({
   meuId: string;
   formato: (v: number) => string;
   comJogos?: boolean;
+  cartoes?: boolean;
 }) {
   return (
     <div className="cartao">
@@ -125,9 +127,18 @@ function Ranking({
                   </span>
                 </td>
                 {comJogos && <td className="suave">{l.jogos} j</td>}
-                <td>
-                  <strong>{formato(l.valor)}</strong>
-                </td>
+                {cartoes ? (
+                  <td className="cartoes-celula">
+                    <span title="Amarelos">🟨 {l.valor}</span>
+                    <span title="Vermelhos" className={l.extra ? '' : 'suave'}>
+                      🟥 {l.extra ?? 0}
+                    </span>
+                  </td>
+                ) : (
+                  <td>
+                    <strong>{formato(l.valor)}</strong>
+                  </td>
+                )}
               </tr>
             );
           })}
