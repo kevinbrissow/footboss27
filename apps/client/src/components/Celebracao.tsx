@@ -74,7 +74,7 @@ export function Celebracao({ estado }: { estado: EstadoJogo }) {
       <div className="celebracao-conteudo">
         <div className="celebracao-taca">
           <div className="taca-brilho" />
-          <Taca campeonatoId={t.campeonatoId} nivel={t.nivel} tamanho={300} />
+          <Taca campeonatoId={t.campeonatoId} nivel={t.nivel} tamanho={340} />
         </div>
 
         <div className="celebracao-texto">

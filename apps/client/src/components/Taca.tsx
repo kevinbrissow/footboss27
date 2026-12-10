@@ -3,7 +3,7 @@ import { useId } from 'react';
 /**
  * Taças dos campeonatos. Basta pôr uma foto em src/assets/tacas/<id-do-campeonato>.png
  * (ou .webp, com fundo transparente) que ela substitui o desenho — ex.: serie-a.png,
- * copa-do-brasil.png.
+ * copa-do-brasil.png, serie-b.png, serie-c.png.
  */
 const fotos = import.meta.glob<string>('../assets/tacas/*.{webp,png}', { eager: true, import: 'default' });
 const fotoDa = (campeonatoId: string) =>
@@ -21,7 +21,8 @@ const PRATA: Metal = { claro: '#ffffff', medio: '#c9d1d9', escuro: '#6b7785' };
 const BRONZE: Metal = { claro: '#ffe0c2', medio: '#d08a4c', escuro: '#7a4316' };
 
 export function Taca({ campeonatoId, nivel, tamanho = 260 }: { campeonatoId: string; nivel: number; tamanho?: number }) {
-  const foto = fotoDa(campeonatoId);
+  // Série B e C sem foto própria usam a taça do Brasileirão.
+  const foto = fotoDa(campeonatoId) ?? (nivel > 1 ? fotoDa('serie-a') : undefined);
   if (foto) return <img className="taca-foto" src={foto} alt="Taça" style={{ height: tamanho }} />;
   return nivel === 0 ? (
     <TacaCopa tamanho={tamanho} />
