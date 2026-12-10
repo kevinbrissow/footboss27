@@ -36,6 +36,8 @@ import {
  */
 
 export const MAX_SUBSTITUICOES = 5;
+/** Paradas para substituir (como no Brasileirão e na Copa do Brasil): o intervalo não conta. */
+export const MAX_PARADAS_SUBSTITUICAO = 3;
 
 export type TipoLance =
   | 'inicio'
@@ -87,6 +89,10 @@ export interface LadoAoVivo {
   sairam: string[];
   expulsos: string[];
   substituicoes: number;
+  /** Paradas já usadas para substituir (o intervalo não conta). */
+  paradasSubst?: number;
+  /** Momento (fase e minuto) da última parada usada: várias trocas no mesmo minuto contam uma vez. */
+  ultimaParada?: string;
   amarelos: Record<string, number>;
   gols: number;
   /** Controlado pelo usuário (a IA não substitui por ele). */
@@ -479,7 +485,8 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
     }
 
     // Substituições da IA no segundo tempo: tira primeiro quem está mais cansado.
-    if (!l.controlado && ao.fase === 'segundo' && [60, 70, 80].includes(minuto) && !acrescimo) {
+    // Guarda sempre uma parada para o caso de lesão.
+    if (!l.controlado && ao.fase === 'segundo' && [60, 70, 80].includes(minuto) && !acrescimo && paradasRestantes(l) > 1) {
       const candidatos = emCampo(l, estado).filter((x) => x.pos !== 'GOL');
       const energia = (x: (typeof candidatos)[number]) => ao.energia[x.j.id] ?? 100;
       // Até dois esgotados por vez; se ninguém está mal, às vezes mexe por opção.
@@ -512,8 +519,26 @@ function reservasDisponiveis(l: LadoAoVivo, estado: EstadoJogo): Jogador[] {
   );
 }
 
+/** Paradas para substituir que ainda restam ao time. */
+export const paradasRestantes = (l: LadoAoVivo) => MAX_PARADAS_SUBSTITUICAO - (l.paradasSubst ?? 0);
+
+/** O time pode substituir agora? No intervalo, ou numa parada já aberta neste minuto, é livre. */
+export function podeParar(ao: RodadaAoVivo, l: LadoAoVivo): boolean {
+  if (ao.fase === 'intervalo' || ao.fase === 'pre') return true;
+  return l.ultimaParada === `${ao.fase}-${ao.minuto}` || paradasRestantes(l) > 0;
+}
+
+/** Conta a parada (uma vez por minuto); fora do intervalo. */
+function usarParada(ao: RodadaAoVivo, l: LadoAoVivo) {
+  if (ao.fase === 'intervalo' || ao.fase === 'pre') return;
+  const agora = `${ao.fase}-${ao.minuto}`;
+  if (l.ultimaParada === agora) return;
+  l.ultimaParada = agora;
+  l.paradasSubst = (l.paradasSubst ?? 0) + 1;
+}
+
 function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, vaga: number): boolean {
-  if (l.substituicoes >= MAX_SUBSTITUICOES) return false;
+  if (l.substituicoes >= MAX_SUBSTITUICOES || !podeParar(ao, l)) return false;
   const pos = FORMACOES[l.esc.formacao][vaga]!;
   const reservas = reservasDisponiveis(l, estado);
   if (!reservas.length) return false;
@@ -524,6 +549,7 @@ function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado:
   if (saiId) l.sairam.push(saiId);
   l.esc.titulares[vaga] = entra.id;
   l.substituicoes++;
+  usarParada(ao, l);
   registrarSubstituicao(p, ao, l, estado, entra.id, saiId);
   return true;
 }
@@ -610,6 +636,12 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   if (l.substituicoes + entram.length > MAX_SUBSTITUICOES) {
     return { ok: false, erro: `Restam só ${MAX_SUBSTITUICOES - l.substituicoes} substituição(ões).` };
   }
+  if (entram.length && !podeParar(ao, l)) {
+    return {
+      ok: false,
+      erro: `Seu time já usou as ${MAX_PARADAS_SUBSTITUICAO} paradas para substituir (no intervalo é livre).`,
+    };
+  }
   const saem = [...antes].filter((id) => !ids.includes(id));
 
   // Aplica.
@@ -622,6 +654,7 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   });
   for (const id of entram.slice(saem.length)) registrarSubstituicao(p, ao, l, estado, id, '');
   l.substituicoes += entram.length;
+  if (entram.length) usarParada(ao, l);
   if (esquemaMudou || posturaMudou) {
     const partes = [
       esquemaMudou && `passa a jogar no ${nova.formacao}`,

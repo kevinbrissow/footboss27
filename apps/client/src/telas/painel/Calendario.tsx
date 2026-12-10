@@ -1,4 +1,4 @@
-import { campeonatoDo, COPA_ID, nomeDaData, type EstadoJogo } from '@footboss/engine';
+import { campeonatoDo, COPA_ID, descansoAntesDe, nomeDaData, textoDaData, type EstadoJogo } from '@footboss/engine';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -35,6 +35,8 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
           const pro = emCasa ? p.golsMandante : p.golsVisitante;
           const contra = emCasa ? p.golsVisitante : p.golsMandante;
           const r = !jogado ? null : pro! > contra! ? 'V' : pro === contra ? 'E' : 'D';
+          const descanso = descansoAntesDe(estado, meuId, p.rodada);
+          const corrido = descanso !== undefined && descanso <= 4;
           return (
             <li key={p.id} className={p.rodada === estado.rodadaAtual ? 'atual' : jogado ? 'jogado' : ''}>
               {p.campeonatoId === COPA_ID ? (
@@ -44,6 +46,12 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
               ) : (
                 <span className="cal-rodada">{p.rodadaCamp ?? p.rodada}ª</span>
               )}
+              <span
+                className={`cal-data${corrido ? ' corrido' : ''}`}
+                title={corrido ? `Só ${descanso} dias depois do jogo anterior: o time chega cansado` : undefined}
+              >
+                {textoDaData(estado, p.rodada)}
+              </span>
               <span className={`cal-mando ${emCasa ? 'casa' : 'fora'}`} title={emCasa ? 'Em casa' : 'Fora de casa'}>
                 {emCasa ? 'C' : 'F'}
               </span>

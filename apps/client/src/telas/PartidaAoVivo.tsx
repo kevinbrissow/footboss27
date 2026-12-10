@@ -4,6 +4,7 @@ import {
   campeonatoDo,
   ladoDe,
   MAX_SUBSTITUICOES,
+  MAX_PARADAS_SUBSTITUICAO,
   maximoEmCampo,
   reorganizarEmCampo,
   reservasDoLado,
@@ -542,7 +543,9 @@ function Alteracoes({
         <header className="pre-jogo-topo">
           <div>
             <small>
-              Substituições feitas: {lado.substituicoes}/{MAX_SUBSTITUICOES}
+              Substituições: {lado.substituicoes}/{MAX_SUBSTITUICOES} · Paradas: {lado.paradasSubst ?? 0}/
+              {MAX_PARADAS_SUBSTITUICAO}
+              {ao.fase === 'intervalo' && ' (o intervalo não conta)'}
               {lado.expulsos.length > 0 && ` · ${lado.expulsos.length} expulso(s)`}
             </small>
             <h2>{titulo}</h2>

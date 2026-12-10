@@ -35,6 +35,13 @@ import {
   finalizarRodada,
   gastoPorMinuto,
   recuperacaoPorRodada,
+  energiaAposDescanso,
+  diasAteAProxima,
+  diaDaData,
+  textoDaData,
+  descansoAntesDe,
+  momentoDaData,
+  MAX_PARADAS_SUBSTITUICAO,
   iniciarRodada,
   MAX_RESERVAS,
   assinarPatrocinio,
@@ -386,6 +393,54 @@ describe('partida ao vivo', () => {
     expect(lado.lesionados).toEqual([]);
   });
 
+  it('no máximo 3 paradas para substituir; várias trocas no mesmo minuto contam uma vez e o intervalo não conta', () => {
+    const ao = iniciarRodada(inicio, { usuarioIds: ['c1-0'] });
+    const lado = ladoDe(ao, 'c1-0')!;
+    const trocar = () => {
+      const reserva = reservasDoLado(ao, 'c1-0', inicio)[0]!;
+      const i = lado.esc.titulares.findIndex((id, k) => id && k > 0);
+      return alterarEscalacao(ao, inicio, 'c1-0', {
+        ...lado.esc,
+        titulares: lado.esc.titulares.map((id, k) => (k === i ? reserva.id : id)),
+      });
+    };
+    const avancar = (n: number) => {
+      for (let k = 0; k < n; k++) {
+        avancarMinuto(ao, inicio);
+        for (const x of ao.paradas) alterarEscalacao(ao, inicio, x.clubeId, ladoDe(ao, x.clubeId)!.esc);
+      }
+    };
+    avancar(10);
+    expect(trocar().ok).toBe(true);
+    expect(trocar().ok).toBe(true); // mesmo minuto: mesma parada
+    expect(lado.paradasSubst).toBe(1);
+    while (ao.fase !== 'intervalo') avancar(1);
+    expect(trocar().ok).toBe(true); // intervalo: livre
+    expect(lado.paradasSubst).toBe(1);
+    avancar(5);
+    expect(trocar().ok).toBe(true);
+    avancar(5);
+    expect(lado.paradasSubst).toBe(2);
+    // Troca de esquema sem substituição não gasta parada.
+    expect(alterarEscalacao(ao, inicio, 'c1-0', { ...lado.esc, estilo: 'ofensivo' }).ok).toBe(true);
+    expect(lado.paradasSubst).toBe(2);
+    expect(MAX_PARADAS_SUBSTITUICAO).toBe(3);
+  });
+
+  it('IA respeita as paradas e o limite de substituições', () => {
+    let e = inicio;
+    for (let r = 0; r < 4; r++) {
+      const ao = iniciarRodada(e, { usuarioIds: [] });
+      simularAteOFim(ao, e);
+      for (const p of ao.partidas)
+        for (const l of [p.mandante, p.visitante]) {
+          expect(l.substituicoes).toBeLessThanOrEqual(5);
+          expect(l.paradasSubst ?? 0).toBeLessThanOrEqual(3);
+        }
+      e = finalizarRodada(e, ao);
+    }
+  });
+
   it('para no intervalo, narra só o jogo do usuário e aceita substituições', () => {
     const ao = iniciarRodada(inicio, { usuarioIds: ['c1-0'] });
     while (ao.fase !== 'intervalo') {
@@ -622,7 +677,7 @@ describe('temporada completa', () => {
     // Termina o jogo como saiu de campo e recupera até a próxima data.
     for (const id of titulares) {
       const j = depois.jogadores[id]!;
-      expect(j.energia).toBe(Math.round(Math.min(100, ao.energia[id]! + recuperacaoPorRodada(j, e.ano))));
+      expect(j.energia).toBe(energiaAposDescanso(j, e.ano, ao.energia[id]!, diasAteAProxima(e, e.rodadaAtual)));
     }
     expect(titulares.every((id) => depois.jogadores[id]!.energia >= ao.energia[id]!)).toBe(true);
   });
@@ -958,5 +1013,41 @@ describe('temporada completa', () => {
 
   it('rejeita save de versão futura', () => {
     expect(() => desserializar(JSON.stringify({ versao: 999 }))).toThrow(/versão mais nova/);
+  });
+});
+
+describe('datas do calendário', () => {
+  const db = bancoDeTeste(20);
+  const e = novoJogo(db, { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 3 });
+
+  it('liga no domingo, copa na quarta, datas sempre em ordem', () => {
+    expect(textoDaData(e, 1).startsWith('dom ')).toBe(true);
+    let antes = 0;
+    for (let d = 1; d <= 45; d++) {
+      const dia = diaDaData(e, d);
+      expect(dia).toBeGreaterThan(antes);
+      antes = dia;
+      const semana = new Date(dia * 86_400_000).getUTCDay();
+      if (momentoDaData(e, d).tipo === 'copa') expect(semana).toBe(3);
+      else expect([0, 3]).toContain(semana);
+    }
+  });
+
+  it('quem joga no meio de semana descansa menos e recupera menos energia', () => {
+    const copa = Array.from({ length: 20 }, (_, i) => i + 1).find((d) => momentoDaData(e, d).tipo === 'copa')!;
+    expect(diasAteAProxima(e, copa - 1)).toBe(3);
+    expect(diasAteAProxima(e, copa)).toBe(4);
+    const j = { nascimento: e.ano - 27 } as any;
+    // Saiu do jogo com 70: uma semana devolve quase tudo; 3 dias não.
+    expect(energiaAposDescanso(j, e.ano, 70, 7)).toBeGreaterThanOrEqual(96);
+    expect(energiaAposDescanso(j, e.ano, 70, 3)).toBeLessThan(92);
+    expect(energiaAposDescanso(j, e.ano, 100, 3)).toBe(100);
+    // Domingo, quarta e domingo de novo: chega ao segundo domingo mais cansado do que numa semana normal.
+    const semana = energiaAposDescanso(j, e.ano, 70, 7);
+    const corrida = energiaAposDescanso(j, e.ano, energiaAposDescanso(j, e.ano, 70, 3) - 30, 4);
+    expect(corrida).toBeLessThan(semana - 5);
+    // Um clube na copa tem só 3 dias de descanso antes do jogo de quarta.
+    const jogoCopa = e.partidas.find((p) => p.rodada === copa);
+    if (jogoCopa) expect(descansoAntesDe(e, jogoCopa.mandanteId, copa)).toBe(3);
   });
 });

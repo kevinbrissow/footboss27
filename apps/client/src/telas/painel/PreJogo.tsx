@@ -2,6 +2,7 @@ import {
   campeonatoDo,
   classificacaoDe,
   nomeDaData,
+  textoDaData,
   completarEscalacao,
   elencoDo,
   escalacaoValida,
@@ -14,6 +15,7 @@ import {
 } from '@footboss/engine';
 import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AvisoDescanso } from '../../components/AvisoDescanso';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
 import { Camisa } from '../../components/Camisa';
 import { Escudo } from '../../components/Escudo';
@@ -66,7 +68,8 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
         <header className="pre-jogo-topo">
           <div>
             <small>
-              {nomeDaData(estado, estado.rodadaAtual)} · {emCasa ? 'em casa' : 'fora de casa'}
+              {nomeDaData(estado, estado.rodadaAtual)} · {textoDaData(estado, estado.rodadaAtual)} ·{' '}
+              {emCasa ? 'em casa' : 'fora de casa'}
             </small>
             <h2>
               {varios
@@ -95,6 +98,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
             <X size={20} />
           </button>
         </header>
+        <AvisoDescanso estado={estado} clubeId={meuId} data={estado.rodadaAtual} />
 
         <EditorEscalacao estado={estado} clubeId={meuId} esc={esc} onChange={setEsc} />
 

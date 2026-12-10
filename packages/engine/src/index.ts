@@ -15,6 +15,7 @@ export * from './caracteristicas';
 export * from './notas';
 export * from './mercado';
 export * from './copa';
+export * from './datas';
 export * from './clube';
 export * from './uniformes';
 export * from './financas';

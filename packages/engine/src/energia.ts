@@ -23,10 +23,23 @@ export function gastoPorMinuto(j: Jogador, ano: number, posicao: Posicao, estilo
   return base * pos * ritmo * folego;
 }
 
-/** Energia recuperada entre uma rodada e a seguinte. */
+/** Ritmo de recuperação pela idade (quanto maior, mais rápido o jogador se recupera). */
 export function recuperacaoPorRodada(j: Jogador, ano: number): number {
   const idade = idadeDe(j, ano);
   return idade <= 23 ? 40 : idade <= 29 ? 34 : idade <= 32 ? 30 : idade <= 34 ? 26 : 23;
+}
+
+/**
+ * Energia depois de `dias` de descanso, partindo de `fim` (como saiu do último
+ * jogo). Recupera uma fração do que falta a cada dia — rápido no começo,
+ * devagar perto do 100 —, e os jovens se recuperam mais depressa. Uma semana
+ * devolve quase tudo; domingo → quarta (3 dias) não: quem joga duas vezes na
+ * semana chega um pouco cansado.
+ */
+export function energiaAposDescanso(j: Jogador, ano: number, fim: number, dias: number): number {
+  const ritmo = 0.3 * (recuperacaoPorRodada(j, ano) / 34);
+  const falta = ENERGIA_CHEIA - Math.max(0, Math.min(ENERGIA_CHEIA, fim));
+  return Math.round(ENERGIA_CHEIA - falta * Math.exp(-ritmo * Math.max(0, dias)));
 }
 
 /** Quanto do rendimento sobra com essa energia (1 = sem perda). */

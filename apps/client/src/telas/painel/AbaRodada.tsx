@@ -4,6 +4,7 @@ import {
   COPA_ID,
   momentoDaData,
   nomeDaData,
+  textoDaData,
   partidasDaRodada,
   temporadaEncerrada,
   type EstadoJogo,
@@ -11,6 +12,7 @@ import {
 } from '@footboss/engine';
 import { FastForward, Play, Trophy } from 'lucide-react';
 import { useState } from 'react';
+import { AvisoDescanso } from '../../components/AvisoDescanso';
 import { Escudo } from '../../components/Escudo';
 import { NumerosDoJogo } from '../../components/NumerosDoJogo';
 import { numero } from '../../lib/formato';
@@ -71,9 +73,15 @@ export function AbaRodada() {
     <div className="aba-rodada">
       <div className="coluna">
         <div className="cartao proximo-jogo">
-          <h2>Próximo jogo · {nomeDaData(estado, estado.rodadaAtual)}</h2>
+          <h2>
+            Próximo jogo · {nomeDaData(estado, estado.rodadaAtual)}
+            <small className="data-jogo"> · {textoDaData(estado, estado.rodadaAtual)}</small>
+          </h2>
           {proxima ? (
-            <Confronto estado={estado} partida={proxima} />
+            <>
+              <Confronto estado={estado} partida={proxima} />
+              <AvisoDescanso estado={estado} clubeId={meuId} data={estado.rodadaAtual} />
+            </>
           ) : (
             <p>{ehCopa ? 'Seu clube não joga nesta data da Copa do Brasil.' : 'Seu clube folga nesta rodada.'}</p>
           )}

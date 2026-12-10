@@ -2,7 +2,8 @@ import { mensagensDaRodada, suspensaoDaExpulsao } from './vestiario';
 import { financasDaData, premiacaoDosCampeonatos } from './financas';
 import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
 import { devolverEmprestados, encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
-import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
+import { ENERGIA_CHEIA, energiaAposDescanso } from './energia';
+import { diasAteAProxima } from './datas';
 import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
 import { avancarObras, revelarJuniores, temporadaDaBase } from './clube';
@@ -240,12 +241,14 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   // 4) Quem estava fora cumpriu mais uma rodada; depois aplica as novas punições.
   // Suspensão só é cumprida por quem tinha jogo na data (o clube jogou e ele ficou de fora).
   const jogaram = new Set(ao.partidas.flatMap((p) => [p.mandante.clubeId, p.visitante.clubeId]));
+  const descanso = diasAteAProxima(estado, estado.rodadaAtual);
   for (const j of Object.values(estado.jogadores)) {
     if (j.suspensao > 0 && jogaram.has(j.clubeId)) j.suspensao--;
     if (j.lesao > 0) j.lesao--;
-    // Energia: termina o jogo como saiu de campo e recupera até a próxima rodada.
+    // Energia: termina o jogo como saiu de campo e recupera nos dias até a próxima data
+    // (domingo → quarta são só 3 dias: quem joga duas vezes na semana chega cansado).
     const fim = ao.energia[j.id] ?? j.energia ?? ENERGIA_CHEIA;
-    j.energia = Math.round(Math.min(ENERGIA_CHEIA, fim + recuperacaoPorRodada(j, estado.ano)));
+    j.energia = energiaAposDescanso(j, estado.ano, fim, descanso);
   }
   for (const pu of punicoes) {
     const j = estado.jogadores[pu.jogadorId]!;
