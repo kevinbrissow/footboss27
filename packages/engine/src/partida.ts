@@ -1,3 +1,4 @@
+import { camisaContra, uniformesDo } from './uniformes';
 import {
   disponivel,
   encaixar,
@@ -176,11 +177,21 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
     const mandante = estado.clubes[p.mandanteId]!;
     const ocupacao = Math.min(1, Math.max(0.05, ocupacaoEsperada(mandante) + rng.normal(0, 0.08)));
     const narrar = controlados.has(p.mandanteId) || controlados.has(p.visitanteId);
+    const ladoM = lado(p.mandanteId);
+    const ladoV = lado(p.visitanteId);
+    // Visitante da IA escolhe a camisa que não se confunde com a do mandante.
+    if (!humanos.has(p.visitanteId)) {
+      const camisa = camisaContra(
+        estado.clubes[p.visitanteId]!,
+        uniformesDo(mandante)[ladoM.esc.camisa ?? 0] ?? uniformesDo(mandante)[0],
+      );
+      ladoV.esc.camisa = ladoV.escInicial.camisa = camisa;
+    }
     partidas.push({
       partidaId: p.id,
       campeonatoId: p.campeonatoId,
-      mandante: lado(p.mandanteId),
-      visitante: lado(p.visitanteId),
+      mandante: ladoM,
+      visitante: ladoV,
       publico: Math.round(mandante.capacidade * ocupacao),
       eventos: [],
       lances: [],
@@ -486,7 +497,10 @@ function retirar(l: LadoAoVivo, jogadorId: string, expulso: boolean) {
 
 function reservasDisponiveis(l: LadoAoVivo, estado: EstadoJogo): Jogador[] {
   const fora = new Set([...l.esc.titulares, ...l.sairam]);
-  return Object.values(estado.jogadores).filter((j) => j.clubeId === l.clubeId && disponivel(j) && !fora.has(j.id));
+  const banco = l.escInicial.reservas && new Set(l.escInicial.reservas);
+  return Object.values(estado.jogadores).filter(
+    (j) => j.clubeId === l.clubeId && disponivel(j) && !fora.has(j.id) && (!banco || banco.has(j.id)),
+  );
 }
 
 function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, vaga: number): boolean {
@@ -580,6 +594,8 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
     if (!j || j.clubeId !== clubeId) return { ok: false, erro: 'Jogador de outro clube.' };
     if (saidos.has(id)) return { ok: false, erro: `${j.nome} já saiu do jogo e não pode voltar.` };
     if (!antes.has(id) && !disponivel(j)) return { ok: false, erro: `${j.nome} não está disponível.` };
+    if (!antes.has(id) && l.escInicial.reservas && !l.escInicial.reservas.includes(id))
+      return { ok: false, erro: `${j.nome} não está no banco de reservas.` };
   }
   const entram = ids.filter((id) => !antes.has(id));
   if (l.substituicoes + entram.length > MAX_SUBSTITUICOES) {
@@ -590,7 +606,7 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   // Aplica.
   const esquemaMudou = nova.formacao !== l.esc.formacao;
   const posturaMudou = (nova.estilo ?? 'equilibrado') !== (l.esc.estilo ?? 'equilibrado');
-  l.esc = { formacao: nova.formacao, estilo: nova.estilo, titulares: [...nova.titulares] };
+  l.esc = { ...l.esc, formacao: nova.formacao, estilo: nova.estilo, titulares: [...nova.titulares] };
   saem.forEach((id, k) => {
     l.sairam.push(id);
     if (entram[k]) registrarSubstituicao(p, ao, l, estado, entram[k]!, id);

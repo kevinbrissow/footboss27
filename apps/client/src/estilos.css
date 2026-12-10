@@ -613,7 +613,11 @@ html, body, #root { height: 100%; overflow: hidden; }
 .aba-estatisticas .resumo-numeros { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 .aba-estatisticas .numero-resumo { padding: 6px 10px; }
 .aba-estatisticas .numero-resumo strong { font-size: 1.25rem; }
-.aba-estatisticas > .grade-3 { flex: 1 1 0; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aba-estatisticas > .grade-estatisticas {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.aba-estatisticas > .grade-estatisticas > :last-child { grid-column: span 2; }
+.aba-estatisticas > .grade-estatisticas { flex: 1 1 0; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 1100px) { .aba-estatisticas .resumo-numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* Copa */
@@ -624,7 +628,7 @@ html, body, #root { height: 100%; overflow: hidden; }
 .estadio-cartao { display: flex; flex-direction: column; overflow: hidden !important; }
 .estadio-cartao h2 small { font-family: system-ui, sans-serif; font-size: 0.85rem; }
 .estadio-corpo { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
-.estadio-desenho { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.estadio-desenho { min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: #17231b; }
 .estadio-ilustrado { width: 100%; height: 100%; border-radius: 8px; }
 .estadio-controles { min-height: 0; overflow: auto; padding-right: 4px; }
 .estadio-controles h3 { margin-top: 12px; }
@@ -692,7 +696,6 @@ html, body, #root { height: 100%; overflow: hidden; }
   .vaga .info-vaga { font-size: clamp(0.52rem, 1.5cqh, 0.8rem); }
 }
 .noticias, .calendario, .lista-mensagens, .narracao { align-content: start; }
-.cartoes-celula { white-space: nowrap; font-family: var(--numeros); font-weight: 700; } .cartoes-celula span { display: inline-block; min-width: 44px; text-align: right; } .cartoes-celula .suave { opacity: 0.45; }
 .simular { display: flex; align-items: stretch; }
 .simular select {
   font: inherit; font-size: 1rem; padding: 0 8px; border-radius: 8px 0 0 8px; border: 1px solid rgba(255, 255, 255, 0.2);
@@ -703,3 +706,50 @@ html, body, #root { height: 100%; overflow: hidden; }
 .classificacao-copa { display: flex; flex-direction: column; gap: 8px; }
 .classificacao-copa > nav { flex: none; }
 .classificacao-copa > .aba-copa, .classificacao-copa > .cartao { flex: 1 1 0; min-height: 0; }
+/* Banco de reservas e fora do jogo */
+.reservas h3.zona-lista { border: 1px dashed transparent; border-radius: 6px; padding: 2px 6px; margin: 0 0 4px; font-size: 1.1rem; }
+.reservas h3.zona-lista.alvo { border-color: #facc15; background: rgba(250, 204, 21, 0.12); }
+.reservas h3.zona-lista + ul { margin-bottom: 8px; }
+.reservas ul.lista-banco { flex: 0 0 auto; max-height: none; overflow: visible; }
+.reservas ul.lista-fora { flex: 1 1 0; min-height: 60px; }
+.reserva.nao-relacionado { opacity: 0.7; }
+.reserva.nao-relacionado .nome { color: var(--texto-suave); }
+.vaga-banco { border: 1px dashed var(--borda); border-radius: 6px; padding: 3px 8px; font-size: 0.8rem; color: var(--texto-suave); }
+.mini-botao {
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--borda); background: rgba(255, 255, 255, 0.08);
+  color: inherit; font-weight: 700; line-height: 1; cursor: pointer; flex: none; padding: 0;
+}
+.mini-botao:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+.mini-botao:disabled { opacity: 0.3; cursor: not-allowed; }
+.lista-banco .reserva { padding-top: 2px; padding-bottom: 2px; }
+.escolha-camisa { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--borda); }
+.escolha-camisa button {
+  display: grid; place-items: center; padding: 2px 4px; border-radius: 7px; border: 2px solid transparent; background: none; cursor: pointer;
+}
+.escolha-camisa button:hover { background: rgba(255, 255, 255, 0.08); }
+.escolha-camisa button.ativo { border-color: #22c55e; background: rgba(34, 197, 94, 0.15); }
+.escudo-e-camisa { display: flex; align-items: center; gap: 6px; }
+/* Camisas da temporada */
+.aba-clube > .coluna { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.aba-clube > .coluna > .camisas-cartao { flex: 0 0 auto; }
+.aba-clube > .coluna > .cartao:last-child { flex: 1 1 0; min-height: 0; overflow: auto; }
+.camisas-cartao { display: grid; gap: 8px; }
+.camisas-cartao h2 { margin: 0; }
+.camisas-vitrine { display: flex; justify-content: center; gap: 10px; }
+.camisa-vitrine {
+  display: grid; justify-items: center; gap: 2px; padding: 4px 10px; border-radius: 10px; border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.04); color: inherit; cursor: pointer;
+}
+.camisa-vitrine:disabled { cursor: default; }
+.camisa-vitrine.ativa { border-color: #22c55e; background: rgba(34, 197, 94, 0.12); }
+.camisa-vitrine small { font-size: 0.75rem; color: var(--texto-suave); }
+.camisa-editor { display: grid; gap: 6px; }
+.padroes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.padroes button { padding: 2px 4px; border-radius: 6px; border: 2px solid transparent; background: rgba(0, 0, 0, 0.25); cursor: pointer; }
+.padroes button.ativo { border-color: #22c55e; }
+.linha-cor { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.linha-cor small { width: 86px; font-size: 0.8rem; color: var(--texto-suave); }
+.linha-cor input[type='color'] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--borda); border-radius: 4px; background: none; cursor: pointer; }
+.amostra { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); cursor: pointer; padding: 0; }
+.amostra.ativa { outline: 2px solid #22c55e; outline-offset: 1px; }
+.acoes-camisa { display: flex; gap: 8px; justify-content: flex-end; }

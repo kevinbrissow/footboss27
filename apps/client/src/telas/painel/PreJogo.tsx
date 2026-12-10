@@ -8,10 +8,14 @@ import {
   forcaDoTime,
   type EstadoJogo,
   type Partida,
+  camisaContra,
+  coresParecidas,
+  uniformesDo,
 } from '@footboss/engine';
 import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EditorEscalacao } from '../../components/EditorEscalacao';
+import { Camisa } from '../../components/Camisa';
 import { Escudo } from '../../components/Escudo';
 import { useJogo, useTecnico } from '../../store/jogo';
 
@@ -43,6 +47,11 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
   const tabela = campAdv ? classificacaoDe(estado, campAdv.id) : [];
   const posAdv = tabela.findIndex((l) => l.clubeId === advId) + 1;
   const emCasa = partida?.mandanteId === meuId;
+  const meuUniforme = uniformesDo(estado.clubes[meuId]!)[esc.camisa ?? 0]!;
+  // O adversário em casa usa a 1ª camisa; fora, a que não se confunde com a sua.
+  const camisaAdv = !adv ? 0 : emCasa ? camisaContra(adv, meuUniforme) : 0;
+  const advUniforme = adv ? uniformesDo(adv)[camisaAdv]! : undefined;
+  const confunde = !!advUniforme && coresParecidas(meuUniforme.cor1, advUniforme.cor1);
   const classico = !!advId && (estado.clubes[meuId]?.rivais?.includes(advId) ?? false);
 
   const jogar = () => {
@@ -67,6 +76,7 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
           {adv && (
             <div className="adversario">
               <Escudo clube={adv} tamanho={48} />
+              <Camisa clube={adv} indice={camisaAdv} tamanho={40} />
               <div>
                 <strong>
                   {adv.nome} {classico && <span className="tag-classico">CLÁSSICO</span>}
@@ -89,6 +99,9 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
 
         <footer className="acoes">
           {!valida && <span className="aviso">Complete os 11 titulares com jogadores disponíveis.</span>}
+          {valida && confunde && (
+            <span className="aviso">A camisa escolhida se confunde com a do {adv?.nome}: que tal usar outra?</span>
+          )}
           <button className="botao" onClick={onFechar}>
             Cancelar
           </button>

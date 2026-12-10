@@ -181,8 +181,6 @@ export interface LinhaRanking {
   jogadorId: string;
   clubeId: string;
   valor: number;
-  /** Cartões: vermelhos (o valor são os amarelos). */
-  extra?: number;
   jogos: number;
 }
 
@@ -198,7 +196,8 @@ export interface EstatisticasCampeonato {
   goleadas: Partida[];
   assistencias: LinhaRanking[];
   notas: LinhaRanking[];
-  cartoes: LinhaRanking[];
+  amarelos: LinhaRanking[];
+  vermelhos: LinhaRanking[];
 }
 
 /** Números de um campeonato (ou da copa) na temporada atual. */
@@ -269,12 +268,8 @@ export function estatisticasDoCampeonato(estado: EstadoJogo, campeonatoId: strin
       (r) => r.somaNotas / r.jogos,
       (r) => r.jogos >= minimoJogos,
     ),
-    // Mais punidos: vermelho pesa como três amarelos na ordem; os dois números aparecem separados.
-    cartoes: lista
-      .filter((r) => r.amarelos + r.vermelhos > 0)
-      .sort((a, b) => b.vermelhos * 3 + b.amarelos - (a.vermelhos * 3 + a.amarelos))
-      .slice(0, limite)
-      .map((r) => ({ jogadorId: r.jogadorId, clubeId: r.clubeId, valor: r.amarelos, extra: r.vermelhos, jogos: r.jogos })),
+    amarelos: ranking((r) => r.amarelos),
+    vermelhos: ranking((r) => r.vermelhos),
   };
 }
 

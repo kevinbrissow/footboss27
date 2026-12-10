@@ -58,11 +58,10 @@ export function AbaEstatisticas() {
         </div>
       </div>
 
-      <div className="grade-3">
+      <div className="grade-estatisticas">
         <Ranking titulo="Artilharia" estado={estado} linhas={artilharia} meuId={meuId} formato={(v) => `${v}`} />
         <Ranking titulo="Assistências" estado={estado} linhas={st.assistencias} meuId={meuId} formato={(v) => `${v}`} />
         <Ranking titulo="Melhores notas" estado={estado} linhas={st.notas} meuId={meuId} formato={(v) => v.toFixed(2)} comJogos />
-        <Ranking titulo="Cartões" estado={estado} linhas={st.cartoes} meuId={meuId} formato={(v) => `${v}`} cartoes />
         <div className="cartao">
           <h2>Maiores goleadas</h2>
           <ul className="lista-simples">
@@ -72,6 +71,8 @@ export function AbaEstatisticas() {
             {st.goleadas.length === 0 && <li className="vazio">Nenhum jogo ainda.</li>}
           </ul>
         </div>
+        <Ranking titulo="🟨 Cartões amarelos" estado={estado} linhas={st.amarelos} meuId={meuId} formato={(v) => `${v}`} />
+        <Ranking titulo="🟥 Cartões vermelhos" estado={estado} linhas={st.vermelhos} meuId={meuId} formato={(v) => `${v}`} />
         <Historico estado={estado} campId={campId} />
       </div>
     </div>
@@ -101,7 +102,6 @@ function Ranking({
   meuId,
   formato,
   comJogos,
-  cartoes,
 }: {
   titulo: string;
   estado: EstadoJogo;
@@ -109,7 +109,6 @@ function Ranking({
   meuId: string;
   formato: (v: number) => string;
   comJogos?: boolean;
-  cartoes?: boolean;
 }) {
   return (
     <div className="cartao">
@@ -127,18 +126,9 @@ function Ranking({
                   </span>
                 </td>
                 {comJogos && <td className="suave">{l.jogos} j</td>}
-                {cartoes ? (
-                  <td className="cartoes-celula">
-                    <span title="Amarelos">🟨 {l.valor}</span>
-                    <span title="Vermelhos" className={l.extra ? '' : 'suave'}>
-                      🟥 {l.extra ?? 0}
-                    </span>
-                  </td>
-                ) : (
-                  <td>
-                    <strong>{formato(l.valor)}</strong>
-                  </td>
-                )}
+                <td>
+                  <strong>{formato(l.valor)}</strong>
+                </td>
               </tr>
             );
           })}

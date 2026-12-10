@@ -17,6 +17,7 @@ import {
   Swords,
   CalendarDays,
   UserRoundPlus,
+  Shirt,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -38,6 +39,7 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   copa: Swords,
   temporada: CalendarDays,
   'novo-tecnico': UserRoundPlus,
+  uniforme: Shirt,
 };
 
 const FILTROS = {

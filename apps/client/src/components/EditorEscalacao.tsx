@@ -5,6 +5,9 @@ import {
   ESTILOS,
   escalarAutomatico,
   FORMACOES,
+  MAX_RESERVAS,
+  montarBanco,
+  NOME_CAMISA,
   fatorPosicao,
   forcaDoTime,
   nivelEnergia,
@@ -90,7 +93,7 @@ const COORDENADAS: Record<Formacao, [number, number][]> = {
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
 
-type Origem = { tipo: 'vaga'; i: number } | { tipo: 'reserva'; id: string };
+type Origem = { tipo: 'vaga'; i: number } | { tipo: 'reserva'; id: string } | { tipo: 'zona'; zona: 'banco' | 'fora' };
 interface Arrasto {
   origem: Origem;
   x0: number;
@@ -160,7 +163,15 @@ export function EditorEscalacao({
   const posicoes = FORMACOES[esc.formacao];
   const coords = COORDENADAS[esc.formacao];
   const titulares = new Set(esc.titulares);
-  const reservas = partida ? partida.reservas.filter((j) => !titulares.has(j.id)) : elenco.filter((j) => !titulares.has(j.id));
+  // Banco: só quem está nele vai para o jogo; o resto do elenco fica fora da partida.
+  const banco = partida
+    ? partida.reservas.map((j) => j.id)
+    : (esc.reservas ?? montarBanco(elenco, esc.titulares)).filter((id) => !titulares.has(id));
+  const noBanco = new Set(banco);
+  const reservas = partida
+    ? partida.reservas.filter((j) => !titulares.has(j.id))
+    : banco.map((id) => estado.jogadores[id]).filter((j): j is Jogador => !!j);
+  const foraDoJogo = partida ? [] : elenco.filter((j) => !titulares.has(j.id) && !noBanco.has(j.id));
   const emCampo = esc.titulares.filter(Boolean).length;
   const entraram = partida ? esc.titulares.filter((id) => id && !partida.emCampoAntes.has(id)).length : 0;
   const forca = forcaDoTime(esc, estado.jogadores, partida?.energia);
@@ -176,37 +187,75 @@ export function EditorEscalacao({
 
   const trocar = (a: Origem, b: Origem) => {
     const nova = [...esc.titulares];
+    let bancoNovo = [...banco];
+    const salvar = () => onChange(partida ? { ...esc, titulares: nova } : { ...esc, titulares: nova, reservas: bancoNovo });
+    // Soltar numa área da lista: entra no banco (se couber) ou sai dele.
+    const zona = a.tipo === 'zona' ? a : b.tipo === 'zona' ? b : null;
+    if (zona) {
+      if (partida) return;
+      const outro = (zona === a ? b : a) as Exclude<Origem, { tipo: 'zona' }>;
+      // O time precisa de 11: para tirar um titular, troque-o por alguém da lista.
+      if (outro.tipo === 'vaga') return;
+      const id = outro.id;
+      if (zona.zona === 'banco') {
+        if (noBanco.has(id) || bancoNovo.length >= MAX_RESERVAS) return;
+        bancoNovo.push(id);
+      } else bancoNovo = bancoNovo.filter((x) => x !== id);
+      return salvar();
+    }
     if (a.tipo === 'vaga' && b.tipo === 'vaga') {
       if (a.i === b.i) return;
       [nova[a.i], nova[b.i]] = [nova[b.i]!, nova[a.i]!];
+    } else if (a.tipo === 'reserva' && b.tipo === 'reserva') {
+      // Troca entre banco e fora do jogo.
+      if (partida || noBanco.has(a.id) === noBanco.has(b.id)) return;
+      const [sai, entra] = noBanco.has(a.id) ? [a.id, b.id] : [b.id, a.id];
+      bancoNovo = bancoNovo.map((x) => (x === sai ? entra : x));
     } else {
-      if (a.tipo === b.tipo) return;
       const vaga = a.tipo === 'vaga' ? a.i : (b as { i: number }).i;
       const entra = a.tipo === 'reserva' ? a.id : (b as { id: string }).id;
       // Com expulsos, não dá para pôr alguém numa vaga vazia além do limite.
       if (partida && !nova[vaga] && emCampo >= partida.maxEmCampo) return;
+      const sai = nova[vaga];
       nova[vaga] = entra;
+      // Quem sai do time ocupa o lugar de quem entrou, no banco.
+      if (noBanco.has(entra))
+        bancoNovo = sai ? bancoNovo.map((x) => (x === entra ? sai : x)) : bancoNovo.filter((x) => x !== entra);
     }
-    onChange({ ...esc, titulares: nova });
+    salvar();
   };
 
+  /** Botão +/− da lista: põe no banco ou tira dele. */
+  const alternarBanco = (id: string) =>
+    trocar({ tipo: 'reserva', id }, { tipo: 'zona', zona: noBanco.has(id) ? 'fora' : 'banco' });
+
   const iguais = (a: Origem | null, b: Origem | null) =>
-    !!a && !!b && a.tipo === b.tipo && (a.tipo === 'vaga' ? a.i === (b as typeof a).i : a.id === (b as typeof a).id);
+    !!a &&
+    !!b &&
+    a.tipo === b.tipo &&
+    (a.tipo === 'vaga'
+      ? a.i === (b as typeof a).i
+      : a.tipo === 'reserva'
+        ? a.id === (b as typeof a).id
+        : a.zona === (b as typeof a).zona);
 
   /** Clique (sem arrastar): seleciona e, no segundo clique, troca. */
   const clicar = (o: Origem) => {
     if (!selecionado) return setSelecionado(o);
     if (iguais(selecionado, o)) return setSelecionado(null);
-    if (selecionado.tipo === 'reserva' && o.tipo === 'reserva') return setSelecionado(o);
+    if (o.tipo === 'zona') return;
+    if (selecionado.tipo === 'reserva' && o.tipo === 'reserva' && (partida || noBanco.has(selecionado.id) === noBanco.has(o.id)))
+      return setSelecionado(o);
     trocar(selecionado, o);
     setSelecionado(null);
   };
 
   const alvoEm = (x: number, y: number): Origem | null => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-vaga],[data-reserva]');
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-vaga],[data-reserva],[data-zona]');
     if (!el) return null;
     if (el.dataset.vaga !== undefined) return { tipo: 'vaga', i: Number(el.dataset.vaga) };
-    return { tipo: 'reserva', id: el.dataset.reserva! };
+    if (el.dataset.reserva !== undefined) return { tipo: 'reserva', id: el.dataset.reserva };
+    return { tipo: 'zona', zona: el.dataset.zona as 'banco' | 'fora' };
   };
 
   const iniciar = (o: Origem) => (ev: ReactPointerEvent) => {
@@ -249,10 +298,46 @@ export function EditorEscalacao({
     window.addEventListener('pointercancel', soltar);
   };
 
-  const jogadorDe = (o: Origem) => estado.jogadores[o.tipo === 'vaga' ? (esc.titulares[o.i] ?? '') : o.id];
+  const jogadorDe = (o: Origem) =>
+    estado.jogadores[o.tipo === 'vaga' ? (esc.titulares[o.i] ?? '') : o.tipo === 'reserva' ? o.id : ''];
   const fantasma = arrasto?.ativo ? jogadorDe(arrasto.origem) : undefined;
   const marcado = (o: Origem) =>
     `${iguais(selecionado, o) ? ' selecionado' : ''}${iguais(alvo, o) ? ' alvo' : ''}${arrasto?.ativo && iguais(arrasto.origem, o) ? ' origem' : ''}`;
+
+  const linhaReserva = (j: Jogador) => {
+    const o: Origem = { tipo: 'reserva', id: j.id };
+    const relacionado = partida || noBanco.has(j.id);
+    return (
+      <li
+        key={j.id}
+        data-reserva={j.id}
+        className={`reserva${marcado(o)}${!disponivel(j) ? ' fora' : ''}${relacionado ? '' : ' nao-relacionado'}`}
+        onPointerDown={disponivel(j) ? iniciar(o) : undefined}
+        onPointerEnter={() => setFoco(j.id)}
+        title={!disponivel(j) ? (j.lesao > 0 ? `Lesionado (${j.lesao} rodada(s))` : 'Suspenso') : 'Arraste para uma posição'}
+      >
+        <span className="pos">{j.posicao}</span>
+        <span className="nome">{j.nome}</span>
+        <span className="siglas">{j.caracteristicas?.map((c) => CARACTERISTICAS[c].sigla).join(' ')}</span>
+        {partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
+        {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
+        {j.suspensao > 0 && <span className="situacao">🟥</span>}
+        <BarraEnergia valor={energiaDe(j)} comNumero />
+        <strong>{j.forca}</strong>
+        {!partida && disponivel(j) && (
+          <button
+            className="mini-botao"
+            title={relacionado ? 'Tirar do banco' : 'Pôr no banco'}
+            disabled={!relacionado && banco.length >= MAX_RESERVAS}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => alternarBanco(j.id)}
+          >
+            {relacionado ? '−' : '+'}
+          </button>
+        )}
+      </li>
+    );
+  };
 
   const trocarFormacao = (formacao: Formacao) =>
     onChange(partida ? { ...partida.reorganizar(formacao), estilo } : { ...escalarAutomatico(elenco, formacao), estilo });
@@ -278,6 +363,22 @@ export function EditorEscalacao({
             </button>
           ))}
         </div>
+        {!partida && (
+          <div className="escolha-camisa" role="radiogroup" aria-label="Camisa do jogo">
+            {NOME_CAMISA.map((nome, i) => (
+              <button
+                key={i}
+                role="radio"
+                aria-checked={(esc.camisa ?? 0) === i}
+                className={(esc.camisa ?? 0) === i ? 'ativo' : ''}
+                title={`Jogar com a ${nome}`}
+                onClick={() => onChange({ ...esc, camisa: i })}
+              >
+                <Camisa clube={clube} indice={i} tamanho={30} />
+              </button>
+            ))}
+          </div>
+        )}
         {partida ? (
           <span className={`contador-subs${entraram > partida.substituicoesRestantes ? ' excedeu' : ''}`}>
             Substituições: {Math.max(0, partida.substituicoesRestantes - entraram)} restantes
@@ -322,7 +423,12 @@ export function EditorEscalacao({
                 }
               >
                 <span className={`camisa-vaga ${j ? classeEncaixe(j, pos) : 'vazia'}`}>
-                  <Camisa clube={clube} goleiro={pos === 'GOL'} numero={j ? Math.round(rendimento(j, pos)) : '?'} />
+                  <Camisa
+                    clube={clube}
+                    indice={esc.camisa ?? 0}
+                    goleiro={pos === 'GOL'}
+                    numero={j ? Math.round(rendimento(j, pos)) : '?'}
+                  />
                 </span>
                 {j && partida?.lesionados.includes(j.id) && (
                   <span className="cruz-lesao" title="Lesionado: troque por um reserva">
@@ -345,40 +451,32 @@ export function EditorEscalacao({
         </div>
 
         <div className="reservas">
-          <h3>{partida ? `Banco (${reservas.length})` : `Reservas (${reservas.length})`}</h3>
-          <ul>
-            {reservas.map((j) => {
-              const o: Origem = { tipo: 'reserva', id: j.id };
-              return (
-                <li
-                  key={j.id}
-                  data-reserva={j.id}
-                  className={`reserva${marcado(o)}${!disponivel(j) ? ' fora' : ''}`}
-                  onPointerDown={disponivel(j) ? iniciar(o) : undefined}
-                  onPointerEnter={() => setFoco(j.id)}
-                  title={
-                    !disponivel(j) ? (j.lesao > 0 ? `Lesionado (${j.lesao} rodada(s))` : 'Suspenso') : 'Arraste para uma posição'
-                  }
-                >
-                  <span className="pos">{j.posicao}</span>
-                  <span className="nome">{j.nome}</span>
-                  <span className="siglas">{j.caracteristicas?.map((c) => CARACTERISTICAS[c].sigla).join(' ')}</span>
-                  {partida?.marcas[j.id] && <span className="marcas-jogo">{partida.marcas[j.id]}</span>}
-                  {j.lesao > 0 && <span className="situacao">✚{j.lesao}</span>}
-                  {j.suspensao > 0 && <span className="situacao">🟥</span>}
-                  <BarraEnergia valor={energiaDe(j)} comNumero />
-                  <strong>{j.forca}</strong>
-                </li>
-              );
-            })}
+          <h3 data-zona="banco" className={`zona-lista${iguais(alvo, { tipo: 'zona', zona: 'banco' }) ? ' alvo' : ''}`}>
+            {partida ? `Banco (${reservas.length})` : `Banco de reservas (${reservas.length}/${MAX_RESERVAS})`}
+          </h3>
+          <ul data-zona="banco" className="lista-banco">
+            {reservas.map((j) => linhaReserva(j))}
+            {!partida && reservas.length < MAX_RESERVAS && (
+              <li className="vaga-banco">Vaga no banco: arraste ou use + na lista abaixo</li>
+            )}
           </ul>
+          {!partida && (
+            <>
+              <h3 data-zona="fora" className={`zona-lista${iguais(alvo, { tipo: 'zona', zona: 'fora' }) ? ' alvo' : ''}`}>
+                Fora do jogo ({foraDoJogo.length})
+              </h3>
+              <ul data-zona="fora" className="lista-fora">
+                {foraDoJogo.map((j) => linhaReserva(j))}
+              </ul>
+            </>
+          )}
           <FichaRapida estado={estado} jogador={estado.jogadores[foco ?? ''] ?? null} energia={(j) => energiaDe(j)} />
         </div>
       </div>
       <p className="dica">
         {selecionado
           ? 'Agora toque na posição ou no jogador para trocar.'
-          : 'Arraste os jogadores entre o campo e a lista. O número é o rendimento na posição: verde encaixa bem, amarelo é improviso, vermelho é fora de posição.'}
+          : `Arraste entre campo, banco e lista: só os ${MAX_RESERVAS} do banco podem entrar no jogo. Número = rendimento na posição (verde encaixa, amarelo improviso, vermelho fora de posição).`}
       </p>
 
       {fantasma && arrasto && (

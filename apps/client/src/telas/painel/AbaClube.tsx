@@ -12,9 +12,18 @@ import {
   precoDoIngresso,
   precoPadrao,
   promoverJunior,
+  lancarUniformes,
+  NOME_CAMISA,
+  PADROES,
+  podeLancarUniformes,
+  uniformesDo,
+  uniformesPadrao,
+  type PadraoCamisa,
+  type Uniforme,
 } from '@footboss/engine';
-import { Building2, GraduationCap } from 'lucide-react';
+import { Building2, GraduationCap, Shirt } from 'lucide-react';
 import { useState } from 'react';
+import { Camisa } from '../../components/Camisa';
 import { EstadioIlustrado } from '../../components/EstadioIlustrado';
 import { dinheiro, numero } from '../../lib/formato';
 import { useJogo, useTecnico } from '../../store/jogo';
@@ -26,7 +35,10 @@ export function AbaClube() {
   return (
     <div className="aba-clube">
       <Estadio />
-      <Juniores />
+      <div className="coluna">
+        <Camisas />
+        <Juniores />
+      </div>
     </div>
   );
 }
@@ -141,6 +153,104 @@ function Estadio() {
           </ul>
         </div>
       </div>
+    </div>
+  );
+}
+
+const CORES_RAPIDAS = [
+  '#ffffff',
+  '#111827',
+  '#dc2626',
+  '#16a34a',
+  '#1d4ed8',
+  '#facc15',
+  '#f97316',
+  '#7c3aed',
+  '#0ea5e9',
+  '#7f1d1d',
+  '#9ca3af',
+];
+
+/** Camisas da temporada: no início de cada temporada o técnico cria a 1ª, a 2ª e a 3ª. */
+function Camisas() {
+  const estado = useJogo((s) => s.estado)!;
+  const { executar } = useJogo();
+  const { clubeId } = useTecnico();
+  const clube = estado.clubes[clubeId]!;
+  const pode = podeLancarUniformes(estado, clubeId);
+  const [rascunho, setRascunho] = useState<[Uniforme, Uniforme, Uniforme]>(() => structuredClone(uniformesDo(clube)));
+  const [aberta, setAberta] = useState(0);
+  const [aviso, setAviso] = useState('');
+  const mostradas = pode ? rascunho : uniformesDo(clube);
+  const u = rascunho[aberta]!;
+
+  const mudar = (parte: Partial<Uniforme>) =>
+    setRascunho((r) => r.map((x, i) => (i === aberta ? { ...x, ...parte } : x)) as [Uniforme, Uniforme, Uniforme]);
+  const lancar = async () => {
+    const r = await executar((e, vez) => lancarUniformes(e, vez, rascunho));
+    setAviso(r.texto);
+  };
+
+  return (
+    <div className="cartao camisas-cartao">
+      <h2 className="com-icone">
+        <Shirt size={22} /> Camisas de {estado.ano}
+      </h2>
+      <div className="camisas-vitrine">
+        {mostradas.map((x, i) => (
+          <button
+            key={i}
+            className={`camisa-vitrine${pode && aberta === i ? ' ativa' : ''}`}
+            disabled={!pode}
+            onClick={() => setAberta(i)}
+            title={pode ? `Editar a ${NOME_CAMISA[i]}` : NOME_CAMISA[i]}
+          >
+            <Camisa uniforme={x} numero={10} tamanho={64} />
+            <small>{NOME_CAMISA[i]}</small>
+          </button>
+        ))}
+      </div>
+      {pode ? (
+        <div className="camisa-editor">
+          <div className="padroes">
+            {(Object.keys(PADROES) as PadraoCamisa[]).map((p) => (
+              <button key={p} className={u.padrao === p ? 'ativo' : ''} title={PADROES[p]} onClick={() => mudar({ padrao: p })}>
+                <Camisa uniforme={{ ...u, padrao: p }} tamanho={28} />
+              </button>
+            ))}
+          </div>
+          {(['cor1', 'cor2'] as const).map((k) => (
+            <div key={k} className="linha-cor">
+              <small>{k === 'cor1' ? 'Cor principal' : 'Detalhe'}</small>
+              <input type="color" value={u[k]} onChange={(e) => mudar({ [k]: e.target.value })} aria-label={k} />
+              {[...new Set([...clube.cores.map((c) => c.toLowerCase()), ...CORES_RAPIDAS])].slice(0, 11).map((c) => (
+                <button
+                  key={c}
+                  className={`amostra${u[k].toLowerCase() === c ? ' ativa' : ''}`}
+                  style={{ background: c }}
+                  title={c}
+                  onClick={() => mudar({ [k]: c })}
+                />
+              ))}
+            </div>
+          ))}
+          <div className="acoes-camisa">
+            <button className="botao pequeno" onClick={() => setRascunho(uniformesPadrao(clube))}>
+              Padrão do clube
+            </button>
+            <button className="botao primario pequeno" onClick={() => void lancar()}>
+              Lançar camisas de {estado.ano}
+            </button>
+          </div>
+          <small className="suave">Só até a 1ª rodada: depois do lançamento, as camisas valem a temporada inteira.</small>
+        </div>
+      ) : (
+        <p className="suave texto-curto">
+          {clube.uniformesAno === estado.ano ? `Camisas de ${estado.ano} lançadas.` : 'A temporada já começou.'} Novas camisas só
+          no início da próxima temporada. Escolha qual usar em cada jogo na Tática.
+        </p>
+      )}
+      {aviso && <p className="aviso-bloco">{aviso}</p>}
     </div>
   );
 }

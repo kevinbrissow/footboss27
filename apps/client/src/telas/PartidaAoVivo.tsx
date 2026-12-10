@@ -17,6 +17,7 @@ import {
 import { ArrowRight, Pause, Play, Repeat } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BarraEnergia, EditorEscalacao } from '../components/EditorEscalacao';
+import { Camisa } from '../components/Camisa';
 import { Escudo } from '../components/Escudo';
 import { NumerosDoJogo } from '../components/NumerosDoJogo';
 import { config, VELOCIDADES, type Velocidade } from '../lib/config';
@@ -362,7 +363,10 @@ function Placar({
   return (
     <div className="cartao placar-ao-vivo">
       <div className="time-placar">
-        <Escudo clube={m} tamanho={80} />
+        <div className="escudo-e-camisa">
+          <Escudo clube={m} tamanho={80} />
+          <Camisa clube={m} indice={jogo.mandante.esc.camisa ?? 0} tamanho={46} />
+        </div>
         {nomeTime(m)}
         {expulsos(jogo.mandante.expulsos.length)}
         <small>{autores(m.id).join(' · ')}</small>
@@ -377,7 +381,10 @@ function Placar({
         </small>
       </div>
       <div className="time-placar">
-        <Escudo clube={v} tamanho={80} />
+        <div className="escudo-e-camisa">
+          <Escudo clube={v} tamanho={80} />
+          <Camisa clube={v} indice={jogo.visitante.esc.camisa ?? 0} tamanho={46} />
+        </div>
         {nomeTime(v)}
         {expulsos(jogo.visitante.expulsos.length)}
         <small>{autores(v.id).join(' · ')}</small>

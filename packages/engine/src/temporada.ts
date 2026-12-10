@@ -5,7 +5,7 @@ import { gerarCalendario } from './calendario';
 import { avancarObras, precoDoIngresso, revelarJuniores, temporadaDaBase } from './clube';
 import { avancarCopa, COPA_ID, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
-import { escalarAutomatico } from './escalacao';
+import { escalarAutomatico, MAX_RESERVAS } from './escalacao';
 import {
   COMPOSICAO_ELENCO,
   forcaMediaPorReputacao,
@@ -161,6 +161,14 @@ export function definirEscalacao(estado: EstadoJogo, clubeId: string, esc: Escal
   if (esc.titulares.length !== 11 || new Set(esc.titulares).size !== 11 || !esc.titulares.every((id) => ids.has(id))) {
     throw new Error('Escalação inválida');
   }
+  const r = esc.reservas;
+  if (
+    r &&
+    (r.length > MAX_RESERVAS || new Set(r).size !== r.length || r.some((id) => !ids.has(id) || esc.titulares.includes(id)))
+  ) {
+    throw new Error('Banco de reservas inválido');
+  }
+  if (esc.camisa !== undefined && ![0, 1, 2].includes(esc.camisa)) throw new Error('Camisa inválida');
   return { ...estado, escalacoes: { ...estado.escalacoes, [clubeId]: structuredClone(esc) } };
 }
 
@@ -357,6 +365,13 @@ function noticiaInicioDeTemporada(estado: EstadoJogo) {
     texto: `A bola vai rolar: ${comps.slice(0, -1).join(', ')} e ${comps.at(-1)}. ${
       favoritos.length ? `${favoritos.join(', ')} aparecem como favoritos ao título nacional.` : ''
     } Os jogos da copa acontecem no meio de semana.`,
+  });
+  estado.tecnicos.forEach((t, i) => {
+    if (t.demissao) return;
+    enviarMensagem(estado, i, {
+      assunto: `Camisas de ${estado.ano}`,
+      texto: `O departamento de marketing espera as camisas da temporada. Até a primeira rodada, você pode criar a 1ª, a 2ª e a 3ª camisa na aba Clube; depois disso, elas ficam valendo até o fim do ano.`,
+    });
   });
 }
 

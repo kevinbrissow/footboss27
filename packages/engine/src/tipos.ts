@@ -103,6 +103,19 @@ export interface Clube {
   precoIngresso?: number;
   /** Ampliação do estádio em andamento. */
   obra?: { lugares: number; restantes: number };
+  /** Camisas da temporada (1ª, 2ª e 3ª). Ausente = geradas a partir das cores. */
+  uniformes?: [Uniforme, Uniforme, Uniforme];
+  /** Ano em que o técnico lançou as camisas (uma vez por temporada). */
+  uniformesAno?: number;
+}
+
+export type PadraoCamisa = 'lisa' | 'listras' | 'faixa' | 'metade' | 'aros' | 'gola';
+
+/** Uma camisa: desenho e duas cores (base e detalhe). */
+export interface Uniforme {
+  padrao: PadraoCamisa;
+  cor1: string;
+  cor2: string;
 }
 
 export type MotivoDemissao = 'diretoria' | 'torcida';
@@ -195,6 +208,7 @@ export type TipoNoticia =
   | 'copa'
   | 'temporada'
   | 'novo-tecnico'
+  | 'uniforme'
   | 'acesso'
   | 'rebaixamento';
 
@@ -221,6 +235,10 @@ export interface Escalacao {
   estilo?: Estilo;
   /** 11 ids de jogadores. */
   titulares: string[];
+  /** Banco de reservas (até MAX_RESERVAS): só eles podem entrar no jogo. Ausente = montado automaticamente. */
+  reservas?: string[];
+  /** Camisa usada no jogo: 0 = 1ª, 1 = 2ª, 2 = 3ª. */
+  camisa?: number;
 }
 
 /** Banco de dados inicial: o que é carregado ao começar um jogo novo. */

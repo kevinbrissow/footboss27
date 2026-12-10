@@ -63,7 +63,34 @@ export function escalarAutomatico(elenco: readonly Jogador[], formacao: Formacao
       titulares[slot] = melhor.id;
     }
   }
-  return { formacao, titulares: titulares.filter(Boolean) };
+  const ids = titulares.filter(Boolean);
+  return { formacao, titulares: ids, reservas: montarBanco(elenco, ids) };
+}
+
+/** Quantos jogadores vão para o banco em cada jogo; os demais ficam fora da partida. */
+export const MAX_RESERVAS = 7;
+
+/**
+ * Completa o banco com os melhores aptos que não são titulares: primeiro um goleiro
+ * e um de cada setor (defesa, meio, ataque), depois os mais fortes. `fixos` já estão no banco.
+ */
+export function montarBanco(elenco: readonly Jogador[], titulares: readonly string[], fixos: readonly string[] = []): string[] {
+  const usados = new Set([...titulares, ...fixos]);
+  const banco = [...fixos];
+  const livres = elenco
+    .filter((j) => disponivel(j) && !usados.has(j.id))
+    .sort((a, b) => b.forca * fatorEscolha(b.energia ?? 100) - a.forca * fatorEscolha(a.energia ?? 100));
+  const tem = (setor: Setor) => banco.some((id) => elenco.find((j) => j.id === id && SETOR_DA_POSICAO[j.posicao] === setor));
+  for (const setor of ['GOL', 'DEF', 'MEI', 'ATA'] as Setor[]) {
+    if (banco.length >= MAX_RESERVAS || tem(setor)) continue;
+    const j = livres.find((x) => SETOR_DA_POSICAO[x.posicao] === setor && !banco.includes(x.id));
+    if (j) banco.push(j.id);
+  }
+  for (const j of livres) {
+    if (banco.length >= MAX_RESERVAS) break;
+    if (!banco.includes(j.id)) banco.push(j.id);
+  }
+  return banco;
 }
 
 /** Escalação válida = 11 jogadores distintos, do elenco e disponíveis. */
@@ -147,7 +174,15 @@ export function completarEscalacao(esc: Escalacao, elenco: readonly Jogador[]): 
       usados.add(melhor.id);
     }
   });
-  return { ...esc, titulares: titulares.filter((id): id is string => !!id) };
+  const ids = titulares.filter((id): id is string => !!id);
+  // Banco: mantém quem o técnico escolheu e ainda pode jogar; as vagas abertas são preenchidas.
+  const fixos = [...new Set(esc.reservas ?? [])]
+    .filter((id) => {
+      const j = porId.get(id);
+      return j && disponivel(j) && !ids.includes(id);
+    })
+    .slice(0, MAX_RESERVAS);
+  return { ...esc, titulares: ids, reservas: montarBanco(elenco, ids, fixos) };
 }
 
 /**

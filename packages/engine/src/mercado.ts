@@ -89,7 +89,10 @@ function transferir(estado: EstadoJogo, j: Jogador, paraId: string, preco: numbe
   j.aVenda = false;
   // Tira da escalação salva do clube antigo.
   const esc = estado.escalacoes[deId];
-  if (esc) esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+  if (esc) {
+    esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+    if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+  }
   if (para) {
     publicar(estado, {
       campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(paraId))?.id,
@@ -198,7 +201,10 @@ export function dispensar(anterior: EstadoJogo, tecnico: number, jogadorId: stri
   const j = estado.jogadores[jogadorId]!;
   estado.clubes[t.clubeId]!.caixa -= j.salario * 3;
   const esc = estado.escalacoes[t.clubeId];
-  if (esc) esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+  if (esc) {
+    esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+    if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+  }
   j.clubeId = LIVRE;
   j.aVenda = false;
   return { estado, ok: true, texto: `${j.nome} foi dispensado (multa de ${dinheiroCurto(j.salario * 3)}).` };
@@ -288,13 +294,19 @@ export function encerrarContratos(estado: EstadoJogo, rng: Rng) {
         texto: `O contrato de ${j.nome} terminou e ele saiu sem custo.`,
       });
       const esc = estado.escalacoes[j.clubeId];
-      if (esc) esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+      if (esc) {
+        esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+        if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+      }
       j.clubeId = LIVRE;
     } else if (idade(estado, j) <= 33 && rng.chance(0.85)) {
       j.contratoAte = estado.ano + rng.int(1, 3);
     } else {
       const esc = estado.escalacoes[j.clubeId];
-      if (esc) esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+      if (esc) {
+        esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+        if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+      }
       j.clubeId = LIVRE;
     }
   }

@@ -25,6 +25,11 @@ import {
   gastoPorMinuto,
   recuperacaoPorRodada,
   iniciarRodada,
+  MAX_RESERVAS,
+  lancarUniformes,
+  uniformesPadrao,
+  uniformesDo,
+  coresParecidas,
   ladoDe,
   reservasDoLado,
   simularAteOFim,
@@ -216,10 +221,12 @@ describe('fora de campo: notícias, técnicos e mercado', () => {
 
   it('o mercado não cria nem some com jogadores e não mexe no clube do usuário', () => {
     expect(Object.keys(e.jogadores)).toHaveLength(totalJogadores);
-    expect(elencoDo(e, 'c1-0').map((j) => j.id).sort()).toEqual(jogadoresUsuario);
+    // Se o técnico for demitido no caminho, o clube passa para a IA: só vale até a demissão.
+    const demitidoEm = e.tecnicos[0]!.demissao?.rodada ?? Infinity;
+    if (demitidoEm === Infinity) expect(elencoDo(e, 'c1-0').map((j) => j.id).sort()).toEqual(jogadoresUsuario);
     const contratacoes = e.noticias.filter((n) => n.tipo === 'contratacao');
     expect(contratacoes.length).toBeGreaterThan(0);
-    expect(contratacoes.every((n) => !n.clubeIds.includes('c1-0'))).toBe(true);
+    expect(contratacoes.filter((n) => n.rodada <= demitidoEm).every((n) => !n.clubeIds.includes('c1-0'))).toBe(true);
   });
 
   it('mantém a confiança entre 0 e 100', () => {
@@ -347,6 +354,41 @@ describe('partida ao vivo', () => {
     expect(depois.partidas.filter((p) => p.rodada === 1).every((p) => p.golsMandante !== null)).toBe(true);
     // A escalação salva é a que começou o jogo, não a do fim.
     expect(depois.escalacoes['c1-0']!.titulares).toEqual(lado.escInicial.titulares);
+  });
+
+  it('só os do banco (até 7, com goleiro) podem entrar; os demais ficam fora do jogo', () => {
+    const ao = iniciarRodada(inicio, { usuarioIds: ['c1-0'] });
+    avancarMinuto(ao, inicio);
+    const lado = ladoDe(ao, 'c1-0')!;
+    const banco = lado.escInicial.reservas!;
+    expect(banco.length).toBe(MAX_RESERVAS);
+    expect(banco.some((id) => inicio.jogadores[id]!.posicao === 'GOL')).toBe(true);
+    expect(reservasDoLado(ao, 'c1-0', inicio).every((j) => banco.includes(j.id))).toBe(true);
+    const fora = Object.values(inicio.jogadores).find(
+      (j) => j.clubeId === 'c1-0' && j.lesao === 0 && j.suspensao === 0 && !banco.includes(j.id) && !lado.esc.titulares.includes(j.id),
+    )!;
+    const titulares = lado.esc.titulares.map((id, k) => (k === 5 ? fora.id : id));
+    const r = alterarEscalacao(ao, inicio, 'c1-0', { ...lado.esc, titulares });
+    expect(r.ok).toBe(false);
+    expect(r.erro).toMatch(/banco/);
+  });
+
+  it('camisas: lançadas só no início da temporada; visitante da IA não repete a cor do mandante', () => {
+    const tres = uniformesPadrao({ cores: ['#ff0000', '#000000'] });
+    const r = lancarUniformes(inicio, 0, tres);
+    expect(r.ok).toBe(true);
+    expect(r.estado.clubes['c1-0']!.uniformes![0].cor1).toBe('#ff0000');
+    expect(r.estado.noticias.at(-1)!.tipo).toBe('uniforme');
+    expect(lancarUniformes(r.estado, 0, tres).ok).toBe(false);
+    expect(lancarUniformes(jogarRodada(inicio), 0, tres).ok).toBe(false);
+    const ao = iniciarRodada(inicio);
+    for (const p of ao.partidas) {
+      if (p.visitante.clubeId === 'c1-0') continue;
+      const m = uniformesDo(inicio.clubes[p.mandante.clubeId]!)[0];
+      const v = uniformesDo(inicio.clubes[p.visitante.clubeId]!)[p.visitante.esc.camisa ?? 0]!;
+      if (!coresParecidas(uniformesDo(inicio.clubes[p.visitante.clubeId]!)[0].cor1, m.cor1)) continue;
+      expect(coresParecidas(v.cor1, m.cor1)).toBe(false);
+    }
   });
 
   it('limita a 5 substituições', () => {
