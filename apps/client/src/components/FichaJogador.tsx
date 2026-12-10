@@ -8,6 +8,7 @@ import {
   precoPedido,
   proporContratacao,
   colocarAVenda,
+  colocarParaEmprestimo,
   renovarContrato,
   salarioPedido,
   type Estatisticas,
@@ -105,6 +106,9 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
               {j.lesao > 0 ? `✚ lesionado (${j.lesao} rodada(s))` : j.suspensao > 0 ? '🟥 suspenso' : 'apto'}
               {j.amarelos > 0 && ` · ${j.amarelos} 🟨`}
               {j.aVenda && ' · à venda'}
+              {j.aEmprestimo && ' · disponível para empréstimo'}
+              {j.emprestimo &&
+                ` · emprestado ${estado.clubes[j.emprestimo.origemId]?.feminino ? 'pela' : 'pelo'} ${estado.clubes[j.emprestimo.origemId]?.nome ?? '?'} até o fim de ${j.emprestimo.ate}`}
             </dd>
           </dl>
 
@@ -154,6 +158,9 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
             <div className="acoes">
               <button className="botao" onClick={() => void rodar((e, v) => colocarAVenda(e, v, j.id, !j.aVenda))}>
                 {j.aVenda ? 'Tirar da lista de venda' : 'Colocar à venda'}
+              </button>
+              <button className="botao" onClick={() => void rodar((e, v) => colocarParaEmprestimo(e, v, j.id, !j.aEmprestimo))}>
+                {j.aEmprestimo ? 'Tirar da lista de empréstimo' : 'Disponível para empréstimo'}
               </button>
               {confirmarDispensa ? (
                 <>

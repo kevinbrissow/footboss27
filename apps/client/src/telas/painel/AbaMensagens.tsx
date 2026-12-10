@@ -1,4 +1,4 @@
-import { marcarLida, nomeDaData, responderOferta } from '@footboss/engine';
+import { contraproposta, dinheiroCurto, marcarLida, nomeDaData, responderMulta, responderOferta } from '@footboss/engine';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
 import { FichaJogador } from '../../components/FichaJogador';
@@ -21,10 +21,26 @@ export function AbaMensagens() {
     if (!minhas.find((x) => x.id === id)?.lida) void executar((e) => marcarLida(e, id));
   };
   const expirada = m?.oferta && (m.ano !== estado.ano || m.oferta.validaAte < estado.rodadaAtual);
+  const naoLidas = minhas.filter((x) => !x.lida);
+  const lerTodas = () => void executar((e) => naoLidas.reduce((acc, x) => marcarLida(acc, x.id), e));
+  const RESPOSTA: Record<string, string> = {
+    aceita: 'Proposta aceita.',
+    recusada: 'Proposta recusada.',
+    contraproposta: 'Você pediu mais: veja a resposta nas mensagens.',
+    multado: 'Jogador multado.',
+    perdoado: 'Jogador perdoado.',
+  };
 
   return (
     <div className="cartao mensagens">
-      <h2>Central de mensagens</h2>
+      <div className="titulo-mensagens">
+        <h2>Central de mensagens</h2>
+        {naoLidas.length > 0 && (
+          <button className="botao pequeno" onClick={lerTodas}>
+            Marcar {naoLidas.length} como lidas
+          </button>
+        )}
+      </div>
       <div className="mensagens-grade">
         <ul className="lista-mensagens">
           {minhas.map((x) => (
@@ -38,7 +54,8 @@ export function AbaMensagens() {
                 {x.ano}
               </small>
               <span>
-                {x.oferta && !x.respondida && '💰 '}
+                {x.oferta && !x.respondida && (x.oferta.tipo === 'emprestimo' ? '🤝 ' : '💰 ')}
+                {x.multa && !x.respondida && '⚖️ '}
                 {x.assunto}
               </span>
             </li>
@@ -49,32 +66,67 @@ export function AbaMensagens() {
           {m ? (
             <>
               <h3>{m.assunto}</h3>
-              <p>{m.texto}</p>
+              <p className="texto-mensagem">{m.texto}</p>
               {m.oferta && (
-                <div className="oferta">
+                <div className="acoes-mensagem">
                   <Escudo clube={estado.clubes[m.oferta.clubeId]!} tamanho={40} />
-                  <button className="link" onClick={() => setFicha(m.oferta!.jogadorId)}>
-                    Ver ficha de {estado.jogadores[m.oferta.jogadorId]?.nome}
-                  </button>
+                  <div className="resumo-oferta">
+                    <strong>
+                      {m.oferta.tipo === 'emprestimo' ? 'Empréstimo' : 'Compra'} · {dinheiroCurto(m.oferta.valor)}
+                    </strong>
+                    <button className="link" onClick={() => setFicha(m.oferta!.jogadorId)}>
+                      Ver ficha de {estado.jogadores[m.oferta.jogadorId]?.nome}
+                    </button>
+                  </div>
                   {m.respondida ? (
-                    <strong>Proposta {m.respondida}.</strong>
+                    <strong>{RESPOSTA[m.respondida]}</strong>
                   ) : expirada ? (
                     <strong>Proposta expirada.</strong>
                   ) : (
-                    <>
+                    <div className="botoes-mensagem">
                       <button
                         className="botao primario"
                         onClick={() => void executar((e) => responderOferta(e, m.id, true)).then(setAviso)}
                       >
-                        Aceitar
+                        {m.oferta.tipo === 'emprestimo' ? 'Emprestar' : 'Vender'}
                       </button>
+                      {!m.oferta.contra && (
+                        <button className="botao" onClick={() => void executar((e) => contraproposta(e, m.id)).then(setAviso)}>
+                          Pedir mais
+                        </button>
+                      )}
                       <button
                         className="botao perigo"
                         onClick={() => void executar((e) => responderOferta(e, m.id, false)).then(setAviso)}
                       >
                         Recusar
                       </button>
-                    </>
+                    </div>
+                  )}
+                </div>
+              )}
+              {m.multa && (
+                <div className="acoes-mensagem">
+                  <button className="link" onClick={() => setFicha(m.multa!.jogadorId)}>
+                    Ver ficha de {estado.jogadores[m.multa.jogadorId]?.nome}
+                  </button>
+                  {m.respondida ? (
+                    <strong>{RESPOSTA[m.respondida]}</strong>
+                  ) : (
+                    <div className="botoes-mensagem">
+                      <button
+                        className="botao perigo"
+                        onClick={() => void executar((e) => responderMulta(e, m.id, true)).then(setAviso)}
+                      >
+                        Multar em {dinheiroCurto(m.multa.valor)}
+                      </button>
+                      <button
+                        className="botao"
+                        onClick={() => void executar((e) => responderMulta(e, m.id, false)).then(setAviso)}
+                      >
+                        Perdoar
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

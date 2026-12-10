@@ -24,8 +24,14 @@ export function publicar(estado: EstadoJogo, n: NovaNoticia) {
   if (estado.noticias.length > LIMITE_NOTICIAS) estado.noticias.splice(0, estado.noticias.length - LIMITE_NOTICIAS);
 }
 
-function jaPublicada(estado: EstadoJogo, tipo: Noticia['tipo'], clubeId: string) {
-  return estado.noticias.some((n) => n.ano === estado.ano && n.tipo === tipo && n.clubeIds[0] === clubeId);
+function jaPublicada(estado: EstadoJogo, tipo: Noticia['tipo'], clubeId: string, campeonatoId?: string) {
+  return estado.noticias.some(
+    (n) =>
+      n.ano === estado.ano &&
+      n.tipo === tipo &&
+      n.clubeIds[0] === clubeId &&
+      (campeonatoId === undefined || n.campeonatoId === campeonatoId),
+  );
 }
 
 export function dinheiroCurto(v: number): string {
@@ -124,7 +130,12 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
     // Definições matemáticas: título, acesso e rebaixamento.
     const restantes = new Set(doCamp.filter((p) => p.rodada > rodada).map((p) => p.rodada)).size;
     const segundo = tabela[1];
-    if (lider && segundo && lider.pontos > segundo.pontos + 3 * restantes && !jaPublicada(estado, 'titulo', lider.clubeId)) {
+    if (
+      lider &&
+      segundo &&
+      lider.pontos > segundo.pontos + 3 * restantes &&
+      !jaPublicada(estado, 'titulo', lider.clubeId, camp.id)
+    ) {
       publicar(estado, {
         ...base,
         tipo: 'titulo',
@@ -321,6 +332,7 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
       return (
         vendedor !== undefined &&
         j.posicao === alvo &&
+        !j.emprestimo &&
         j.clubeId !== comprador.id &&
         !doUsuario(estado, j.clubeId) &&
         j.forca >= referencia + 3 &&
@@ -372,7 +384,7 @@ export function noticiasFimDeTemporada(estado: EstadoJogo) {
       estado.partidas.filter((p) => p.campeonatoId === camp.id),
     );
     const campeao = tabela[0];
-    if (campeao && !jaPublicada(estado, 'titulo', campeao.clubeId)) {
+    if (campeao && !jaPublicada(estado, 'titulo', campeao.clubeId, camp.id)) {
       publicar(estado, {
         campeonatoId: camp.id,
         tipo: 'titulo',

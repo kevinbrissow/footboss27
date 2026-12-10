@@ -427,6 +427,7 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .tabela-jogadores .carac { font-size: 0.8rem; color: var(--texto-suave); }
 .estrela { color: #facc15; flex: none; }
 .tag-venda { font-size: 0.68rem; background: #7c5a00; color: #fde68a; border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+.tag-venda.emprestimo { background: #1e3a8a; color: #bfdbfe; }
 .tag-livre { font-size: 0.75rem; background: #1e3a5f; border-radius: 4px; padding: 1px 6px; }
 .clube-mini { display: inline-flex; align-items: center; gap: 6px; }
 .ficha-jogador { width: min(860px, 100%); }
@@ -454,7 +455,12 @@ kbd { font-family: var(--numeros); font-size: 0.7rem; border: 1px solid rgba(255
 .lista-mensagens li.ativa { background: rgba(11, 122, 69, 0.4); }
 .corpo-mensagem { background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 16px; }
 .corpo-mensagem h3 { margin: 0 0 8px; }
-.oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.acoes-mensagem { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.resumo-oferta { display: grid; gap: 2px; }
+.botoes-mensagem { display: flex; gap: 8px; margin-left: auto; }
+.texto-mensagem { white-space: pre-line; line-height: 1.55; }
+.titulo-mensagens { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.titulo-mensagens h2 { margin: 0 0 10px; }
 .link { background: none; border: 0; color: #7dd3fc; text-decoration: underline; cursor: pointer; font: inherit; }
 
 /* ---------------------------------------------------------------- Copa do Brasil */
@@ -781,17 +787,57 @@ html, body, #root { height: 100%; overflow: hidden; }
 .espacos { display: flex; flex-direction: column; gap: 10px; }
 .espaco h3 { margin: 0 0 6px; font-size: 0.95rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.04em; }
 .ofertas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.oferta, .contrato { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
-.oferta.segura { border-color: rgba(134, 239, 172, 0.3); }
-.oferta .botao { margin-top: auto; align-self: stretch; }
+.oferta-patro, .contrato { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.oferta-patro.segura { border-color: rgba(134, 239, 172, 0.3); }
+.oferta-patro .botao { margin-top: auto; align-self: stretch; }
 .oferta-topo { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
-.oferta .oferta-topo { flex-direction: column; gap: 0; }
+.oferta-patro .oferta-topo { flex-direction: column; gap: 0; }
 .oferta-topo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oferta .valor { font-family: var(--numeros); font-weight: 700; font-size: 1.1rem; color: #86efac; white-space: nowrap; }
-.oferta small, .contrato small { color: var(--texto-suave); }
-.oferta .meta, .contrato .meta { color: #fde68a; }
-.oferta .meta.garantida { color: #86efac; }
+.oferta-patro .valor { font-family: var(--numeros); font-weight: 700; font-size: 1.1rem; color: #86efac; white-space: nowrap; }
+.oferta-patro small, .contrato small { color: var(--texto-suave); }
+.oferta-patro .meta, .contrato .meta { color: #fde68a; }
+.oferta-patro .meta.garantida { color: #86efac; }
 .selo { font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .selo.ok { background: #0b2a17; color: #86efac; }
 .selo.risco { background: #2a230b; color: #fde68a; }
 .selo.ruim { background: #2a0b0b; color: #fca5a5; }
+
+/* ---------- Comemoração de título ---------- */
+.celebracao { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(ellipse at 30% 40%, color-mix(in srgb, var(--c1) 55%, #000) 0%, #050806 70%);
+  animation: cel-entra 0.6s ease-out; }
+.celebracao-raios { position: absolute; left: 30%; top: 45%; width: 180vmax; height: 180vmax; translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 230, 140, 0.13) 0deg 6deg, transparent 6deg 18deg);
+  mask: radial-gradient(circle, #000 0%, transparent 55%); animation: cel-gira 40s linear infinite; }
+.confete { position: absolute; inset: 0; pointer-events: none; }
+.confete i { position: absolute; top: -20px; height: 14px; border-radius: 2px; opacity: 0.9; animation: cel-cai linear infinite; }
+.celebracao-conteudo { position: relative; display: grid; grid-template-columns: auto minmax(0, 620px); gap: 48px; align-items: center; padding: 24px; max-width: 1200px; }
+.celebracao-taca { position: relative; display: grid; place-items: center; animation: cel-sobe 1.4s cubic-bezier(0.2, 0.9, 0.2, 1.1) both; }
+.celebracao-taca .taca, .celebracao-taca .taca-foto { position: relative; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6)); animation: cel-flutua 4s ease-in-out 1.4s infinite; }
+.taca-brilho { position: absolute; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.55), transparent 65%); animation: cel-pulsa 2.4s ease-in-out infinite; }
+.celebracao-texto { display: flex; flex-direction: column; gap: 14px; animation: cel-texto 0.8s ease-out 0.6s both; }
+.celebracao-campeonato { font-family: var(--titulos, inherit); letter-spacing: 0.12em; text-transform: uppercase; color: #fde68a; font-size: 1.1rem; }
+.celebracao-campeao { display: flex; align-items: center; gap: 18px; }
+.celebracao-campeao .escudo { animation: cel-escudo 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 0.9s both; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+.celebracao-campeao h1 { margin: 0; font-size: 2.6rem; line-height: 1.05; }
+.celebracao .grito { display: block; font-size: 1.6rem; color: #facc15; letter-spacing: 0.06em; text-shadow: 0 0 18px rgba(250, 204, 21, 0.6); animation: cel-pulsa 1.6s ease-in-out infinite; }
+.celebracao-blocos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.celebracao-blocos section { background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 12px 14px; }
+.celebracao-blocos h3 { margin: 0 0 8px; font-size: 0.95rem; color: #fde68a; text-transform: uppercase; letter-spacing: 0.06em; }
+.celebracao-blocos ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 0.92rem; }
+.celebracao-blocos b { color: #fff; font-family: var(--numeros); }
+.celebracao-blocos .vezes { margin: 0 0 8px; font-size: 0.92rem; }
+.ultimos-campeoes li { display: flex; align-items: center; gap: 8px; }
+.ultimos-campeoes li span { width: 38px; color: var(--texto-suave); font-family: var(--numeros); }
+.celebracao-botoes { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.celebracao-botoes .botao { font-size: 1.1rem; padding: 10px 22px; }
+@keyframes cel-entra { from { opacity: 0; } }
+@keyframes cel-gira { to { rotate: 360deg; } }
+@keyframes cel-cai { from { translate: 0 -5vh; } to { translate: 6vw 110vh; rotate: 720deg; } }
+@keyframes cel-sobe { from { opacity: 0; transform: translateY(120px) scale(0.6); } }
+@keyframes cel-flutua { 50% { transform: translateY(-10px); } }
+@keyframes cel-pulsa { 50% { opacity: 0.6; transform: scale(1.06); } }
+@keyframes cel-texto { from { opacity: 0; transform: translateX(40px); } }
+@keyframes cel-escudo { from { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
+@media (max-width: 1100px) { .celebracao-conteudo { grid-template-columns: 1fr; gap: 16px; justify-items: center; } .celebracao-taca .taca { height: 200px; } }
+@media (prefers-reduced-motion: reduce) { .celebracao *, .celebracao { animation: none !important; } }

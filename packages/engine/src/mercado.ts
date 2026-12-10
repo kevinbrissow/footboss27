@@ -3,7 +3,7 @@ import { ehUsuario } from './confianca';
 import { forcaMediaPorReputacao, salarioPara } from './gerador';
 import { rodadaEquivalente } from './copa';
 import { dinheiroCurto, janelaAberta, NOME_POSICAO, publicar } from './noticias';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 import type { EstadoJogo, Jogador, Mensagem } from './tipos';
 
 /** Clube "fictício" dos jogadores sem contrato. */
@@ -19,7 +19,7 @@ const elenco = (estado: EstadoJogo, clubeId: string) => Object.values(estado.jog
 export function enviarMensagem(
   estado: EstadoJogo,
   tecnico: number,
-  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta'>>,
+  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta' | 'multa'>>,
 ) {
   estado.mensagens ??= [];
   estado.seqMensagem ??= 1;
@@ -88,6 +88,8 @@ function transferir(estado: EstadoJogo, j: Jogador, paraId: string, preco: numbe
   j.contratoAte = estado.ano + anos;
   j.amarelos = 0;
   j.aVenda = false;
+  j.aEmprestimo = false;
+  delete j.emprestimo;
   // Tira da escalação salva do clube antigo.
   const esc = estado.escalacoes[deId];
   if (esc) {
@@ -126,6 +128,12 @@ export function proporContratacao(
   if (!t || t.demissao) return { estado: anterior, ok: false, texto: 'Você está sem clube.' };
   if (!j0 || j0.clubeId === t.clubeId) return { estado: anterior, ok: false, texto: 'Jogador inválido.' };
   if (ehUsuario(anterior, j0.clubeId)) return { estado: anterior, ok: false, texto: 'Esse jogador é de outro técnico humano.' };
+  if (j0.emprestimo)
+    return {
+      estado: anterior,
+      ok: false,
+      texto: `${j0.nome} está emprestado e só pode ser negociado quando voltar ao clube dele.`,
+    };
   const livre = j0.clubeId === LIVRE;
   if (!livre && !podeTransferir(anterior))
     return {
@@ -164,10 +172,81 @@ export function proporContratacao(
 
 export function colocarAVenda(anterior: EstadoJogo, tecnico: number, jogadorId: string, aVenda: boolean): EstadoJogo {
   const t = anterior.tecnicos[tecnico];
-  if (!t || anterior.jogadores[jogadorId]?.clubeId !== t.clubeId) return anterior;
+  const j0 = anterior.jogadores[jogadorId];
+  if (!t || j0?.clubeId !== t.clubeId || j0.emprestimo) return anterior;
   const estado = structuredClone(anterior);
   estado.jogadores[jogadorId]!.aVenda = aVenda;
   return estado;
+}
+
+/** Deixa o jogador disponível (ou não) para empréstimo: clubes menores passam a pedir. */
+export function colocarParaEmprestimo(anterior: EstadoJogo, tecnico: number, jogadorId: string, sim: boolean): EstadoJogo {
+  const t = anterior.tecnicos[tecnico];
+  const j0 = anterior.jogadores[jogadorId];
+  if (!t || j0?.clubeId !== t.clubeId || j0.emprestimo) return anterior;
+  const estado = structuredClone(anterior);
+  estado.jogadores[jogadorId]!.aEmprestimo = sim;
+  return estado;
+}
+
+/** Empresta o jogador até o fim da temporada: o outro clube paga a taxa e o salário. */
+function emprestar(estado: EstadoJogo, j: Jogador, paraId: string, taxa: number) {
+  const deId = j.clubeId;
+  const de = estado.clubes[deId]!;
+  const para = estado.clubes[paraId]!;
+  if (taxa) {
+    movimentar(estado, paraId, 'emprestimos', -taxa, j.nome);
+    movimentar(estado, deId, 'emprestimos', taxa, j.nome);
+  }
+  const esc = estado.escalacoes[deId];
+  if (esc) {
+    esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+    if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+  }
+  const numeros = new Set(elenco(estado, paraId).map((o) => o.numero));
+  j.clubeId = paraId;
+  if (numeros.has(j.numero)) j.numero = [...Array(99).keys()].map((n) => n + 1).find((n) => !numeros.has(n)) ?? j.numero;
+  j.emprestimo = { origemId: deId, ate: estado.ano };
+  j.aVenda = false;
+  j.aEmprestimo = false;
+  j.amarelos = 0;
+  publicar(estado, {
+    campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(paraId))?.id,
+    tipo: 'contratacao',
+    clubeIds: [paraId, deId],
+    titulo: `${para.nome} acerta empréstimo de ${j.nome}`,
+    texto: `O ${NOME_POSICAO[j.posicao]} de ${idade(estado, j)} anos chega emprestado ${de.feminino ? 'pela' : 'pelo'} ${de.nome} até o fim da temporada.`,
+  });
+}
+
+/** Fim de temporada: emprestados voltam aos clubes de origem. */
+export function devolverEmprestados(estado: EstadoJogo) {
+  for (const j of Object.values(estado.jogadores)) {
+    if (!j.emprestimo || j.emprestimo.ate > estado.ano) continue;
+    const { origemId } = j.emprestimo;
+    const esc = estado.escalacoes[j.clubeId];
+    if (esc) {
+      esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));
+      if (esc.reservas) esc.reservas = esc.reservas.filter((id) => id !== j.id);
+    }
+    const veioDe = j.clubeId;
+    delete j.emprestimo;
+    if (!estado.clubes[origemId]) {
+      j.clubeId = LIVRE;
+      continue;
+    }
+    const numeros = new Set(elenco(estado, origemId).map((o) => o.numero));
+    j.clubeId = origemId;
+    if (numeros.has(j.numero)) j.numero = [...Array(99).keys()].map((n) => n + 1).find((n) => !numeros.has(n)) ?? j.numero;
+    const t = estado.tecnicos.findIndex((x) => !x.demissao && x.clubeId === origemId);
+    if (t >= 0) {
+      const s = j.estatisticas.temporada;
+      enviarMensagem(estado, t, {
+        assunto: `${j.nome} voltou de empréstimo`,
+        texto: `${j.nome} voltou ${estado.clubes[veioDe]?.feminino ? 'da' : 'do'} ${estado.clubes[veioDe]?.nome ?? 'empréstimo'}: ${s.jogos} jogos e ${s.gols} gols na temporada. Força atual ${j.forca}.`,
+      });
+    }
+  }
 }
 
 /** Renova o contrato: o jogador pede um salário e aceita se for pago. */
@@ -229,8 +308,53 @@ export function responderOferta(anterior: EstadoJogo, mensagemId: number, aceita
   m.lida = true;
   if (!aceitar) return { estado, ok: true, texto: 'Oferta recusada.' };
   const j = estado.jogadores[j0.id]!;
+  if (m0.oferta.tipo === 'emprestimo') {
+    emprestar(estado, j, m0.oferta.clubeId, m0.oferta.valor);
+    return { estado, ok: true, texto: `${j.nome} foi emprestado até o fim da temporada.` };
+  }
   transferir(estado, j, m0.oferta.clubeId, m0.oferta.valor, Math.max(j.salario, salarioPara(j.valor)), 3);
   return { estado, ok: true, texto: `${j.nome} foi vendido por ${dinheiroCurto(m0.oferta.valor)}.` };
+}
+
+/**
+ * Pede mais pela venda (ou pelo empréstimo). O clube interessado melhora a
+ * oferta (+10 a 20%) ou desiste — e quanto mais acima do valor de mercado
+ * a oferta já estava, maior a chance de desistir. Só uma contraproposta por negociação.
+ */
+export function contraproposta(anterior: EstadoJogo, mensagemId: number): Resultado {
+  const m0 = anterior.mensagens.find((m) => m.id === mensagemId);
+  if (!m0?.oferta || m0.respondida) return { estado: anterior, ok: false, texto: 'Oferta indisponível.' };
+  if (m0.oferta.contra) return { estado: anterior, ok: false, texto: 'Já houve contraproposta: agora é aceitar ou recusar.' };
+  const t = anterior.tecnicos[m0.tecnico];
+  const j0 = anterior.jogadores[m0.oferta.jogadorId];
+  if (!t || !j0 || j0.clubeId !== t.clubeId)
+    return { estado: anterior, ok: false, texto: 'O jogador não está mais no seu clube.' };
+  if (m0.oferta.validaAte < anterior.rodadaAtual && anterior.ano === m0.ano)
+    return { estado: anterior, ok: false, texto: 'A oferta expirou.' };
+  const estado = structuredClone(anterior);
+  const m = estado.mensagens.find((x) => x.id === mensagemId)!;
+  m.respondida = 'contraproposta';
+  m.lida = true;
+  const rng = new Rng((estado.rng ^ (mensagemId * 2654435761)) >>> 0);
+  const c = estado.clubes[m0.oferta.clubeId]!;
+  const emprestimo = m0.oferta.tipo === 'emprestimo';
+  const referencia = emprestimo ? Math.max(j0.salario * 2, 50_000) : j0.valor;
+  const acima = m0.oferta.valor / referencia;
+  const chance = Math.max(0.15, Math.min(0.8, 1.35 - acima * 0.65));
+  if (!rng.chance(chance) || c.caixa < m0.oferta.valor * 1.25) {
+    enviarMensagem(estado, m0.tecnico, {
+      assunto: `${c.nome} desiste de ${j0.nome}`,
+      texto: `${c.feminino ? 'A' : 'O'} ${c.nome} achou o pedido alto demais e encerrou a negociação por ${j0.nome}.`,
+    });
+    return { estado, ok: true, texto: `${c.nome} não aceitou pagar mais e desistiu.` };
+  }
+  const novo = Math.round((m0.oferta.valor * (1.1 + rng.next() * 0.1)) / 10_000) * 10_000;
+  enviarMensagem(estado, m0.tecnico, {
+    assunto: `Nova proposta por ${j0.nome}`,
+    texto: `${c.feminino ? 'A' : 'O'} ${c.nome} melhorou a oferta${emprestimo ? ' de empréstimo' : ''}: ${dinheiroCurto(novo)} (antes ${dinheiroCurto(m0.oferta.valor)}). É a proposta final.`,
+    oferta: { ...m0.oferta, valor: novo, validaAte: estado.rodadaAtual + 1, contra: true },
+  });
+  return { estado, ok: true, texto: `${c.nome} melhorou a proposta para ${dinheiroCurto(novo)}! Veja a nova mensagem.` };
 }
 
 // ------------------------------------------------------------------ a cada rodada e no fim da temporada
@@ -243,21 +367,45 @@ export function mercadoDaRodada(estado: EstadoJogo, rng: Rng) {
     if (t.demissao) return;
     const meus = elenco(estado, t.clubeId);
     if (aberta) {
+      const ordenados = [...meus].sort((a, b) => b.forca - a.forca);
+      const titulares = new Set(ordenados.slice(0, 14).map((j) => j.id));
       for (const j of meus) {
-        // Quem está à venda recebe propostas com frequência; craques, de vez em quando.
-        const chance = j.aVenda ? 0.4 : j.forca >= 78 ? 0.03 : 0;
-        if (!rng.chance(chance)) continue;
-        const compradores = Object.values(estado.clubes).filter(
-          (c) => !ehUsuario(estado, c.id) && c.caixa > j.valor * 0.9 && c.reputacao + 10 >= j.forca - 30,
-        );
-        if (!compradores.length) continue;
-        const c = rng.pick(compradores);
-        const valor = Math.round((j.valor * (j.aVenda ? 0.75 + rng.next() * 0.4 : 1.1 + rng.next() * 0.5)) / 50_000) * 50_000;
-        enviarMensagem(estado, i, {
-          assunto: `Proposta por ${j.nome}`,
-          texto: `${c.feminino ? 'A' : 'O'} ${c.nome} oferece ${dinheiroCurto(valor)} por ${j.nome} (valor de mercado ${dinheiroCurto(j.valor)}). A proposta vale até a próxima rodada.`,
-          oferta: { jogadorId: j.id, clubeId: c.id, valor, validaAte: estado.rodadaAtual + 1 },
-        });
+        if (j.emprestimo) continue;
+        // Compra: quem está à venda recebe propostas com frequência; estrelas e bons titulares, de vez em quando.
+        const chanceCompra = j.aVenda ? 0.4 : j.forca >= 80 ? 0.08 : j.forca >= 74 ? 0.035 : 0.006;
+        // Empréstimo: quem está disponível; reservas jovens às vezes despertam interesse.
+        const chanceEmprestimo = j.aEmprestimo ? 0.35 : !titulares.has(j.id) && idade(estado, j) <= 23 ? 0.03 : 0;
+        if (rng.chance(chanceCompra)) {
+          const compradores = Object.values(estado.clubes).filter(
+            (c) => !ehUsuario(estado, c.id) && c.caixa > j.valor * 0.9 && c.reputacao + 10 >= j.forca - 30,
+          );
+          if (!compradores.length) continue;
+          const c = rng.pick(compradores);
+          const valor = Math.round((j.valor * (j.aVenda ? 0.75 + rng.next() * 0.4 : 1.1 + rng.next() * 0.5)) / 50_000) * 50_000;
+          enviarMensagem(estado, i, {
+            assunto: `Proposta por ${j.nome}`,
+            texto: `${c.feminino ? 'A' : 'O'} ${c.nome} oferece ${dinheiroCurto(valor)} para comprar ${j.nome} (valor de mercado ${dinheiroCurto(j.valor)}, contrato até ${j.contratoAte}). A proposta vale até a próxima rodada.`,
+            oferta: { jogadorId: j.id, clubeId: c.id, valor, validaAte: estado.rodadaAtual + 1, tipo: 'compra' },
+          });
+        } else if (rng.chance(chanceEmprestimo)) {
+          // Clubes onde ele seria titular: reputação menor, mas que paguem o salário.
+          const interessados = Object.values(estado.clubes).filter(
+            (c) =>
+              !ehUsuario(estado, c.id) &&
+              c.id !== t.clubeId &&
+              forcaMediaPorReputacao(c.reputacao) <= j.forca + 4 &&
+              c.caixa > j.salario * 12 &&
+              elenco(estado, c.id).length < MAX_ELENCO - 2,
+          );
+          if (!interessados.length) continue;
+          const c = rng.pickPeso(interessados, (x) => x.reputacao);
+          const taxa = Math.round((j.salario * (1 + rng.next() * 3)) / 10_000) * 10_000;
+          enviarMensagem(estado, i, {
+            assunto: `Pedido de empréstimo: ${j.nome}`,
+            texto: `${c.feminino ? 'A' : 'O'} ${c.nome} quer ${j.nome} emprestado até o fim da temporada. Paga ${dinheiroCurto(taxa)} de taxa e assume o salário (${dinheiroCurto(j.salario)}/mês). Ele volta no fim do ano. A proposta vale até a próxima rodada.`,
+            oferta: { jogadorId: j.id, clubeId: c.id, valor: taxa, validaAte: estado.rodadaAtual + 1, tipo: 'emprestimo' },
+          });
+        }
       }
     }
     // Contratos acabando: aviso a 5 rodadas do fim.

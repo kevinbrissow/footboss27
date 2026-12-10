@@ -19,6 +19,8 @@ export type TipoLancamento =
   | 'patrocinio'
   | 'premiacao'
   | 'vendas'
+  | 'emprestimos'
+  | 'multas'
   | 'salarios'
   | 'manutencao'
   | 'obras'
@@ -30,6 +32,8 @@ export const NOME_LANCAMENTO: Record<TipoLancamento, string> = {
   patrocinio: 'Patrocínios',
   premiacao: 'Premiações',
   vendas: 'Venda de jogadores',
+  emprestimos: 'Empréstimos',
+  multas: 'Multas',
   salarios: 'Salários',
   manutencao: 'Manutenção do estádio',
   obras: 'Obras no estádio',
@@ -55,7 +59,14 @@ export function movimentar(estado: EstadoJogo, clubeId: string, tipo: TipoLancam
   clube.caixa += v;
   if (!ehUsuario(estado, clubeId)) return;
   estado.lancamentos ??= [];
-  estado.lancamentos.push({ ano: estado.ano, rodada: estado.rodadaAtual, clubeId, tipo, valor: v, ...(descricao ? { descricao } : {}) });
+  estado.lancamentos.push({
+    ano: estado.ano,
+    rodada: estado.rodadaAtual,
+    clubeId,
+    tipo,
+    valor: v,
+    ...(descricao ? { descricao } : {}),
+  });
   if (estado.lancamentos.length > LIMITE_LANCAMENTOS) {
     // Guarda só a temporada atual e a anterior.
     estado.lancamentos = estado.lancamentos.filter((l) => l.ano >= estado.ano - 1);
@@ -90,7 +101,8 @@ export function definirOrcamento(estado: EstadoJogo, clubeId: string) {
   const emCasa = estado.partidas.filter((p) => p.mandanteId === clubeId && p.campeonatoId !== estado.copa?.id).length || 19;
   const bilheteria = c.capacidade * ocupacaoEsperada(c) * precoDoIngresso(c) * emCasa;
   const receita = folha / FOLHA_SOBRE_RECEITA + custoPorJogo(c) * emCasa;
-  const minimo = (nivel <= 1 ? 25_000_000 : nivel === 2 ? 6_000_000 : 1_500_000) + c.reputacao * c.reputacao * 1_000 * fator(FATOR_TV, nivel);
+  const minimo =
+    (nivel <= 1 ? 25_000_000 : nivel === 2 ? 6_000_000 : 1_500_000) + c.reputacao * c.reputacao * 1_000 * fator(FATOR_TV, nivel);
   const resto = Math.max(minimo, receita - bilheteria);
   c.cotaTvBase = Math.round((resto * 0.6) / fator(FATOR_TV, nivel));
   c.patrocinioBase = Math.round((resto * 0.4) / fator(FATOR_PATROCINIO, nivel));
@@ -158,7 +170,13 @@ export function premiacaoDosCampeonatos(estado: EstadoJogo) {
       estado.partidas.filter((p) => p.campeonatoId === camp.id),
     );
     tabela.forEach((l, i) =>
-      movimentar(estado, l.clubeId, 'premiacao', premioPorPosicao(camp.nivel, i + 1, tabela.length), `${i + 1}º lugar na ${camp.nome}`),
+      movimentar(
+        estado,
+        l.clubeId,
+        'premiacao',
+        premioPorPosicao(camp.nivel, i + 1, tabela.length),
+        `${i + 1}º lugar na ${camp.nome}`,
+      ),
     );
   }
 }
@@ -193,7 +211,10 @@ export interface FatoresPublico {
  * e do preço do ingresso e muda com a fase do time, a posição na tabela, o
  * tamanho do adversário (clássico enche) e o peso do jogo.
  */
-export function fatoresDoPublico(estado: EstadoJogo, p: Pick<Partida, 'mandanteId' | 'visitanteId' | 'campeonatoId' | 'rodada'>): FatoresPublico {
+export function fatoresDoPublico(
+  estado: EstadoJogo,
+  p: Pick<Partida, 'mandanteId' | 'visitanteId' | 'campeonatoId' | 'rodada'>,
+): FatoresPublico {
   const casa = estado.clubes[p.mandanteId]!;
   const fora = estado.clubes[p.visitanteId];
   const base = ocupacaoEsperada(casa);
@@ -229,7 +250,10 @@ export function fatoresDoPublico(estado: EstadoJogo, p: Pick<Partida, 'mandanteI
   return { base, momento: fatorMomento, tabela: fatorTabela, adversario: fatorAdversario, decisao: fatorDecisao };
 }
 
-export function ocupacaoDoJogo(estado: EstadoJogo, p: Pick<Partida, 'mandanteId' | 'visitanteId' | 'campeonatoId' | 'rodada'>): number {
+export function ocupacaoDoJogo(
+  estado: EstadoJogo,
+  p: Pick<Partida, 'mandanteId' | 'visitanteId' | 'campeonatoId' | 'rodada'>,
+): number {
   const f = fatoresDoPublico(estado, p);
   return Math.min(1, f.base * f.momento * f.tabela * f.adversario * f.decisao);
 }

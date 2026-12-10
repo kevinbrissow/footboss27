@@ -3,6 +3,7 @@ import { Home, Pencil, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { MedidoresConfianca } from '../components/Confianca';
 import { Escudo } from '../components/Escudo';
+import { Celebracao } from '../components/Celebracao';
 import { Demissao } from './Demissao';
 import { dinheiro } from '../lib/formato';
 import { useJogo, useTecnico } from '../store/jogo';
@@ -79,6 +80,7 @@ export function Painel() {
     <>
       {fila && <PreJogo key={fila[0]} estado={estado} partida={proxima} onFechar={cancelarEscalacao} />}
       {configurando && <Configuracoes onFechar={() => setConfigurando(false)} />}
+      {!fila && !configurando && <Celebracao estado={estado} />}
     </>
   );
 

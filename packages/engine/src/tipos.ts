@@ -54,6 +54,10 @@ export interface Jogador {
   caracteristicas: import('./caracteristicas').Caracteristica[];
   /** Colocado na lista de transferências pelo técnico. */
   aVenda?: boolean;
+  /** Disponível para empréstimo (o técnico aceita ouvir pedidos). */
+  aEmprestimo?: boolean;
+  /** Emprestado: volta ao clube de origem no fim da temporada `ate`. */
+  emprestimo?: { origemId: string; ate: number };
   /** Números da temporada e da carreira. */
   estatisticas: { temporada: Estatisticas; carreira: Estatisticas };
 }
@@ -177,7 +181,11 @@ export interface EventoPartida {
   outroJogadorId?: string;
   /** Minutos de acréscimo (ex.: 45+2 → minuto 45, acrescimo 2). */
   acrescimo?: number;
+  /** Cartão vermelho: por que o jogador foi expulso. */
+  motivo?: MotivoExpulsao;
 }
+
+export type MotivoExpulsao = 'segundo-amarelo' | 'falta-dura' | 'ultimo-homem' | 'mao' | 'reclamacao' | 'cotovelada' | 'agressao';
 
 export interface Partida {
   id: string;
@@ -276,6 +284,8 @@ export interface EstadoJogo {
   escalacoes: Record<string, Escalacao>;
   /** Campeões das temporadas anteriores. */
   historico: { ano: number; campeonatoId: string; campeaoId: string }[];
+  /** Títulos já comemorados na tela ("ano:campeonatoId"). */
+  celebracoes?: string[];
   /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */
   noticias: Noticia[];
   seqNoticia: number;
@@ -323,6 +333,18 @@ export interface Mensagem {
   texto: string;
   lida: boolean;
   /** Proposta de outro clube por um jogador do técnico. */
-  oferta?: { jogadorId: string; clubeId: string; valor: number; validaAte: number };
-  respondida?: 'aceita' | 'recusada';
+  oferta?: {
+    jogadorId: string;
+    clubeId: string;
+    /** Compra: valor da transferência. Empréstimo: taxa paga pelo empréstimo. */
+    valor: number;
+    validaAte: number;
+    /** Padrão: compra. */
+    tipo?: 'compra' | 'emprestimo';
+    /** Já houve contraproposta nesta negociação. */
+    contra?: boolean;
+  };
+  respondida?: 'aceita' | 'recusada' | 'multado' | 'perdoado' | 'contraproposta';
+  /** Expulsão grave: o técnico decide se multa o jogador. */
+  multa?: { jogadorId: string; valor: number };
 }

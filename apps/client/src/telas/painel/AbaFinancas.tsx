@@ -180,7 +180,7 @@ function Patrocinadores({ estado, clubeId }: { estado: EstadoJogo; clubeId: stri
               ) : doEspaco.length ? (
                 <div className="ofertas">
                   {doEspaco.map((p) => (
-                    <div key={p.id} className={`oferta${p.meta ? '' : ' segura'}`}>
+                    <div key={p.id} className={`oferta-patro${p.meta ? '' : ' segura'}`}>
                       <div className="oferta-topo">
                         <strong>{p.empresa}</strong>
                         <span className="valor">{dinheiro(p.valor)}</span>

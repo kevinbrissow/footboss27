@@ -19,3 +19,5 @@ export * from './clube';
 export * from './uniformes';
 export * from './financas';
 export * from './patrocinio';
+export * from './vestiario';
+export * from './celebracao';

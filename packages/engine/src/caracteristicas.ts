@@ -156,6 +156,7 @@ export function bonusCaracteristicas(j: Jogador, posicao: Posicao): number {
 /** Peso extra para marcar gol (finalizadores, cabeceadores, dribladores). */
 export function pesoGol(j: Jogador): number {
   return (
+    pesoEstrela(j) *
     (tem(j, 'finalizacao') ? 1.6 : 1) *
     (tem(j, 'cabeceio') ? 1.25 : 1) *
     (tem(j, 'drible') ? 1.15 : 1) *
@@ -166,12 +167,26 @@ export function pesoGol(j: Jogador): number {
 /** Peso extra para dar assistência. */
 export function pesoAssistencia(j: Jogador): number {
   return (
-    (tem(j, 'passe') ? 1.5 : 1) * (tem(j, 'armacao') ? 1.6 : 1) * (tem(j, 'cruzamento') ? 1.5 : 1) * (tem(j, 'drible') ? 1.1 : 1)
+    pesoEstrela(j) *
+    (tem(j, 'passe') ? 1.5 : 1) *
+    (tem(j, 'armacao') ? 1.6 : 1) *
+    (tem(j, 'cruzamento') ? 1.5 : 1) *
+    (tem(j, 'drible') ? 1.1 : 1)
   );
 }
 
 /** Potencial de craque (80 ou mais): estrela dourada. */
-export const ehCraque = (j: Jogador) => j.potencial >= 80;
+/** Estrela: jogador de força 80 ou mais. Rende acima da força e decide jogos. */
+export const FORCA_ESTRELA = 80;
+export const ehCraque = (j: Jogador) => j.forca >= FORCA_ESTRELA;
 
 /** Astro internacional (nome de seleção ou de grandes ligas): estrela de outra cor. */
 export const ehAstro = (j: Jogador) => !!j.astro;
+
+/**
+ * Bônus de estrela no rendimento: estrela (força 80+) +2, superestrela
+ * (astro internacional) +3,5. Soma ao rendimento do setor em forcaDoTime.
+ */
+export const bonusEstrela = (j: Jogador) => (ehAstro(j) ? 3.5 : ehCraque(j) ? 2 : 0);
+/** Estrelas aparecem mais na hora decisiva: mais gols e assistências. */
+export const pesoEstrela = (j: Jogador) => (ehAstro(j) ? 1.45 : ehCraque(j) ? 1.25 : 1);

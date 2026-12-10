@@ -1,6 +1,7 @@
+import { mensagensDaRodada, suspensaoDaExpulsao } from './vestiario';
 import { financasDaData, premiacaoDosCampeonatos } from './financas';
 import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
-import { encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
+import { devolverEmprestados, encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
 import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
 import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
@@ -196,6 +197,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   const punicoes: { jogadorId: string; tipo: 'suspensao' | 'lesao'; rodadas: number }[] = [];
 
   const jogadas: Partida[] = [];
+  const suspensoes = new Map<string, number>();
   for (const pa of ao.partidas) {
     const p = estado.partidas.find((x) => x.id === pa.partidaId)!;
     p.golsMandante = pa.mandante.gols;
@@ -220,7 +222,9 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
           punicoes.push({ jogadorId: j.id, tipo: 'suspensao', rodadas: 1 });
         }
       } else if (e.tipo === 'vermelho') {
-        punicoes.push({ jogadorId: j.id, tipo: 'suspensao', rodadas: 1 });
+        const rodadas = suspensaoDaExpulsao(e.motivo, rng);
+        suspensoes.set(j.id, rodadas);
+        punicoes.push({ jogadorId: j.id, tipo: 'suspensao', rodadas });
       } else if (e.tipo === 'lesao') {
         const rodadas = rng.int(1, 6);
         punicoes.push({ jogadorId: j.id, tipo: 'lesao', rodadas });
@@ -253,6 +257,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasDaRodada(estado, lideresAntes, lesoes);
+  mensagensDaRodada(estado, jogadas, suspensoes);
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
   prazoDosPatrocinios(estado, rng);
@@ -312,6 +317,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   }
   for (const c of estado.campeonatos) c.clubeIds = novasListas.get(c.id) ?? c.clubeIds;
 
+  devolverEmprestados(estado);
   encerrarContratos(estado, rng);
   temporadaDaBase(estado, rng);
   avancarObras(estado, true);

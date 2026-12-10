@@ -17,7 +17,7 @@ export function AbaMercado() {
   const [forcaMin, setForcaMin] = useState(0);
   const [idadeMax, setIdadeMax] = useState(40);
   const [precoMax, setPrecoMax] = useState(0);
-  const [origem, setOrigem] = useState<'todos' | 'livres' | 'venda'>('todos');
+  const [origem, setOrigem] = useState<'todos' | 'livres' | 'venda' | 'emprestados'>('todos');
   const [aberto, setAberto] = useState<string | null>(null);
 
   const resultado = useMemo(() => {
@@ -26,13 +26,13 @@ export function AbaMercado() {
       .filter(
         (j) =>
           j.clubeId !== meuId &&
-          !ehUsuario(estado, j.clubeId) &&
+          (origem === 'emprestados' ? j.emprestimo?.origemId === meuId : !ehUsuario(estado, j.clubeId)) &&
           (!busca || j.nome.toLowerCase().includes(busca)) &&
           (!posicao || j.posicao === posicao) &&
           j.forca >= forcaMin &&
           estado.ano - j.nascimento <= idadeMax &&
           (!precoMax || j.valor <= precoMax) &&
-          (origem === 'todos' || (origem === 'livres' ? j.clubeId === LIVRE : j.aVenda)),
+          (origem === 'todos' || origem === 'emprestados' || (origem === 'livres' ? j.clubeId === LIVRE : j.aVenda)),
       )
       .sort((a, b) => b.forca - a.forca)
       .slice(0, LIMITE);
@@ -92,6 +92,7 @@ export function AbaMercado() {
               ['todos', 'Todos'],
               ['livres', 'Sem clube'],
               ['venda', 'À venda'],
+              ['emprestados', 'Meus emprestados'],
             ] as const
           ).map(([v, r]) => (
             <button key={v} className={origem === v ? 'ativo' : ''} onClick={() => setOrigem(v)}>

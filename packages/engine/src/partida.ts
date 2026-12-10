@@ -16,7 +16,15 @@ import { disputarPenaltis, vantagemTrazida } from './copa';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
 import { golsEsperados } from './simulacao';
-import { SETOR_DA_POSICAO, type Escalacao, type EstadoJogo, type EventoPartida, type Jogador, type Posicao } from './tipos';
+import {
+  SETOR_DA_POSICAO,
+  type Escalacao,
+  type EstadoJogo,
+  type EventoPartida,
+  type Jogador,
+  type MotivoExpulsao,
+  type Posicao,
+} from './tipos';
 
 /**
  * Partida minuto a minuto, como no Brasfoot: o placar e os lances aparecem ao
@@ -416,7 +424,7 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       l.amarelos[x.j.id] = n;
       evento({ tipo: 'amarelo', jogadorId: x.j.id });
       if (n >= 2) {
-        evento({ tipo: 'vermelho', jogadorId: x.j.id });
+        evento({ tipo: 'vermelho', jogadorId: x.j.id, motivo: 'segundo-amarelo' });
         retirar(l, x.j.id, true);
         if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
         narrar(
@@ -430,15 +438,16 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
         narrar(p, ao, 'amarelo', rng.pick(AMARELOS).replace('{j}', x.j.nome).replace('{t}', nome(l)), l.clubeId);
       }
     } else if (linha.length && rng.chance(0.06 / 90)) {
-      const x = rng.pick(linha);
-      evento({ tipo: 'vermelho', jogadorId: x.j.id });
+      const x = rng.pickPeso(linha, pesoCartao);
+      const motivo = rng.pickPeso(MOTIVOS_DIRETO, (m) => m[1] * (m[0] === 'ultimo-homem' && x.pos !== 'ZAG' ? 0.3 : 1))[0];
+      evento({ tipo: 'vermelho', jogadorId: x.j.id, motivo });
       retirar(l, x.j.id, true);
       if (l.controlado) ao.paradas.push({ motivo: 'expulsao', jogadorId: x.j.id, clubeId: l.clubeId });
       narrar(
         p,
         ao,
         'vermelho',
-        `VERMELHO DIRETO! ${x.j.nome} acerta o adversário e está expulso! O ${nome(l)} fica com um a menos.`,
+        `VERMELHO DIRETO! ${NARRACAO_EXPULSAO[motivo].replace('{j}', x.j.nome)} O ${nome(l)} fica com um a menos.`,
         l.clubeId,
       );
     }
@@ -672,6 +681,25 @@ const CHANCES = [
   'O {t} chega com {j}, que manda para fora.',
   '{j} recebe na cara do gol e isola! Que chance perdida!',
 ];
+/** Motivos de vermelho direto e peso de sorteio. */
+const MOTIVOS_DIRETO: [MotivoExpulsao, number][] = [
+  ['falta-dura', 4],
+  ['ultimo-homem', 3],
+  ['mao', 1],
+  ['reclamacao', 1.2],
+  ['cotovelada', 1],
+  ['agressao', 0.6],
+];
+const NARRACAO_EXPULSAO: Record<MotivoExpulsao, string> = {
+  'segundo-amarelo': 'Segundo amarelo para {j}!',
+  'falta-dura': '{j} entra com a sola, de forma violenta, e o árbitro não hesita.',
+  'ultimo-homem': '{j} derruba o atacante que saía cara a cara: era o último homem.',
+  mao: '{j} tira com a mão uma bola que ia entrar!',
+  reclamacao: '{j} xinga o árbitro e leva o vermelho na hora!',
+  cotovelada: '{j} dá uma cotovelada no rosto do adversário!',
+  agressao: '{j} perde a cabeça e agride o adversário! Confusão em campo!',
+};
+
 const AMARELOS = [
   'Cartão amarelo para {j} ({t}) por falta dura.',
   '{j} chega atrasado e recebe o amarelo.',

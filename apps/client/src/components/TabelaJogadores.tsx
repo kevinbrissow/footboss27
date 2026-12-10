@@ -144,6 +144,10 @@ export function TabelaJogadores({
                             </span>
                           )}
                           {j.aVenda && <span className="tag-venda">à venda</span>}
+                          {j.aEmprestimo && <span className="tag-venda emprestimo">empréstimo</span>}
+                          {j.emprestimo && j.emprestimo.origemId !== j.clubeId && (
+                            <span className="tag-venda emprestimo">emprestado</span>
+                          )}
                         </td>
                       );
                     case 'clube': {
