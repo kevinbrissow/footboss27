@@ -68,7 +68,7 @@ export function escalarAutomatico(elenco: readonly Jogador[], formacao: Formacao
 }
 
 /** Quantos jogadores vão para o banco em cada jogo; os demais ficam fora da partida. */
-export const MAX_RESERVAS = 7;
+export const MAX_RESERVAS = 11;
 
 /**
  * Completa o banco com os melhores aptos que não são titulares: primeiro um goleiro

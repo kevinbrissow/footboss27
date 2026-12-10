@@ -21,7 +21,8 @@ import {
   type PadraoCamisa,
   type Uniforme,
 } from '@footboss/engine';
-import { Building2, GraduationCap, Shirt } from 'lucide-react';
+import { Building2, GraduationCap, Shirt, Trophy } from 'lucide-react';
+import { GaleriaTrofeus, totalTrofeus } from '../../components/GaleriaTrofeus';
 import { useState } from 'react';
 import { Camisa } from '../../components/Camisa';
 import { EstadioIlustrado } from '../../components/EstadioIlustrado';
@@ -50,6 +51,7 @@ function Estadio() {
   const clube = estado.clubes[clubeId]!;
   const [preco, setPreco] = useState(precoDoIngresso(clube));
   const [aviso, setAviso] = useState('');
+  const [galeria, setGaleria] = useState(false);
   const simulado = { ...clube, precoIngresso: preco };
   const publico = Math.round(clube.capacidade * ocupacaoEsperada(simulado));
   const ultimoEmCasa = estado.partidas
@@ -72,12 +74,16 @@ function Estadio() {
 
   return (
     <div className="cartao estadio-cartao">
+      {galeria && <GaleriaTrofeus estado={estado} clubeId={clubeId} onFechar={() => setGaleria(false)} />}
       <h2 className="com-icone">
         <Building2 size={22} /> {clube.estadio}
         <small className="suave">
           {' '}
           · {ultimoEmCasa ? `último jogo em casa: ${numero(ultimoEmCasa.publico ?? 0)} torcedores` : 'ocupação esperada'}
         </small>
+        <button className="botao pequeno botao-trofeus" onClick={() => setGaleria(true)}>
+          <Trophy size={16} /> Sala de troféus ({totalTrofeus(estado, clubeId)})
+        </button>
       </h2>
       <div className="estadio-corpo">
         <div className="estadio-desenho">

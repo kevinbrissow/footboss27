@@ -190,7 +190,7 @@ export function colocarParaEmprestimo(anterior: EstadoJogo, tecnico: number, jog
 }
 
 /** Empresta o jogador até o fim da temporada: o outro clube paga a taxa e o salário. */
-function emprestar(estado: EstadoJogo, j: Jogador, paraId: string, taxa: number) {
+export function emprestar(estado: EstadoJogo, j: Jogador, paraId: string, taxa: number) {
   const deId = j.clubeId;
   const de = estado.clubes[deId]!;
   const para = estado.clubes[paraId]!;

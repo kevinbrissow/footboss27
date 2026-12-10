@@ -7,6 +7,9 @@ import {
   podeTransferir,
   precoPedido,
   proporContratacao,
+  pedirEmprestimo,
+  taxaEmprestimo,
+  motivoRecusaEmprestimo,
   colocarAVenda,
   colocarParaEmprestimo,
   renovarContrato,
@@ -182,19 +185,37 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
         ) : deOutroHumano ? (
           <p className="vazio">Jogador de outro técnico humano.</p>
         ) : (
-          <Proposta
-            estado={estado}
-            j={j}
-            clubeId={meuId}
-            onPropor={(valor, sal, anos) => void rodar((e, v) => proporContratacao(e, v, j.id, valor, sal, anos))}
-          />
+          <>
+            <Proposta
+              estado={estado}
+              j={j}
+              clubeId={meuId}
+              onPropor={(valor, sal, anos) => void rodar((e, v) => proporContratacao(e, v, j.id, valor, sal, anos))}
+            />
+            {j.clubeId !== LIVRE && !j.emprestimo && (
+              <div className="linha-form">
+                <strong>Pedir emprestado</strong>
+                <small>
+                  Até o fim da temporada · taxa {dinheiro(taxaEmprestimo(j))} · você paga o salário ({dinheiro(j.salario)}/mês)
+                  {motivoRecusaEmprestimo(estado, j) ? ` · ${motivoRecusaEmprestimo(estado, j)}` : ''}
+                </small>
+                <button
+                  className="botao"
+                  disabled={!podeTransferir(estado)}
+                  onClick={() => void rodar((e, v) => pedirEmprestimo(e, v, j.id))}
+                >
+                  Pedir empréstimo
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 }
 
-function CampoDinheiro({ valor, onChange, rotulo }: { valor: number; onChange: (v: number) => void; rotulo: string }) {
+export function CampoDinheiro({ valor, onChange, rotulo }: { valor: number; onChange: (v: number) => void; rotulo: string }) {
   return (
     <label className="campo-rotulo">
       {rotulo}

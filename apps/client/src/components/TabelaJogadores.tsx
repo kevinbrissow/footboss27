@@ -7,7 +7,7 @@ import { Escudo } from './Escudo';
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
 
-type Coluna =
+export type Coluna =
   | 'pos'
   | 'nome'
   | 'clube'
@@ -74,12 +74,15 @@ export function TabelaJogadores({
   jogadores,
   colunas,
   onAbrir,
+  onMenu,
   destaque,
 }: {
   estado: EstadoJogo;
   jogadores: Jogador[];
   colunas: Coluna[];
   onAbrir: (id: string) => void;
+  /** Botão direito na linha: abre um menu de ações. */
+  onMenu?: (id: string, x: number, y: number) => void;
   destaque?: Set<string>;
 }) {
   const [ordem, setOrdem] = useState<{ col: Coluna; inv: boolean }>({ col: 'pos', inv: false });
@@ -117,6 +120,14 @@ export function TabelaJogadores({
                 key={j.id}
                 className={`${destaque?.has(j.id) ? 'titular' : ''} ${j.lesao > 0 || j.suspensao > 0 ? 'indisponivel' : ''}`}
                 onClick={() => onAbrir(j.id)}
+                onContextMenu={
+                  onMenu
+                    ? (e) => {
+                        e.preventDefault();
+                        onMenu(j.id, e.clientX, e.clientY);
+                      }
+                    : undefined
+                }
               >
                 {colunas.map((c) => {
                   switch (c) {

@@ -25,6 +25,10 @@ import {
   colocarParaEmprestimo,
   bonusEstrela,
   titulosParaCelebrar,
+  pedirEmprestimo,
+  proporJunior,
+  precoJunior,
+  taxaEmprestimo,
   marcarCelebrados,
   MOTIVO_EXPULSAO,
   salarioPedido,
@@ -883,6 +887,32 @@ describe('temporada completa', () => {
     const t2 = titulosParaCelebrar(e).find((x) => x.campeonatoId === 'd1')!;
     expect(t2.ultimos[0]).toEqual({ ano: liga.ano, clubeId: liga.campeaoId });
     if (t2.campeaoId === liga.campeaoId) expect(t2.vezes).toBe(2);
+  });
+
+  it('times: todos os clubes têm base; pedir empréstimo e comprar garoto de outro clube', () => {
+    let e = novoJogo(bancoDeTeste(8), { tecnicos: [{ clubeId: 'c1-0', nome: 'K' }], seed: 12 });
+    expect(Object.keys(e.clubes).every((id) => (e.juniores?.[id]?.length ?? 0) > 0)).toBe(true);
+    e.clubes['c1-0']!.caixa = 1e9;
+    // Titular não sai; reserva sai emprestado.
+    const doOutro = elencoDo(e, 'c1-4').sort((a, b) => b.forca - a.forca);
+    expect(pedirEmprestimo(e, 0, doOutro[0]!.id).ok).toBe(false);
+    const reserva = doOutro.at(-1)!;
+    const caixa = e.clubes['c1-0']!.caixa;
+    const r = pedirEmprestimo(e, 0, reserva.id);
+    expect(r.ok).toBe(true);
+    e = r.estado;
+    expect(e.jogadores[reserva.id]!.clubeId).toBe('c1-0');
+    expect(e.jogadores[reserva.id]!.emprestimo?.origemId).toBe('c1-4');
+    expect(e.clubes['c1-0']!.caixa).toBe(caixa - taxaEmprestimo(reserva));
+    // Garoto da base: abaixo do pedido recusa; no preço vem para a sua base.
+    const garoto = e.juniores!['c1-4']![0]!;
+    const preco = precoJunior(e, garoto);
+    expect(proporJunior(e, 0, garoto.id, preco * 0.5).ok).toBe(false);
+    const c = proporJunior(e, 0, garoto.id, preco);
+    expect(c.ok).toBe(true);
+    expect(c.estado.juniores!['c1-4']!.some((j) => j.id === garoto.id)).toBe(false);
+    const naBase = c.estado.juniores!['c1-0']!.some((j) => j.id === garoto.id);
+    expect(naBase || c.estado.jogadores[garoto.id]?.clubeId === 'c1-0').toBe(true);
   });
 
   it('rejeita save de versão futura', () => {

@@ -18,6 +18,7 @@ import { AbaMensagens } from './painel/AbaMensagens';
 import { AbaMercado } from './painel/AbaMercado';
 import { AbaRodada } from './painel/AbaRodada';
 import { AbaTatica } from './painel/AbaTatica';
+import { AbaTimes } from './painel/AbaTimes';
 
 const ABAS = {
   rodada: { titulo: 'Rodada', Componente: AbaRodada },
@@ -26,6 +27,7 @@ const ABAS = {
   classificacao: { titulo: 'Classificação', Componente: AbaClassificacao },
   estatisticas: { titulo: 'Estatísticas', Componente: AbaEstatisticas },
   mercado: { titulo: 'Mercado', Componente: AbaMercado },
+  times: { titulo: 'Times', Componente: AbaTimes },
   clube: { titulo: 'Clube', Componente: AbaClube },
   financas: { titulo: 'Finanças', Componente: AbaFinancas },
   mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },

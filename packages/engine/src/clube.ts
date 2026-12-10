@@ -92,15 +92,17 @@ export function avancarObras(estado: EstadoJogo, concluirTudo = false) {
 export const MAX_JUNIORES = 12;
 export const IDADE_LIMITE_JUNIORES = 20;
 
-/** Novos garotos na base dos clubes humanos (início de jogo e de cada temporada). */
+/**
+ * Novos garotos na base de todos os clubes (início de jogo e de cada temporada).
+ * Os clubes dos técnicos humanos revelam mais; os da IA, um pouco menos.
+ */
 export function revelarJuniores(estado: EstadoJogo, rng: Rng, qtd = 4) {
   estado.juniores ??= {};
   const posicoes = COMPOSICAO_ELENCO.flatMap(([pos, n]) => Array<Posicao>(n).fill(pos));
-  for (const t of estado.tecnicos) {
-    if (t.demissao) continue;
-    const clube = estado.clubes[t.clubeId]!;
+  const humanos = new Set(estado.tecnicos.filter((t) => !t.demissao).map((t) => t.clubeId));
+  for (const clube of Object.values(estado.clubes)) {
     const base = (estado.juniores[clube.id] ??= []);
-    const novos = Math.min(qtd, MAX_JUNIORES - base.length);
+    const novos = Math.min(humanos.has(clube.id) ? qtd : Math.ceil(qtd * 0.6), MAX_JUNIORES - base.length);
     for (let i = 0; i < novos; i++) {
       const idade = rng.int(15, 17);
       const j = gerarJogador(rng, {
@@ -138,7 +140,7 @@ export function temporadaDaBase(estado: EstadoJogo, rng: Rng) {
   }
 }
 
-function subir(estado: EstadoJogo, clubeId: string, j: Jogador) {
+export function subir(estado: EstadoJogo, clubeId: string, j: Jogador) {
   const usados = new Set(
     Object.values(estado.jogadores)
       .filter((x) => x.clubeId === clubeId)

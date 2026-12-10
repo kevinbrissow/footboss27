@@ -126,27 +126,29 @@ function SelecaoDeClube({
           </button>
           <div className="carrossel-centro">
             <Escudo clube={clube} tamanho={220} />
-            <h2>{clube.nome}</h2>
-            <dl className="ficha">
-              <dt>Cidade</dt>
-              <dd>{clube.cidade}</dd>
-              <dt>Estádio</dt>
-              <dd>
-                {clube.estadio} ({numero(clube.capacidade)})
-              </dd>
-              <dt>Força do elenco</dt>
-              <dd>{Math.round(forcaMediaPorReputacao(clube.reputacao))}</dd>
-              <dt>Caixa</dt>
-              <dd>{dinheiro(clube.caixa)}</dd>
-            </dl>
+            <div className="carrossel-info">
+              <h2>{clube.nome}</h2>
+              <dl className="ficha">
+                <dt>Cidade</dt>
+                <dd>{clube.cidade}</dd>
+                <dt>Estádio</dt>
+                <dd>
+                  {clube.estadio} ({numero(clube.capacidade)})
+                </dd>
+                <dt>Força do elenco</dt>
+                <dd>{Math.round(forcaMediaPorReputacao(clube.reputacao))}</dd>
+                <dt>Caixa</dt>
+                <dd>{dinheiro(clube.caixa)}</dd>
+              </dl>
+            </div>
           </div>
           <button className="seta" onClick={() => mover(1)} aria-label="Próximo">
             <ChevronRight size={96} />
           </button>
         </div>
 
-        {/* Duas linhas: metade dos clubes em cima, metade embaixo. */}
-        <div className="miniaturas" style={{ gridTemplateColumns: `repeat(${Math.ceil(clubes.length / 2)}, auto)` }}>
+        {/* Todos os clubes numa linha (quebra só se a tela for estreita). */}
+        <div className="miniaturas">
           {clubes.map((c, i) => (
             <button
               key={c.id}

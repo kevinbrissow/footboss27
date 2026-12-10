@@ -77,14 +77,16 @@ h2 { margin: 0 0 12px; font-size: 1.6rem; }
 .carrossel { display: flex; align-items: center; justify-content: center; gap: 24px; }
 .seta { background: none; border: none; color: #fff; transition: color 0.2s; }
 .seta:hover { color: var(--verde-claro); }
-.carrossel-centro { display: grid; justify-items: center; gap: 8px; min-width: 380px; }
-.carrossel-centro h2 { font-size: 2.6rem; margin: 8px 0 0; }
+.carrossel-centro { display: flex; align-items: center; gap: 28px; min-width: 520px; }
+.carrossel-info { display: grid; gap: 10px; justify-items: start; }
+.carrossel-info .ficha dt { text-align: left; }
+.carrossel-centro h2 { font-size: 2.6rem; margin: 0; }
 .ficha { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; }
 .ficha dt { color: var(--texto-suave); text-align: right; }
 .ficha dd { margin: 0; }
-.miniaturas { display: grid; gap: 6px; justify-content: center; margin: 20px 0; }
+.miniaturas { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; margin: 20px 0; }
 .miniaturas button.ocupado { opacity: 0.25; filter: grayscale(1); }
-.miniaturas button { background: none; border: 2px solid transparent; border-radius: 8px; padding: 4px; opacity: 0.6; }
+.miniaturas button { background: none; border: 2px solid transparent; border-radius: 8px; padding: 3px; opacity: 0.6; line-height: 0; }
 .miniaturas button:hover, .miniaturas button.ativa { opacity: 1; border-color: #fff; }
 .rodape-acoes { display: flex; justify-content: center; gap: 16px; }
 .rodape-acoes .campo { width: 260px; }
@@ -686,9 +688,10 @@ html, body, #root { height: 100%; overflow: hidden; }
 .aba-clube .acoes-linha .botao { padding: 4px 8px; font-size: 0.85rem; }
 .texto-curto { margin: 0 0 8px; font-size: 0.85rem; }
 .fundo { display: grid; place-items: center; }
-.fundo > .painel-vidro { max-height: 100%; overflow: auto; padding: 16px 28px; }
+.fundo > .painel-vidro { max-height: 100%; overflow: hidden; padding: 16px 28px; }
+.painel-vidro.escolher { width: min(1320px, 100%); }
 .escolher .titulo { font-size: clamp(1.6rem, 3.2vw, 2.6rem); margin-bottom: 10px; }
-.carrossel-centro .escudo { width: min(200px, 22vh) !important; height: min(200px, 22vh) !important; }
+.carrossel-centro .escudo { width: min(200px, 26vh) !important; height: min(200px, 26vh) !important; }
 .escolher .ficha { font-size: 0.92rem; }
 /* Camisas e textos do campinho crescem com o tamanho do campo */
 .campinho { container-type: size; }
@@ -716,7 +719,7 @@ html, body, #root { height: 100%; overflow: hidden; }
 .reservas h3.zona-lista { border: 1px dashed transparent; border-radius: 6px; padding: 2px 6px; margin: 0 0 4px; font-size: 1.1rem; }
 .reservas h3.zona-lista.alvo { border-color: #facc15; background: rgba(250, 204, 21, 0.12); }
 .reservas h3.zona-lista + ul { margin-bottom: 8px; }
-.reservas ul.lista-banco { flex: 0 0 auto; max-height: none; overflow: visible; }
+.reservas ul.lista-banco { flex: 0 1 auto; min-height: 90px; max-height: none; overflow: auto; }
 .reservas ul.lista-fora { flex: 1 1 0; min-height: 60px; }
 .reserva.nao-relacionado { opacity: 0.7; }
 .reserva.nao-relacionado .nome { color: var(--texto-suave); }
@@ -727,7 +730,7 @@ html, body, #root { height: 100%; overflow: hidden; }
 }
 .mini-botao:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
 .mini-botao:disabled { opacity: 0.3; cursor: not-allowed; }
-.lista-banco .reserva { padding-top: 2px; padding-bottom: 2px; }
+.lista-banco .reserva, .lista-fora .reserva { padding-top: 1px; padding-bottom: 1px; }
 .escolha-camisa { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--borda); }
 .escolha-camisa button {
   display: grid; place-items: center; padding: 2px 4px; border-radius: 7px; border: 2px solid transparent; background: none; cursor: pointer;
@@ -842,3 +845,37 @@ html, body, #root { height: 100%; overflow: hidden; }
 @keyframes cel-escudo { from { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
 @media (max-width: 1100px) { .celebracao-conteudo { grid-template-columns: 1fr; gap: 16px; justify-items: center; } .celebracao-taca .taca { height: 200px; } }
 @media (prefers-reduced-motion: reduce) { .celebracao *, .celebracao { animation: none !important; } }
+
+/* ---------- Sala de troféus ---------- */
+.botao-trofeus { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.galeria-trofeus { width: min(1000px, 100%); background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--c1) 35%, #0b130e), #070b08 70%); }
+.galeria-trofeus .forca-grande { display: flex; align-items: center; gap: 8px; color: #facc15; }
+.estante { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 34px; padding: 18px 8px 8px; }
+.prateleira { margin: 0; display: grid; justify-items: center; gap: 8px; width: 190px; }
+.taca-na-estante { position: relative; height: 190px; width: 100%; display: grid; place-items: end center; padding-bottom: 12px;
+  background: linear-gradient(transparent 92%, #5b3a1c 92%, #3b2410 100%); }
+.taca-na-estante .taca-foto, .taca-na-estante .taca { max-width: 170px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.7)); }
+.vezes-titulo { position: absolute; right: 4px; top: 4px; background: #facc15; color: #1a1300; font-weight: 900; border-radius: 12px; padding: 2px 9px; font-family: var(--numeros); }
+.prateleira figcaption { display: grid; justify-items: center; text-align: center; gap: 2px; }
+.prateleira figcaption small { color: var(--texto-suave); font-family: var(--numeros); }
+.estante.vazia { flex-direction: column; align-items: center; color: var(--texto-suave); padding: 40px; opacity: 0.8; }
+
+/* ---------- Times (todos os clubes) ---------- */
+.aba-times { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 8px; }
+.aba-times > .rolagem-tabela { flex: 1 1 0; min-height: 0; overflow: auto; }
+.times-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.times-selects { display: flex; gap: 8px; align-items: center; }
+.times-selects .campo { width: auto; min-width: 200px; }
+.times-clube { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.times-clube h2 { margin: 0; }
+.times-clube > div { display: grid; gap: 2px; min-width: 0; }
+.times-clube small { color: var(--texto-suave); }
+.times-barra { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.menu-contexto { position: fixed; z-index: 120; width: 280px; background: #0d1711; border: 1px solid var(--borda); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6); padding: 6px; display: grid; gap: 2px; }
+.menu-contexto-topo { display: grid; gap: 2px; padding: 6px 8px 8px; border-bottom: 1px solid var(--borda); margin-bottom: 4px; }
+.menu-contexto-topo small { color: var(--texto-suave); font-size: 0.78rem; }
+.menu-contexto button { display: grid; text-align: left; gap: 1px; background: none; border: 0; color: inherit; padding: 7px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+.menu-contexto button:hover:not(:disabled) { background: rgba(11, 122, 69, 0.45); }
+.menu-contexto button:disabled { opacity: 0.45; cursor: not-allowed; }
+.menu-contexto button small { color: var(--texto-suave); font-size: 0.75rem; }
+.proposta-junior { width: min(560px, 100%); display: grid; gap: 14px; }
