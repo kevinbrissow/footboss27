@@ -150,7 +150,7 @@ export function valorDeMercado(forca: number, idade: number): number {
 }
 
 export function salarioPara(valor: number): number {
-  return arredondar(Math.max(3_000, valor * 0.008));
+  return arredondar(Math.max(5_000, valor * 0.045));
 }
 
 function arredondar(v: number): number {

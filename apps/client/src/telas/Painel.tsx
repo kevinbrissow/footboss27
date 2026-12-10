@@ -10,6 +10,7 @@ import { Configuracoes } from './Configuracoes';
 import { PreJogo } from './painel/PreJogo';
 import { AbaClassificacao } from './painel/AbaClassificacao';
 import { AbaClube } from './painel/AbaClube';
+import { AbaFinancas } from './painel/AbaFinancas';
 import { AbaEstatisticas } from './painel/AbaEstatisticas';
 import { AbaElenco } from './painel/AbaElenco';
 import { AbaMensagens } from './painel/AbaMensagens';
@@ -25,6 +26,7 @@ const ABAS = {
   estatisticas: { titulo: 'Estatísticas', Componente: AbaEstatisticas },
   mercado: { titulo: 'Mercado', Componente: AbaMercado },
   clube: { titulo: 'Clube', Componente: AbaClube },
+  financas: { titulo: 'Finanças', Componente: AbaFinancas },
   mensagens: { titulo: 'Mensagens', Componente: AbaMensagens },
 } as const;
 type Aba = keyof typeof ABAS;

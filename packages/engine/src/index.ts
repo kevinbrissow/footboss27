@@ -17,3 +17,5 @@ export * from './mercado';
 export * from './copa';
 export * from './clube';
 export * from './uniformes';
+export * from './financas';
+export * from './patrocinio';

@@ -1,3 +1,4 @@
+import { ocupacaoDoJogo } from './financas';
 import { camisaContra, uniformesDo } from './uniformes';
 import {
   disponivel,
@@ -12,7 +13,6 @@ import {
 import { pesoAssistencia, pesoGol } from './caracteristicas';
 import { clubesHumanos } from './confianca';
 import { disputarPenaltis, vantagemTrazida } from './copa';
-import { ocupacaoEsperada } from './clube';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
 import { golsEsperados } from './simulacao';
@@ -175,7 +175,7 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
   for (const p of estado.partidas) {
     if (p.rodada !== estado.rodadaAtual) continue;
     const mandante = estado.clubes[p.mandanteId]!;
-    const ocupacao = Math.min(1, Math.max(0.05, ocupacaoEsperada(mandante) + rng.normal(0, 0.08)));
+    const ocupacao = Math.min(1, Math.max(0.05, ocupacaoDoJogo(estado, p) * (1 + rng.normal(0, 0.07))));
     const narrar = controlados.has(p.mandanteId) || controlados.has(p.visitanteId);
     const ladoM = lado(p.mandanteId);
     const ladoV = lado(p.visitanteId);

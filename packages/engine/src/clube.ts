@@ -1,3 +1,4 @@
+import { movimentar } from './financas';
 import { escalarAutomatico } from './escalacao';
 import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, limitar, salarioPara, valorDeMercado } from './gerador';
 import { enviarMensagem, MAX_ELENCO, type Resultado } from './mercado';
@@ -62,7 +63,7 @@ export function ampliarEstadio(anterior: EstadoJogo, tecnico: number, lugares: n
   if (custo > c0.caixa) return { estado: anterior, ok: false, texto: 'O clube não tem caixa para essa obra.' };
   const estado = structuredClone(anterior);
   const c = estado.clubes[t.clubeId]!;
-  c.caixa -= custo;
+  movimentar(estado, c.id, 'obras', -custo, `Ampliação: +${lugares.toLocaleString('pt-BR')} lugares`);
   c.obra = { lugares, restantes: duracaoObra(lugares) };
   return { estado, ok: true, texto: `Obra iniciada: +${lugares.toLocaleString('pt-BR')} lugares em ${c.obra.restantes} datas.` };
 }

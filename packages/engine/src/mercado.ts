@@ -1,3 +1,4 @@
+import { movimentar } from './financas';
 import { ehUsuario } from './confianca';
 import { forcaMediaPorReputacao, salarioPara } from './gerador';
 import { rodadaEquivalente } from './copa';
@@ -78,8 +79,8 @@ function transferir(estado: EstadoJogo, j: Jogador, paraId: string, preco: numbe
   const deId = j.clubeId;
   const de = estado.clubes[deId];
   const para = estado.clubes[paraId];
-  if (para) para.caixa -= preco;
-  if (de) de.caixa += preco;
+  movimentar(estado, paraId, 'contratacoes', -preco, j.nome);
+  movimentar(estado, deId, 'vendas', preco, j.nome);
   const numeros = new Set(elenco(estado, paraId).map((o) => o.numero));
   j.clubeId = paraId;
   if (numeros.has(j.numero)) j.numero = [...Array(99).keys()].map((n) => n + 1).find((n) => !numeros.has(n)) ?? j.numero;
@@ -199,7 +200,7 @@ export function dispensar(anterior: EstadoJogo, tecnico: number, jogadorId: stri
     return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
   const estado = structuredClone(anterior);
   const j = estado.jogadores[jogadorId]!;
-  estado.clubes[t.clubeId]!.caixa -= j.salario * 3;
+  movimentar(estado, t.clubeId, 'contratacoes', -j.salario * 3, `Rescisão: ${j.nome}`);
   const esc = estado.escalacoes[t.clubeId];
   if (esc) {
     esc.titulares = esc.titulares.map((id) => (id === j.id ? '' : id));

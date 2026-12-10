@@ -1,5 +1,5 @@
-import { CARACTERISTICAS, ehCraque, LIVRE, type EstadoJogo, type Jogador } from '@footboss/engine';
-import { Star } from 'lucide-react';
+import { Estrela } from './Estrela';
+import { CARACTERISTICAS, LIVRE, type EstadoJogo, type Jogador } from '@footboss/engine';
 import { useState } from 'react';
 import { dinheiro } from '../lib/formato';
 import { BarraEnergia } from './EditorEscalacao';
@@ -129,7 +129,7 @@ export function TabelaJogadores({
                     case 'nome':
                       return (
                         <td key={c} className="esq nome-jogador">
-                          {ehCraque(j) && <Star className="estrela" size={14} fill="currentColor" />}
+                          <Estrela jogador={j} tamanho={14} />
                           {j.nome}
                           {j.lesao > 0 && (
                             <span className="situacao" title={`Lesionado (${j.lesao})`}>

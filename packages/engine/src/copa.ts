@@ -1,3 +1,4 @@
+import { movimentar } from './financas';
 import { tem } from './caracteristicas';
 import { publicar } from './noticias';
 import type { Rng } from './rng';
@@ -198,7 +199,7 @@ export function avancarCopa(estado: EstadoJogo) {
     const perdedor = c.vencedorId === c.a ? c.b : c.a;
     const premio = PREMIO[atual + (FASES.length - copa.fases.length)] ?? 0;
     const clube = estado.clubes[c.vencedorId];
-    if (clube) clube.caixa += premio;
+    if (clube) movimentar(estado, clube.id, 'premiacao', premio, `${copa.nome}: ${fase.nome}`);
     noticiaDoConfronto(estado, fase, atual === copa.fases.length - 1, c.vencedorId, perdedor, ga, gb, decisivo);
   }
 

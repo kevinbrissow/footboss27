@@ -1,7 +1,8 @@
 // Gerado a partir da base do Prancheta FC (elencos de referência de 2025, compilados manualmente).
-// Formato: [clubeId, nome, posição, idade em 2025, nacionalidade, força, potencial, valor (R$), contrato até]
+// Formato: [clubeId, nome, posição, idade em 2025, nacionalidade, força, potencial, valor (R$), contrato até, características?]
+// Atualize com tools/importar-elencos.mjs (formato do CSV em tools/ELENCOS.md).
 // prettier-ignore
-export const ELENCOS_REAIS: [string, string, string, number, string, number, number, number, number][] = [
+export const ELENCOS_REAIS: [string, string, string, number, string, number, number, number, number, string[]?][] = [
   ["flamengo","Agustín Rossi","GOL",29,"Argentina",80,81,28500000,2027],
   ["flamengo","Matheus Cunha","GOL",24,"Brasil",72,77,6900000,2029],
   ["flamengo","Guillermo Varela","LD",32,"Uruguai",75,75,4800000,2026],

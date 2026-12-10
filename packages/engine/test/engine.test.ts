@@ -26,6 +26,9 @@ import {
   recuperacaoPorRodada,
   iniciarRodada,
   MAX_RESERVAS,
+  assinarPatrocinio,
+  resumoFinanceiro,
+  ocupacaoDoJogo,
   lancarUniformes,
   uniformesPadrao,
   uniformesDo,
@@ -625,6 +628,50 @@ describe('temporada completa', () => {
     expect(elencoDo(e, 'c1-1').some((j) => j.id === alguem.id)).toBe(false);
     expect(elencoDo(e, 'c1-1').length).toBe(27);
     expect(titulosPorClube(e)).toEqual([]);
+  });
+
+  it('finanças: extrato, patrocínios com adiantamento, prazo e acerto no fim', () => {
+    let e = novoJogo(bancoDeTeste(8), { tecnicos: [{ clubeId: 'c1-0', nome: 'K' }], seed: 9 });
+    // Time forte, para o técnico não ser demitido no meio do teste.
+    for (const j of Object.values(e.jogadores)) if (j.clubeId === 'c1-0') j.forca = 95;
+    const ofertas = e.clubes['c1-0']!.patrocinios!;
+    expect(ofertas).toHaveLength(9);
+    expect(ofertas.filter((o) => !o.meta)).toHaveLength(3);
+    const master = ofertas.find((o) => o.espaco === 'master' && !o.meta)!;
+    const antes = e.clubes['c1-0']!.caixa;
+    const r = assinarPatrocinio(e, 0, master.id);
+    expect(r.ok).toBe(true);
+    e = r.estado;
+    expect(e.clubes['c1-0']!.caixa).toBe(antes + master.adiantamento);
+    expect(e.clubes['c1-0']!.patrocinios!.filter((o) => o.espaco === 'master')).toHaveLength(1);
+    const caixa0 = e.clubes['c1-0']!.caixa;
+    while (!temporadaEncerrada(e)) e = jogarRodada(e);
+    // Passado o prazo, a diretoria assina as seguras dos outros espaços.
+    expect(e.clubes['c1-0']!.patrocinios!.every((p) => p.situacao !== 'oferta')).toBe(true);
+    expect(e.clubes['c1-0']!.patrocinios!.filter((p) => p.situacao === 'ativo' || p.situacao === 'cumprido')).toHaveLength(3);
+    const resumo = resumoFinanceiro(e, 'c1-0');
+    expect(resumo.receitas.bilheteria).toBeGreaterThan(0);
+    expect(resumo.receitas.tv).toBeGreaterThan(0);
+    expect(resumo.despesas.salarios).toBeGreaterThan(0);
+    // O extrato explica toda a variação do caixa (desde a assinatura do primeiro contrato).
+    const doAno = e.lancamentos!.filter((l) => l.clubeId === 'c1-0' && l.ano === e.ano);
+    const depois = doAno.slice(1).reduce((s, l) => s + l.valor, 0);
+    expect(e.tecnicos[0]!.demissao).toBeNull();
+    expect(e.clubes['c1-0']!.caixa - caixa0).toBe(depois);
+    const final = encerrarTemporada(e);
+    const seguro = final.clubes['c1-0']!.patrocinios?.find((p) => p.id === master.id);
+    // Os contratos da temporada passada foram acertados: o seguro (sem meta) pagou o restante.
+    expect(final.lancamentos!.some((l) => l.descricao === `${master.empresa}: restante`)).toBe(true);
+    expect(seguro === undefined || seguro.situacao === 'cumprido').toBe(true);
+    expect(final.clubes['c1-0']!.patrocinios!.filter((p) => p.ano === final.ano)).toHaveLength(9);
+  });
+
+  it('público: clássico e time embalado levam mais gente', () => {
+    const e = novoJogo(bancoDeTeste(8), { tecnicos: [{ clubeId: 'c1-0', nome: 'K' }], seed: 9 });
+    const jogo = { mandanteId: 'c1-0', visitanteId: 'c1-1', campeonatoId: 'd1', rodada: 1 };
+    const normal = ocupacaoDoJogo(e, jogo);
+    e.clubes['c1-0']!.rivais = ['c1-1'];
+    expect(ocupacaoDoJogo(e, jogo)).toBeGreaterThan(normal);
   });
 
   it('rejeita save de versão futura', () => {

@@ -170,5 +170,8 @@ export function pesoAssistencia(j: Jogador): number {
   );
 }
 
-/** Craque do jogo: aparece com estrela. */
-export const ehCraque = (j: Jogador) => j.forca >= 80;
+/** Potencial de craque (80 ou mais): estrela dourada. */
+export const ehCraque = (j: Jogador) => j.potencial >= 80;
+
+/** Astro internacional (nome de seleção ou de grandes ligas): estrela de outra cor. */
+export const ehAstro = (j: Jogador) => !!j.astro;

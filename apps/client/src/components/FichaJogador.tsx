@@ -1,7 +1,7 @@
+import { Estrela } from './Estrela';
 import {
   CARACTERISTICAS,
   dispensar,
-  ehCraque,
   ehUsuario,
   LIVRE,
   podeTransferir,
@@ -14,7 +14,7 @@ import {
   type EstadoJogo,
   type Jogador,
 } from '@footboss/engine';
-import { Star, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dinheiro } from '../lib/formato';
 import { useJogo, useTecnico } from '../store/jogo';
@@ -62,7 +62,7 @@ export function FichaJogador({ jogadorId, onFechar }: { jogadorId: string; onFec
               {clube?.nome ?? 'Jogador livre'} · nº {j.numero}
             </small>
             <h2>
-              {ehCraque(j) && <Star className="estrela" size={22} fill="currentColor" />} {j.nome}
+              <Estrela jogador={j} tamanho={22} /> {j.nome}
             </h2>
           </div>
           <div className="forca-grande" title="Força">

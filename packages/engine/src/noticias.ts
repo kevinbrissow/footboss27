@@ -1,3 +1,4 @@
+import { movimentar } from './financas';
 import { rodadaEquivalente } from './copa';
 import { calcularArtilharia, calcularClassificacao } from './classificacao';
 import { ehUsuario } from './confianca';
@@ -336,8 +337,8 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
     const vendedor = estado.clubes[j.clubeId]!;
     const preco = Math.round((j.valor * (1 + rng.next() * 0.4)) / 100_000) * 100_000 || j.valor;
 
-    comprador.caixa -= preco;
-    vendedor.caixa += preco;
+    movimentar(estado, comprador.id, 'contratacoes', -preco, j.nome);
+    movimentar(estado, vendedor.id, 'vendas', preco, j.nome);
     elencos.set(
       vendedor.id,
       (elencos.get(vendedor.id) ?? []).filter((o) => o.id !== j.id),

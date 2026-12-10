@@ -8,6 +8,7 @@ import {
   SECUNDARIAS,
   salarioPara,
   type BancoDeDados,
+  type Caracteristica,
   type Campeonato,
   type ClubeBase,
   type Jogador,
@@ -15,6 +16,7 @@ import {
 } from '@footboss/engine';
 import { CLUBES } from './clubes';
 import { ANO_INICIAL, DIVISOES_2027 } from './divisoes';
+import { ASTROS } from './astros';
 import { ELENCOS_REAIS } from './elencos-reais';
 import { rivaisDe, RIVALIDADES } from './rivais';
 
@@ -41,11 +43,13 @@ export function criarBancoDeDados(seed = ANO_INICIAL): BancoDeDados {
     for (const id of d.clubeIds) {
       const c = porId.get(id);
       if (!c) throw new Error(`Clube sem cadastro: ${id}`);
-      clubes.push({ ...c, caixa: Math.round(c.reputacao ** 2 * 20_000), rivais: rivaisDe(c.id) });
       const reais = REAIS_POR_CLUBE.get(id);
-      jogadores.push(
-        ...(reais ? elencoReal(rng, id, reais, proximoId) : gerarElenco(rng, c.id, c.reputacao, ANO_INICIAL, proximoId)),
-      );
+      const elenco = reais ? elencoReal(rng, id, reais, proximoId) : gerarElenco(rng, c.id, c.reputacao, ANO_INICIAL, proximoId);
+      jogadores.push(...elenco);
+      // Caixa inicial: uns meses de folha mais uma reserva conforme o tamanho e a divisão do clube.
+      const folhaMensal = elenco.reduce((s, j) => s + j.salario, 0);
+      const reserva = c.reputacao ** 2 * (d.nivel === 1 ? 4_000 : d.nivel === 2 ? 1_200 : 400);
+      clubes.push({ ...c, caixa: Math.round((folhaMensal * 3 + reserva) / 100_000) * 100_000, rivais: rivaisDe(c.id) });
     }
   }
   return { ano: ANO_INICIAL, clubes, jogadores, campeonatos };
@@ -63,8 +67,16 @@ for (const r of ELENCOS_REAIS) {
 
 /** Números de camisa preferidos por posição (o mais forte pega o primeiro livre). */
 const NUMEROS: Record<Posicao, number[]> = {
-  GOL: [1, 12, 23, 31], LD: [2, 13, 22], ZAG: [3, 4, 14, 15, 25, 33], LE: [6, 16, 26], VOL: [5, 8, 15, 21, 29],
-  MC: [8, 18, 20, 28], MEI: [10, 20, 30, 18], PE: [11, 17, 27], PD: [7, 17, 19], ATA: [9, 19, 99, 39],
+  GOL: [1, 12, 23, 31],
+  LD: [2, 13, 22],
+  ZAG: [3, 4, 14, 15, 25, 33],
+  LE: [6, 16, 26],
+  VOL: [5, 8, 15, 21, 29],
+  MC: [8, 18, 20, 28],
+  MEI: [10, 20, 30, 18],
+  PE: [11, 17, 27],
+  PD: [7, 17, 19],
+  ATA: [9, 19, 99, 39],
 };
 
 function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: () => string): Jogador[] {
@@ -77,7 +89,7 @@ function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: (
   };
   const elenco: Jogador[] = [...linhas]
     .sort((a, b) => b[5] - a[5])
-    .map(([, nome, posicao, idade, nacionalidade, forca, potencial, valor, contrato]) => {
+    .map(([, nome, posicao, idade, nacionalidade, forca, potencial, valor, contrato, carac]) => {
       const pos = posicao as Posicao;
       return {
         id: proximoId(),
@@ -90,6 +102,7 @@ function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: (
         pe: pos === 'LE' || pos === 'PE' ? 'E' : rng.chance(0.2) ? 'E' : 'D',
         forca,
         potencial: Math.max(forca, potencial),
+        ...(ASTROS.has(nome) ? { astro: true } : {}),
         numero: numero(pos),
         valor,
         salario: salarioPara(valor),
@@ -98,7 +111,9 @@ function elencoReal(rng: Rng, clubeId: string, linhas: LinhaReal[], proximoId: (
         lesao: 0,
         suspensao: 0,
         amarelos: 0,
-        caracteristicas: caracteristicasPadrao({ id: `${clubeId}:${nome}`, nome, posicao: pos }),
+        caracteristicas: carac?.length
+          ? (carac as Caracteristica[])
+          : caracteristicasPadrao({ id: `${clubeId}:${nome}`, nome, posicao: pos }),
         estatisticas: { temporada: estatisticasZeradas(), carreira: estatisticasZeradas() },
       };
     });

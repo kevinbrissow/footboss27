@@ -35,6 +35,8 @@ export interface Jogador {
   forca: number;
   /** Teto de evolução, 1–99. */
   potencial: number;
+  /** Astro internacional: reconhecido fora do país (estrela de outra cor). */
+  astro?: boolean;
   numero: number;
   /** Valor de mercado em R$. */
   valor: number;
@@ -107,6 +109,12 @@ export interface Clube {
   uniformes?: [Uniforme, Uniforme, Uniforme];
   /** Ano em que o técnico lançou as camisas (uma vez por temporada). */
   uniformesAno?: number;
+  /** Cota de TV anual equivalente à Série A (a de cada divisão sai dela). */
+  cotaTvBase?: number;
+  /** Patrocínio anual (soma dos espaços) equivalente à Série A. */
+  patrocinioBase?: number;
+  /** Ofertas e contratos de patrocínio da temporada (clubes dos técnicos humanos). */
+  patrocinios?: import('./patrocinio').Patrocinio[];
 }
 
 export type PadraoCamisa = 'lisa' | 'listras' | 'faixa' | 'metade' | 'aros' | 'gola';
@@ -209,6 +217,7 @@ export type TipoNoticia =
   | 'temporada'
   | 'novo-tecnico'
   | 'uniforme'
+  | 'patrocinio'
   | 'acesso'
   | 'rebaixamento';
 
@@ -275,6 +284,8 @@ export interface EstadoJogo {
   seqMensagem: number;
   /** Copa (mata-mata) da temporada atual. */
   copa?: Copa;
+  /** Extrato financeiro dos clubes dos técnicos humanos (temporada atual e anterior). */
+  lancamentos?: import('./financas').Lancamento[];
   /** Categorias de base dos clubes humanos (fora do elenco principal). */
   juniores?: Record<string, Jogador[]>;
 }

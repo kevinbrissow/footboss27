@@ -1,9 +1,11 @@
+import { financasDaData, premiacaoDosCampeonatos } from './financas';
+import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
 import { encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
 import { ENERGIA_CHEIA, recuperacaoPorRodada } from './energia';
 import { calcularNotas } from './notas';
 import { gerarCalendario } from './calendario';
-import { avancarObras, precoDoIngresso, revelarJuniores, temporadaDaBase } from './clube';
-import { avancarCopa, COPA_ID, dataDaRodada, gerarCopa } from './copa';
+import { avancarObras, revelarJuniores, temporadaDaBase } from './clube';
+import { avancarCopa, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
 import { escalarAutomatico, MAX_RESERVAS } from './escalacao';
 import {
@@ -189,11 +191,11 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   if (ao.ano !== anterior.ano || ao.rodada !== anterior.rodadaAtual) throw new Error('Rodada ao vivo não corresponde ao jogo');
   const estado = structuredClone(anterior);
   const rng = new Rng(ao.rng);
-  const elencos = agruparElencos(estado);
   const lideresAntes = lideresAtuais(estado);
   const lesoes: LesaoRodada[] = [];
   const punicoes: { jogadorId: string; tipo: 'suspensao' | 'lesao'; rodadas: number }[] = [];
 
+  const jogadas: Partida[] = [];
   for (const pa of ao.partidas) {
     const p = estado.partidas.find((x) => x.id === pa.partidaId)!;
     p.golsMandante = pa.mandante.gols;
@@ -206,8 +208,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     registrarEstatisticas(estado, p);
     estado.escalacoes[pa.mandante.clubeId] = pa.mandante.escInicial;
     estado.escalacoes[pa.visitante.clubeId] = pa.visitante.escInicial;
-    const mandante = estado.clubes[p.mandanteId]!;
-    mandante.caixa += pa.publico * precoDoIngresso(mandante);
+    jogadas.push(p);
 
     for (const e of pa.eventos) {
       const j = estado.jogadores[e.jogadorId];
@@ -228,6 +229,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     }
   }
 
+  financasDaData(estado, jogadas);
   avancarCopa(estado);
   avancarObras(estado);
 
@@ -246,19 +248,14 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
     j[pu.tipo] = Math.max(j[pu.tipo], pu.rodadas);
   }
 
-  // 5) Folha salarial (aprox. 4 rodadas por mês; datas só de copa não contam).
-  const soCopa = ao.partidas.length > 0 && ao.partidas.every((p) => p.campeonatoId === COPA_ID);
-  if (!soCopa)
-    for (const [clubeId, elenco] of elencos) {
-      const clube = estado.clubes[clubeId];
-      if (clube) clube.caixa -= Math.round(elenco.reduce((s, j) => s + j.salario, 0) / 4);
-    }
+  // 5) Folha salarial: paga em financasDaData, junto com a cota de TV de cada rodada.
 
   // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasDaRodada(estado, lideresAntes, lesoes);
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
+  prazoDosPatrocinios(estado, rng);
   movimentarMercado(estado, rng);
   mercadoDaRodada(estado, rng);
   // Desempregado aguardando: a cada rodada chegam novas propostas.
@@ -276,6 +273,8 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   const rng = new Rng(estado.rng);
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasFimDeTemporada(estado);
+  premiacaoDosCampeonatos(estado);
+  acertarPatrocinios(estado);
   confiancaFimDeTemporada(estado);
   verificarDemissoes(estado, rng, true);
 
@@ -349,6 +348,7 @@ function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
     const formacao = estado.escalacoes[clubeId]?.formacao ?? '4-4-2';
     estado.escalacoes[clubeId] = escalarAutomatico(elencos.get(clubeId) ?? [], formacao);
   }
+  ofertasDePatrocinio(estado, rng);
 }
 
 /** Manchete da abertura da temporada: competições, datas e favoritos. */
