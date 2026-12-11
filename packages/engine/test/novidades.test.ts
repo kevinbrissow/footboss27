@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   adicionarTecnico,
+  alterarEscalacao,
+  contraproposta,
+  ladoDe,
   avancarMinuto,
   dividirRodada,
   finalizarRodada,
@@ -271,5 +274,61 @@ describe('online: relógio por jogo e técnico novo', () => {
     expect(r.estado.tecnicos[1]!.clubeId).toBe('c2-3');
     expect(r.estado.clubes['c2-3']!.tecnico).toBe('Novo');
     expect(() => adicionarTecnico(r.estado, 'Outro', 'c1-0')).toThrow();
+  });
+});
+
+describe('correções de 11/12', () => {
+  it('expulso sai de campo mesmo se a tela mandar a escalação antiga', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 7 });
+    const ao = iniciarRodada(e, { usuarioIds: ['c1-0'] });
+    const l = ladoDe(ao, 'c1-0')!;
+    const antiga = structuredClone(l.esc);
+    // Segundo amarelo: o jogador sai da vaga e o time fica com 10.
+    const expulso = l.esc.titulares[5]!;
+    l.esc.titulares[5] = '';
+    l.sairam.push(expulso);
+    l.expulsos.push(expulso);
+    const r = alterarEscalacao(ao, e, 'c1-0', antiga);
+    expect(r.ok).toBe(true);
+    expect(l.esc.titulares).not.toContain(expulso);
+    expect(l.esc.titulares.filter(Boolean)).toHaveLength(10);
+  });
+
+  it('pedir mais num empréstimo sempre aumenta a taxa ou encerra a conversa', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 8 });
+    const j = Object.values(e.jogadores).find((x) => x.clubeId === 'c1-0')!;
+    for (let k = 0; k < 20; k++) {
+      enviarMensagem(e, 0, {
+        assunto: 'Pedido de empréstimo',
+        texto: '',
+        oferta: { jogadorId: j.id, clubeId: 'c1-3', valor: 10_000, validaAte: e.rodadaAtual + 1, tipo: 'emprestimo' },
+      });
+      const id = e.mensagens[e.mensagens.length - 1]!.id;
+      const r = contraproposta(e, id);
+      expect(r.ok).toBe(true);
+      const nova = r.estado.mensagens.find((m) => m.id > id && m.oferta);
+      if (nova) expect(nova.oferta!.valor).toBeGreaterThan(10_000);
+      e = r.estado;
+    }
+  });
+
+  it('proposta final sem resposta expira e o clube avisa que desistiu', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 9 });
+    const j = Object.values(e.jogadores).find((x) => x.clubeId === 'c1-0')!;
+    enviarMensagem(e, 0, {
+      assunto: 'Nova proposta',
+      texto: '',
+      oferta: { jogadorId: j.id, clubeId: 'c1-3', valor: 20_000, validaAte: e.rodadaAtual, tipo: 'emprestimo', contra: true },
+    });
+    const id = e.mensagens[e.mensagens.length - 1]!.id;
+    e = jogarRodada(e);
+    expect(e.mensagens.find((m) => m.id === id)!.respondida).toBe('expirada');
+    expect(e.mensagens.some((m) => m.assunto.includes('desiste'))).toBe(true);
+  });
+
+  it('o jogo começa avisando até quando a janela fica aberta', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 10 });
+    const aviso = e.mensagens.find((m) => m.assunto === 'Janela de transferências aberta');
+    expect(aviso?.texto).toMatch(/aberta até \w{3} \d\d\/\d\d/);
   });
 });

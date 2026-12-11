@@ -25,6 +25,9 @@ export interface Config {
 const CHAVE = 'footboss:config';
 const PADRAO: Config = { velocidade: 'normal', somBotoes: true, somPartida: true, corDoClube: true, prazoEscalacao: 0 };
 
+/** Versão do jogo mostrada no canto da tela. */
+export const VERSAO = '0.1';
+
 export const PRAZOS = [0, 60, 90, 120, 180, 300];
 
 function ler(): Config {

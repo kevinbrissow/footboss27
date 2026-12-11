@@ -4075,3 +4075,15 @@ body,
   opacity: 0.7;
   font-family: var(--numeros);
 }
+
+/* Versão no canto da tela. */
+.versao {
+  position: fixed;
+  left: 8px;
+  bottom: 6px;
+  z-index: 5;
+  font-size: 11px;
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}

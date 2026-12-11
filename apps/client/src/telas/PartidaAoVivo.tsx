@@ -547,6 +547,18 @@ function Alteracoes({
   const [emCampoAntes, setEmCampoAntes] = useState(() => new Set(lado.esc.titulares.filter(Boolean)));
   const [feitas, setFeitas] = useState<string[]>([]);
 
+  // Se alguém foi expulso (ou saiu) com a janela aberta, ele deixa o campo também aqui.
+  const fora = [...lado.expulsos, ...lado.sairam].join(',');
+  useEffect(() => {
+    const saiu = new Set([...lado.expulsos, ...lado.sairam].filter((id) => !lado.esc.titulares.includes(id)));
+    if (!saiu.size) return;
+    setEsc((e) =>
+      e.titulares.some((id) => saiu.has(id)) ? { ...e, titulares: e.titulares.map((id) => (saiu.has(id) ? '' : id)) } : e,
+    );
+    setEmCampoAntes((s) => ([...s].some((id) => saiu.has(id)) ? new Set([...s].filter((id) => !saiu.has(id))) : s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fora]);
+
   /** Como no futebol de verdade: quem entra já entrou, não há como voltar atrás. */
   const mudar = (e: Escalacao) => {
     setErro(null);

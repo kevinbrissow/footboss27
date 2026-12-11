@@ -33,7 +33,7 @@ export function AbaMensagens() {
     contraproposta: 'Você pediu mais: veja a resposta nas mensagens.',
     multado: 'Jogador multado.',
     perdoado: 'Jogador perdoado.',
-    expirada: 'Proposta expirada: a janela de transferências fechou.',
+    expirada: 'Proposta expirada.',
   };
   const respostaDe = (r: string | boolean) =>
     typeof r === 'string'
@@ -44,11 +44,9 @@ export function AbaMensagens() {
     <div className="cartao mensagens">
       <div className="titulo-mensagens">
         <h2>Central de mensagens</h2>
-        {naoLidas.length > 0 && (
-          <button className="botao pequeno" onClick={lerTodas}>
-            Marcar {naoLidas.length} como lidas
-          </button>
-        )}
+        <button className="botao pequeno" onClick={lerTodas} disabled={naoLidas.length === 0}>
+          {naoLidas.length > 0 ? `Marcar todas como lidas (${naoLidas.length})` : 'Todas lidas ✓'}
+        </button>
       </div>
       <div className="mensagens-grade">
         <ul className="lista-mensagens">

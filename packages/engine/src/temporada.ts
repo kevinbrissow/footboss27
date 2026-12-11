@@ -3,7 +3,7 @@ import { eventosAleatorios } from './eventos';
 import { avancarFaseFinal, campeaoDe, confrontosFinais, faseFinalDe, promovidosDe, tabelaDoGrupo } from './fasefinal';
 import { financasDaData, premiacaoDosCampeonatos } from './financas';
 import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
-import { devolverEmprestados, encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
+import { avisoInicialDaJanela, devolverEmprestados, encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
 import { ENERGIA_CHEIA, energiaAposDescanso } from './energia';
 import { diasAteAProxima } from './datas';
 import { calcularNotas } from './notas';
@@ -110,6 +110,7 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
       texto: `Olá, ${t.nome}! Aqui você recebe as mensagens da diretoria: propostas pelos seus jogadores, contratos terminando e outros avisos. Boa sorte e muitas vitórias!`,
     });
   });
+  avisoInicialDaJanela(estado);
   noticiaInicioDeTemporada(estado);
   // Cada técnico humano assume o lugar de alguém: a imprensa anuncia a chegada.
   for (const t of estado.tecnicos) {
@@ -340,6 +341,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   iniciarTemporada(estado, rng);
   revelarJuniores(estado, rng);
   noticiaInicioDeTemporada(estado);
+  avisoInicialDaJanela(estado);
   estado.rng = rng.estado;
   return estado;
 }
@@ -539,6 +541,7 @@ export function adicionarTecnico(anterior: EstadoJogo, nome: string, clubeId: st
     assunto: `Bem-vindo ${c.feminino ? 'à' : 'ao'} ${c.nome}`,
     texto: `Olá, ${n}! A temporada já está em andamento: confira o elenco, a tática e a meta da diretoria. Boa sorte!`,
   });
+  avisoInicialDaJanela(estado, [indice]);
   const meta = metaDaDiretoria(estado, clubeId);
   publicar(estado, {
     tipo: 'novo-tecnico',

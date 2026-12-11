@@ -1,3 +1,4 @@
+import { VERSAO } from './lib/config';
 import { useJogo } from './store/jogo';
 import { useTemaDoClube } from './lib/tema';
 import { EscolherClube } from './telas/EscolherClube';
@@ -20,6 +21,17 @@ export function App() {
     return t ? e.clubes[t.clubeId]?.cores.join('|') : undefined;
   });
   useTemaDoClube(clubeDaVez ? { cores: clubeDaVez.split('|') as [string, string] } : undefined);
+  return (
+    <>
+      <Tela tela={tela} temJogo={temJogo} aoVivo={aoVivo} />
+      <span className="versao" title="Versão do FootBoss">
+        versão {VERSAO}
+      </span>
+    </>
+  );
+}
+
+function Tela({ tela, temJogo, aoVivo }: { tela: string; temJogo: boolean; aoVivo: boolean }) {
   if (tela === 'partida' && temJogo && aoVivo) return <PartidaAoVivo />;
   if (tela === 'editor' && temJogo) return <Editor />;
   if ((tela === 'painel' || tela === 'partida') && temJogo) return <Painel />;

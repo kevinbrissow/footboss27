@@ -689,8 +689,11 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   const l = ladoDe(ao, clubeId);
   const p = ao.partidas.find((x) => x.mandante === l || x.visitante === l);
   if (!l || !p) return { ok: false, erro: 'Seu time não joga nesta rodada.' };
-  // Lesionado que não foi trocado sai de campo e o time fica com um a menos.
-  nova = { ...nova, titulares: nova.titulares.map((id) => (l.lesionados.includes(id) ? '' : id)) };
+  // Lesionado que não foi trocado sai de campo e o time fica com um a menos; expulso nunca volta (nem por uma tela desatualizada).
+  nova = {
+    ...nova,
+    titulares: nova.titulares.map((id) => (l.lesionados.includes(id) || l.expulsos.includes(id) ? '' : id)),
+  };
   const ids = nova.titulares.filter(Boolean);
   if (new Set(ids).size !== ids.length) return { ok: false, erro: 'Jogador repetido na escalação.' };
   if (ids.length > maximoEmCampo(l))

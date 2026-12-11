@@ -2,6 +2,7 @@ import { movimentar } from './financas';
 import { ehUsuario } from './confianca';
 import { forcaMediaPorReputacao, salarioPara } from './gerador';
 import { rodadaEquivalente } from './copa';
+import { textoDaData } from './datas';
 import { dinheiroCurto, janelaAberta, marco, NOME_POSICAO, publicar } from './noticias';
 import { Rng } from './rng';
 import type { EstadoJogo, Jogador, Mensagem } from './tipos';
@@ -528,7 +529,9 @@ export function contraproposta(anterior: EstadoJogo, mensagemId: number): Result
     });
     return { estado, ok: true, texto: `${c.nome} não aceitou pagar mais e desistiu.` };
   }
-  const novo = Math.round((m0.oferta.valor * (1.1 + rng.next() * 0.1)) / 10_000) * 10_000;
+  // Sempre um aumento de verdade: com valores baixos (taxas de empréstimo), o arredondamento devolvia o mesmo número.
+  const piso = m0.oferta.valor + Math.max(10_000, Math.round((m0.oferta.valor * 0.1) / 10_000) * 10_000);
+  const novo = Math.max(piso, Math.round((m0.oferta.valor * (1.1 + rng.next() * 0.1)) / 10_000) * 10_000);
   enviarMensagem(estado, m0.tecnico, {
     assunto: `Nova proposta por ${j0.nome}`,
     texto: `${c.feminino ? 'A' : 'O'} ${c.nome} melhorou a oferta${emprestimo ? ' de empréstimo' : ''}: ${dinheiroCurto(novo)} (antes ${dinheiroCurto(m0.oferta.valor)}). É a proposta final.`,
@@ -544,6 +547,7 @@ export function mercadoDaRodada(estado: EstadoJogo, rng: Rng) {
   const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
   // O que acontece depois desta data já vale para a próxima: se a janela fecha, não há mais propostas.
   const aberta = janelaNaProxima(estado);
+  expirarOfertas(estado);
   avisarJanela(estado);
   estado.tecnicos.forEach((t, i) => {
     if (t.demissao) return;
@@ -649,11 +653,58 @@ export function janelaNaProxima(estado: EstadoJogo): boolean {
   return estado.rodadaAtual + 1 > ultima || janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual + 1));
 }
 
-/** Rodada (do campeonato) em que a janela muda de novo. */
-function proximaMudanca(estado: EstadoJogo, aberta: boolean): number | null {
-  const atual = rodadaEquivalente(estado, estado.rodadaAtual + 1);
-  for (let r = atual + 1; r <= 60; r++) if (janelaAberta(r) !== aberta) return r;
+/**
+ * Propostas da IA que ninguém respondeu a tempo perdem a validade. Se era a
+ * proposta final (depois de um pedido de aumento), o clube avisa que desistiu.
+ */
+function expirarOfertas(estado: EstadoJogo) {
+  for (const m of estado.mensagens) {
+    const o = m.oferta;
+    if (!o || m.respondida || o.deTecnico !== undefined) continue;
+    if (m.ano === estado.ano && o.validaAte >= estado.rodadaAtual + 1) continue;
+    m.respondida = 'expirada';
+    const c = estado.clubes[o.clubeId];
+    const j = estado.jogadores[o.jogadorId];
+    if (!o.contra || !c || !j || m.ano !== estado.ano) continue;
+    enviarMensagem(estado, m.tecnico, {
+      assunto: `${c.nome} desiste de ${j.nome}`,
+      texto: `Sem resposta à proposta final, ${c.feminino ? 'a' : 'o'} ${c.nome} encerrou a negociação ${o.tipo === 'emprestimo' ? 'do empréstimo' : 'pela compra'} de ${j.nome}.`,
+    });
+    noticiaDeRecusa(estado, c.id, j, o.valor, o.tipo === 'emprestimo', true);
+  }
+}
+
+/** Primeira data, a partir de `desde`, em que a janela deixa de estar `aberta` (null se não muda mais na temporada). */
+function dataDaMudanca(estado: EstadoJogo, desde: number, aberta: boolean): number | null {
+  const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
+  for (let d = Math.max(1, desde); d <= ultima; d++) if (janelaAberta(rodadaEquivalente(estado, d)) !== aberta) return d;
   return null;
+}
+
+/** Texto do aviso: até quando a janela fica aberta, ou quando ela reabre. */
+function textoDaJanela(estado: EstadoJogo, aberta: boolean, desde: number): string {
+  if (aberta) {
+    const fecha = dataDaMudanca(estado, desde, true);
+    if (!fecha)
+      return 'A janela de transferências está aberta até o fim da temporada. Dá para comprar, vender e emprestar jogadores.';
+    const reabre = dataDaMudanca(estado, fecha, false);
+    return `A janela de transferências está aberta até ${textoDaData(estado, fecha - 1)}. Dá para comprar, vender e emprestar jogadores. Depois ela fecha e só reabre ${reabre ? `em ${textoDaData(estado, reabre)}` : 'na próxima temporada'}.`;
+  }
+  const reabre = dataDaMudanca(estado, desde, false);
+  return `A janela de transferências fechou${reabre ? ` e só reabre em ${textoDaData(estado, reabre)}` : ' e só reabre na próxima temporada'}. Até lá, só dá para contratar jogadores sem clube. Propostas pendentes perderam a validade.`;
+}
+
+/** Aviso do começo da temporada (e do jogo novo): a janela está aberta e até quando. */
+export function avisoInicialDaJanela(estado: EstadoJogo, tecnicos?: number[]) {
+  const aberta = janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual));
+  const texto = textoDaJanela(estado, aberta, estado.rodadaAtual);
+  estado.tecnicos.forEach((t, i) => {
+    if (t.demissao || (tecnicos && !tecnicos.includes(i))) return;
+    enviarMensagem(estado, i, {
+      assunto: aberta ? 'Janela de transferências aberta' : 'Janela de transferências fechada',
+      texto,
+    });
+  });
 }
 
 /**
@@ -666,7 +717,6 @@ export function avisarJanela(estado: EstadoJogo) {
   const agora = janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual));
   const depois = janelaNaProxima(estado);
   if (agora === depois) return;
-  const ate = proximaMudanca(estado, depois);
   if (!depois) {
     for (const m of estado.mensagens) {
       if (m.oferta && !m.respondida && m.oferta.validaAte >= estado.rodadaAtual) {
@@ -675,9 +725,7 @@ export function avisarJanela(estado: EstadoJogo) {
       }
     }
   }
-  const texto = depois
-    ? `A janela de transferências está aberta${ate ? ` até a ${ate - 1}ª rodada` : ''}. Dá para comprar, vender e emprestar jogadores.`
-    : `A janela de transferências fechou${ate ? ` e só reabre na ${ate}ª rodada` : ' até o fim da temporada'}. Até lá, só dá para contratar jogadores sem clube. Propostas pendentes perderam a validade.`;
+  const texto = textoDaJanela(estado, depois, estado.rodadaAtual + 1);
   estado.tecnicos.forEach((t, i) => {
     if (t.demissao) return;
     enviarMensagem(estado, i, {
