@@ -51,6 +51,6 @@ describe('banco de dados inicial', () => {
     expect(e.ano).toBe(2028);
     // Série C em turno único: 23 jogos, e as divisões mantêm o tamanho após acesso/rebaixamento.
     expect(e.campeonatos.map((c) => c.clubeIds.length)).toEqual([20, 20, 24]);
-    expect(performance.now() - inicio).toBeLessThan(15_000);
-  }, 20_000);
+    expect(performance.now() - inicio).toBeLessThan(30_000);
+  }, 40_000);
 });

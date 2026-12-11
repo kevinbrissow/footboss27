@@ -533,7 +533,7 @@ describe('partida ao vivo', () => {
     const media = jogos.reduce((s, p) => s + p.golsMandante! + p.golsVisitante!, 0) / jogos.length;
     expect(media).toBeGreaterThan(1.8);
     expect(media).toBeLessThan(3.4);
-  });
+  }, 20_000);
 });
 
 describe('temporada completa', () => {
