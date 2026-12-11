@@ -16,10 +16,16 @@ export interface Config {
   somBotoes: boolean;
   /** Apito e grito de gol nas partidas. */
   somPartida: boolean;
+  /** Menus nas cores do clube do técnico. */
+  corDoClube: boolean;
+  /** Online (anfitrião): segundos para escalar antes de a rodada seguir sozinha. 0 = sem limite. */
+  prazoEscalacao: number;
 }
 
 const CHAVE = 'footboss:config';
-const PADRAO: Config = { velocidade: 'normal', somBotoes: true, somPartida: true };
+const PADRAO: Config = { velocidade: 'normal', somBotoes: true, somPartida: true, corDoClube: true, prazoEscalacao: 0 };
+
+export const PRAZOS = [0, 60, 90, 120, 180, 300];
 
 function ler(): Config {
   try {
@@ -28,6 +34,8 @@ function ler(): Config {
       velocidade: salvo.velocidade && salvo.velocidade in VELOCIDADES ? salvo.velocidade : PADRAO.velocidade,
       somBotoes: salvo.somBotoes ?? PADRAO.somBotoes,
       somPartida: salvo.somPartida ?? PADRAO.somPartida,
+      corDoClube: salvo.corDoClube ?? PADRAO.corDoClube,
+      prazoEscalacao: PRAZOS.includes(salvo.prazoEscalacao ?? -1) ? salvo.prazoEscalacao! : PADRAO.prazoEscalacao,
     };
   } catch {
     return PADRAO;

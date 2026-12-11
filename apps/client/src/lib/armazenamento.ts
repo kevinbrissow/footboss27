@@ -22,6 +22,8 @@ export interface ResumoSave {
 }
 
 export const SLOTS = [1, 2, 3] as const;
+/** Cópia do jogo online guardada por quem é convidado (para continuar se o anfitrião sair). */
+export const SLOT_ONLINE = 9;
 /** localStorage pode não existir (ex.: página em sandbox); nesse caso os saves ficam só na memória. */
 const memoria = new Map<string, string>();
 const disco = {
@@ -53,7 +55,7 @@ const chaveResumo = (slot: number) => `footboss:resumo:${slot}`;
 
 export const armazenamentoLocal: Armazenamento = {
   async listar() {
-    return SLOTS.flatMap((slot) => {
+    return [...SLOTS, SLOT_ONLINE].flatMap((slot) => {
       const r = disco.get(chaveResumo(slot));
       return r ? [JSON.parse(r) as ResumoSave] : [];
     });
@@ -61,7 +63,7 @@ export const armazenamentoLocal: Armazenamento = {
   async salvar(slot, estado) {
     const resumo: ResumoSave = {
       slot,
-      clube: estado.tecnicos.map((t) => (t.demissao ? 'sem clube' : estado.clubes[t.clubeId]?.nome ?? '?')).join(' · '),
+      clube: estado.tecnicos.map((t) => (t.demissao ? 'sem clube' : (estado.clubes[t.clubeId]?.nome ?? '?'))).join(' · '),
       tecnico: estado.tecnicos.map((t) => t.nome).join(', '),
       ano: estado.ano,
       rodada: estado.rodadaAtual,

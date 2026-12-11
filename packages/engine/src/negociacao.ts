@@ -2,7 +2,18 @@ import { IDADE_LIMITE_JUNIORES, MAX_JUNIORES, subir } from './clube';
 import { ehUsuario } from './confianca';
 import { movimentar } from './financas';
 import { valorDeMercado } from './gerador';
-import { emprestar, enviarMensagem, LIVRE, MAX_ELENCO, ofertarAHumano, podeTransferir, type Resultado } from './mercado';
+import {
+  chegouHaPouco,
+  emprestar,
+  enviarMensagem,
+  liberadoEm,
+  LIVRE,
+  MAX_ELENCO,
+  noticiaDeRecusa,
+  ofertarAHumano,
+  podeTransferir,
+  type Resultado,
+} from './mercado';
 import { dinheiroCurto, NOME_POSICAO, publicar } from './noticias';
 import type { EstadoJogo, Jogador } from './tipos';
 
@@ -21,6 +32,7 @@ export function motivoRecusaEmprestimo(estado: EstadoJogo, j: Jogador): string |
   const dono = estado.clubes[j.clubeId];
   if (!dono) return 'O jogador está sem clube: contrate-o direto.';
   if (j.emprestimo) return `${j.nome} já está emprestado.`;
+  if (chegouHaPouco(estado, j)) return liberadoEm(j);
   const doClube = elenco(estado, j.clubeId).sort((a, b) => b.forca - a.forca);
   const posicao = doClube.findIndex((x) => x.id === j.id);
   if (posicao < 13 && !j.aEmprestimo)
@@ -40,7 +52,12 @@ export function pedirEmprestimo(anterior: EstadoJogo, tecnico: number, jogadorId
   if (elenco(anterior, t.clubeId).length >= MAX_ELENCO)
     return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
   const recusa = motivoRecusaEmprestimo(anterior, j0);
-  if (recusa) return { estado: anterior, ok: false, texto: recusa };
+  if (recusa) {
+    if (chegouHaPouco(anterior, j0)) return { estado: anterior, ok: false, texto: recusa };
+    const estado = structuredClone(anterior);
+    noticiaDeRecusa(estado, t.clubeId, j0, taxaEmprestimo(j0), true);
+    return { estado, ok: false, texto: recusa };
+  }
   const taxa = taxaEmprestimo(j0);
   if (anterior.clubes[t.clubeId]!.caixa < taxa)
     return { estado: anterior, ok: false, texto: `Falta caixa para a taxa de empréstimo (${dinheiroCurto(taxa)}).` };

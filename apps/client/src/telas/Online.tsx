@@ -3,7 +3,19 @@ import { useEffect, useState } from 'react';
 import { Escudo } from '../components/Escudo';
 import { Fundo } from '../components/Fundo';
 import { armazenamentoLocal, SLOTS, type ResumoSave } from '../lib/armazenamento';
-import { assumir, comecar, criarSala, entrarSala, escolherClube, sair, temWebRTC, ultimaSala, useOnline } from '../online/rede';
+import {
+  assumir,
+  comecar,
+  criarSala,
+  entrarComClube,
+  entrarSala,
+  escolherClube,
+  pedirJogo,
+  sair,
+  temWebRTC,
+  ultimaSala,
+  useOnline,
+} from '../online/rede';
 import { bancoInicial, useJogo } from '../store/jogo';
 import { SelecaoDeClube } from './EscolherClube';
 
@@ -166,7 +178,8 @@ function Entrada() {
 
 /** Sala antes do jogo: código, quem está, escolha de clube (ou de técnico, num jogo salvo). */
 function Saguao({ anfitriao, carregando }: { anfitriao: boolean; carregando: boolean }) {
-  const { info, erro, status, meuToken } = useOnline();
+  const { info, erro, status, meuToken, migrando } = useOnline();
+  const [novoClube, setNovoClube] = useState(false);
   const irPara = useJogo((s) => s.irPara);
   const [escolhendo, setEscolhendo] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -192,6 +205,26 @@ function Saguao({ anfitriao, carregando }: { anfitriao: boolean; carregando: boo
           </div>
         </main>
       </Fundo>
+    );
+  }
+
+  if (novoClube && info.fase === 'jogo' && info.tecnicos) {
+    return (
+      <SelecaoDeClube
+        jogador={1}
+        total={1}
+        titulo="ENTRAR COM UM CLUBE"
+        rotulo="ENTRAR"
+        nomeInicial={eu?.nome ?? ''}
+        ocupados={info.tecnicos.map((t) => t.clubeId)}
+        nomesUsados={info.tecnicos.map((t) => t.nome.toLowerCase())}
+        erro={erro}
+        onVoltar={() => setNovoClube(false)}
+        onEscolher={(nome, clubeId) => {
+          entrarComClube(nome, clubeId);
+          setNovoClube(false);
+        }}
+      />
     );
   }
 
@@ -302,6 +335,23 @@ function Saguao({ anfitriao, carregando }: { anfitriao: boolean; carregando: boo
           </ul>
         )}
 
+        {info.fase === 'jogo' && eu && eu.tecnico === null && (
+          <p className="subtitulo">
+            Chegou agora?{' '}
+            <button className="botao" onClick={() => setNovoClube(true)}>
+              <Plus size={18} /> Entrar com outro clube
+            </button>
+          </p>
+        )}
+        {info.fase === 'jogo' && eu?.tecnico != null && !anfitriao && (
+          <p className="subtitulo">
+            Recebendo o jogo do anfitrião…{' '}
+            <button className="botao pequeno" onClick={pedirJogo}>
+              Tentar de novo
+            </button>
+          </p>
+        )}
+        {migrando && <p className="subtitulo">{migrando}</p>}
         {(erro || aviso) && <p className="erro">{aviso ?? erro}</p>}
         {status === 'caiu' && <p className="erro">Conexão perdida.</p>}
         <div className="rodape-acoes">

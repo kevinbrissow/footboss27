@@ -2,6 +2,7 @@ import { movimentar } from './financas';
 import { rodadaEquivalente } from './copa';
 import { calcularArtilharia, calcularClassificacao } from './classificacao';
 import { ehUsuario } from './confianca';
+import { acessosDiretos, campeaoDe, faseFinalDe, promovidosDe } from './fasefinal';
 import { COMPOSICAO_ELENCO, salarioPara } from './gerador';
 import type { Rng } from './rng';
 import type { Campeonato, EstadoJogo, Jogador, Noticia, Partida, Posicao } from './tipos';
@@ -147,9 +148,10 @@ export function noticiasDaRodada(estado: EstadoJogo, lideresAntes: Map<string, s
             : `O título foi confirmado na última rodada, com ${lider.pontos} pontos.`,
       });
     }
-    if (camp.acessos > 0) {
-      const perseguidor = tabela[camp.acessos];
-      tabela.slice(0, camp.acessos).forEach((l) => {
+    const diretos = acessosDiretos(camp);
+    if (diretos > 0) {
+      const perseguidor = tabela[diretos];
+      tabela.slice(0, diretos).forEach((l) => {
         if (perseguidor && l.pontos > perseguidor.pontos + 3 * restantes && !jaPublicada(estado, 'acesso', l.clubeId)) {
           publicar(estado, {
             ...base,
@@ -304,7 +306,9 @@ export function janelaAberta(rodada: number): boolean {
 
 /** Mercado entre clubes da IA: compram reforços para a posição mais fraca. */
 export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
-  if (!janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual))) return;
+  // Vale a janela da próxima data: depois da última rodada com a janela aberta, ninguém mais negocia.
+  if (!janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual + 1))) return;
+  const agora = marco(estado.ano, estado.rodadaAtual);
   const elencos = new Map<string, Jogador[]>();
   for (const j of Object.values(estado.jogadores)) {
     const l = elencos.get(j.clubeId);
@@ -333,6 +337,7 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
         vendedor !== undefined &&
         j.posicao === alvo &&
         !j.emprestimo &&
+        !(j.chegouEm !== undefined && agora < j.chegouEm + 100) &&
         j.clubeId !== comprador.id &&
         !doUsuario(estado, j.clubeId) &&
         j.forca >= referencia + 3 &&
@@ -347,6 +352,18 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
 
     const j = rng.pickPeso(candidatos, (c) => c.forca - referencia);
     const vendedor = estado.clubes[j.clubeId]!;
+    // Às vezes o vendedor não aceita: a sondagem vira notícia e o negócio não sai.
+    if (rng.chance(0.3)) {
+      const oferta = Math.round((j.valor * (0.8 + rng.next() * 0.3)) / 100_000) * 100_000 || j.valor;
+      publicar(estado, {
+        campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(comprador.id))?.id,
+        tipo: 'negociacao',
+        clubeIds: [comprador.id, vendedor.id],
+        titulo: `${comprador.nome} tenta contratar ${j.nome}, mas ouve um não`,
+        texto: `${comprador.feminino ? 'A' : 'O'} ${comprador.nome} ofereceu ${dinheiroCurto(oferta)} pelo ${NOME_POSICAO[j.posicao]} de ${estado.ano - j.nascimento} anos, mas ${oClube(estado, vendedor.id)} não quis vender.`,
+      });
+      continue;
+    }
     const preco = Math.round((j.valor * (1 + rng.next() * 0.4)) / 100_000) * 100_000 || j.valor;
 
     movimentar(estado, comprador.id, 'contratacoes', -preco, j.nome);
@@ -364,6 +381,7 @@ export function movimentarMercado(estado: EstadoJogo, rng: Rng) {
     j.salario = Math.max(Math.round(j.salario * 1.2), salarioPara(j.valor));
     j.contratoAte = estado.ano + rng.int(2, 5);
     j.amarelos = 0;
+    j.chegouEm = agora;
 
     publicar(estado, {
       campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(comprador.id))?.id,
@@ -383,17 +401,21 @@ export function noticiasFimDeTemporada(estado: EstadoJogo) {
       camp.clubeIds,
       estado.partidas.filter((p) => p.campeonatoId === camp.id),
     );
-    const campeao = tabela[0];
+    const idCampeao = campeaoDe(estado, camp);
+    const campeao = tabela.find((l) => l.clubeId === idCampeao) ?? tabela[0];
     if (campeao && !jaPublicada(estado, 'titulo', campeao.clubeId, camp.id)) {
       publicar(estado, {
         campeonatoId: camp.id,
         tipo: 'titulo',
         clubeIds: [campeao.clubeId],
         titulo: `${nomeClube(estado, campeao.clubeId)} é campeão da ${nomeCamp(camp)} ${estado.ano}!`,
-        texto: `Título com ${campeao.pontos} pontos, ${campeao.vitorias} vitórias e saldo de ${campeao.saldo}.`,
+        texto:
+          faseFinalDe(camp) === 'grupos'
+            ? `Título decidido na final, depois de uma 1ª fase com ${campeao.pontos} pontos.`
+            : `Título com ${campeao.pontos} pontos, ${campeao.vitorias} vitórias e saldo de ${campeao.saldo}.`,
       });
     }
-    const sobem = tabela.slice(0, camp.acessos).map((l) => l.clubeId);
+    const sobem = promovidosDe(estado, camp);
     const caem = camp.rebaixamentos > 0 ? tabela.slice(-camp.rebaixamentos).map((l) => l.clubeId) : [];
     if (sobem.length) {
       publicar(estado, {
@@ -401,7 +423,9 @@ export function noticiasFimDeTemporada(estado: EstadoJogo) {
         tipo: 'acesso',
         clubeIds: sobem,
         titulo: `Sobem da ${nomeCamp(camp)}: ${sobem.map((id) => nomeClube(estado, id)).join(', ')}`,
-        texto: `Os ${sobem.length} primeiros colocados disputarão a divisão de cima em ${estado.ano + 1}.`,
+        texto: faseFinalDe(camp)
+          ? `Eles disputarão a divisão de cima em ${estado.ano + 1}, depois de passar pela fase final.`
+          : `Os ${sobem.length} primeiros colocados disputarão a divisão de cima em ${estado.ano + 1}.`,
       });
     }
     if (caem.length) {

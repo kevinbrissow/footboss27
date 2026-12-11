@@ -33,7 +33,12 @@ export function AbaMensagens() {
     contraproposta: 'Você pediu mais: veja a resposta nas mensagens.',
     multado: 'Jogador multado.',
     perdoado: 'Jogador perdoado.',
+    expirada: 'Proposta expirada: a janela de transferências fechou.',
   };
+  const respostaDe = (r: string | boolean) =>
+    typeof r === 'string'
+      ? (RESPOSTA[r] ?? (m?.evento ? `Decisão: ${m.evento.opcoes.find((o) => o.id === r)?.nome ?? r}.` : r))
+      : 'Respondida.';
 
   return (
     <div className="cartao mensagens">
@@ -60,6 +65,7 @@ export function AbaMensagens() {
               <span>
                 {x.oferta && !x.respondida && (x.oferta.tipo === 'emprestimo' ? '🤝 ' : '💰 ')}
                 {x.multa && !x.respondida && '⚖️ '}
+                {x.evento && !x.respondida && '❗ '}
                 {x.assunto}
               </span>
             </li>
@@ -83,7 +89,7 @@ export function AbaMensagens() {
                     </button>
                   </div>
                   {m.respondida ? (
-                    <strong>{RESPOSTA[m.respondida]}</strong>
+                    <strong>{respostaDe(m.respondida)}</strong>
                   ) : expirada ? (
                     <strong>Proposta expirada.</strong>
                   ) : (
@@ -115,7 +121,7 @@ export function AbaMensagens() {
                     Ver ficha de {estado.jogadores[m.multa.jogadorId]?.nome}
                   </button>
                   {m.respondida ? (
-                    <strong>{RESPOSTA[m.respondida]}</strong>
+                    <strong>{respostaDe(m.respondida)}</strong>
                   ) : (
                     <div className="botoes-mensagem">
                       <button className="botao perigo" onClick={() => void executar('responderMulta', m.id, true).then(setAviso)}>
@@ -126,6 +132,28 @@ export function AbaMensagens() {
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+              {m.evento && (
+                <div className="acoes-mensagem">
+                  <button className="link" onClick={() => setFicha(m.evento!.jogadorId)}>
+                    Ver ficha de {estado.jogadores[m.evento.jogadorId]?.nome}
+                  </button>
+                  {m.respondida ? (
+                    <strong>{respostaDe(m.respondida)}</strong>
+                  ) : m.evento.opcoes.length > 0 ? (
+                    <div className="botoes-mensagem">
+                      {m.evento.opcoes.map((o, i) => (
+                        <button
+                          key={o.id}
+                          className={`botao ${i === 0 ? 'primario' : ''}`}
+                          onClick={() => void executar('responderEvento', m.id, o.id).then(setAviso)}
+                        >
+                          {o.nome}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               )}
               {aviso && <p className={`aviso-bloco ${aviso.ok ? 'sucesso' : ''}`}>{aviso.texto}</p>}

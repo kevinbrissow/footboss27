@@ -6,7 +6,7 @@ import { dinheiro } from '../../lib/formato';
 import { useJogo, useTecnico } from '../../store/jogo';
 
 const POSICOES: Posicao[] = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
-const LIMITE = 150;
+const POR_PAGINA = 100;
 
 /** Procura de jogadores: filtros, lista e ficha com proposta. */
 export function AbaMercado() {
@@ -19,6 +19,8 @@ export function AbaMercado() {
   const [precoMax, setPrecoMax] = useState(0);
   const [origem, setOrigem] = useState<'todos' | 'livres' | 'venda' | 'emprestados'>('todos');
   const [aberto, setAberto] = useState<string | null>(null);
+  const [time, setTime] = useState('');
+  const [limite, setLimite] = useState(POR_PAGINA);
 
   const resultado = useMemo(() => {
     const busca = nome.trim().toLowerCase();
@@ -27,6 +29,7 @@ export function AbaMercado() {
         (j) =>
           j.clubeId !== meuId &&
           (origem === 'emprestados' ? j.emprestimo?.origemId === meuId : !ehUsuario(estado, j.clubeId)) &&
+          (!time || j.clubeId === time) &&
           (!busca || j.nome.toLowerCase().includes(busca)) &&
           (!posicao || j.posicao === posicao) &&
           j.forca >= forcaMin &&
@@ -34,9 +37,11 @@ export function AbaMercado() {
           (!precoMax || j.valor <= precoMax) &&
           (origem === 'todos' || origem === 'emprestados' || (origem === 'livres' ? j.clubeId === LIVRE : j.aVenda)),
       )
-      .sort((a, b) => b.forca - a.forca)
-      .slice(0, LIMITE);
-  }, [estado, meuId, nome, posicao, forcaMin, idadeMax, precoMax, origem]);
+      .sort((a, b) => b.forca - a.forca);
+  }, [estado, meuId, nome, posicao, forcaMin, idadeMax, precoMax, origem, time]);
+  const visiveis = resultado.slice(0, limite);
+  // Clubes para o filtro, por divisão.
+  const divisoes = [...estado.campeonatos].sort((a, b) => a.nivel - b.nivel);
 
   const aberta = podeTransferir(estado);
   return (
@@ -50,6 +55,30 @@ export function AbaMercado() {
       </h2>
       <div className="filtros">
         <input className="campo" placeholder="Nome do jogador" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <select
+          className="campo"
+          value={time}
+          onChange={(e) => {
+            setTime(e.target.value);
+            setLimite(POR_PAGINA);
+          }}
+          aria-label="Time"
+        >
+          <option value="">Todos os times</option>
+          <option value={LIVRE}>Sem clube</option>
+          {divisoes.map((d) => (
+            <optgroup key={d.id} label={d.nome}>
+              {[...d.clubeIds]
+                .filter((id) => id !== meuId)
+                .sort((a, b) => estado.clubes[a]!.nome.localeCompare(estado.clubes[b]!.nome))
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {estado.clubes[id]!.nome}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
         <select className="campo" value={posicao} onChange={(e) => setPosicao(e.target.value as Posicao | '')}>
           <option value="">Todas as posições</option>
           {POSICOES.map((p) => (
@@ -103,11 +132,23 @@ export function AbaMercado() {
       </div>
       <TabelaJogadores
         estado={estado}
-        jogadores={resultado}
+        jogadores={visiveis}
         colunas={['pos', 'nome', 'clube', 'forca', 'idade', 'valor', 'salario', 'contrato', 'jogos', 'gols', 'nota', 'carac']}
         onAbrir={setAberto}
       />
-      {resultado.length === LIMITE && <p className="vazio">Mostrando os {LIMITE} mais fortes. Use os filtros para refinar.</p>}
+      <p className="vazio">
+        {resultado.length} jogador(es) encontrados{visiveis.length < resultado.length ? `, mostrando ${visiveis.length}` : ''}.{' '}
+        {visiveis.length < resultado.length && (
+          <>
+            <button className="botao pequeno" onClick={() => setLimite((l) => l + POR_PAGINA)}>
+              Mostrar mais {Math.min(POR_PAGINA, resultado.length - visiveis.length)}
+            </button>{' '}
+            <button className="botao pequeno" onClick={() => setLimite(resultado.length)}>
+              Mostrar todos
+            </button>
+          </>
+        )}
+      </p>
       {aberto && <FichaJogador jogadorId={aberto} onFechar={() => setAberto(null)} />}
     </div>
   );

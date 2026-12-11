@@ -1,4 +1,5 @@
 import { movimentar } from './financas';
+import { nomeDaFaseFinal } from './fasefinal';
 import { tem } from './caracteristicas';
 import { publicar } from './noticias';
 import type { Rng } from './rng';
@@ -55,6 +56,9 @@ export function momentoDaData(estado: EstadoJogo, data: number): MomentoDaTempor
 
 /** Texto curto para uma data: "12ª rodada" ou "Copa do Brasil · Oitavas (ida)". */
 export function nomeDaData(estado: EstadoJogo, data: number): string {
+  // Datas só da fase final (playoff ou final depois da última rodada).
+  const doDia = estado.partidas.filter((p) => p.rodada === data);
+  if (doDia.length && doDia.every((p) => p.fase)) return nomeDaFaseFinal(estado, doDia[0]!);
   const m = momentoDaData(estado, data);
   if (m.tipo === 'liga') return `${m.rodada}ª rodada`;
   return `${NOME_COPA} · ${m.fase}${m.jogo ? (m.jogo === 1 ? ' (ida)' : ' (volta)') : ''}`;
@@ -73,6 +77,11 @@ function faseDaData(k: number): string {
 export function rodadaEquivalente(estado: EstadoJogo, data: number): number {
   if (!estado.copa) return data;
   return data - DEPOIS_DA_RODADA.filter((_, i) => dataDaCopa(i) <= data).length;
+}
+
+/** Nome do jogo: a data da temporada ou, na fase final, "Série B · Playoff de acesso (ida)". */
+export function nomeDoJogo(estado: EstadoJogo, p: Partida): string {
+  return p.fase ? nomeDaFaseFinal(estado, p) : nomeDaData(estado, p.rodada);
 }
 
 export const ehJogoDeCopa = (p: Partida) => p.campeonatoId === COPA_ID;

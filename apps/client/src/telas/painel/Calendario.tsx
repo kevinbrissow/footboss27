@@ -1,4 +1,13 @@
-import { campeonatoDo, COPA_ID, descansoAntesDe, nomeDaData, textoDaData, type EstadoJogo } from '@footboss/engine';
+import {
+  campeonatoDo,
+  COPA_ID,
+  descansoAntesDe,
+  idFaseFinal,
+  nomeDaData,
+  nomeDoJogo,
+  textoDaData,
+  type EstadoJogo,
+} from '@footboss/engine';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -11,7 +20,9 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
   const lista = useRef<HTMLOListElement>(null);
   const jogos = estado.partidas
     .filter(
-      (p) => (p.campeonatoId === camp?.id || p.campeonatoId === COPA_ID) && (p.mandanteId === meuId || p.visitanteId === meuId),
+      (p) =>
+        (p.campeonatoId === camp?.id || p.campeonatoId === COPA_ID || (camp && p.campeonatoId === idFaseFinal(camp.id))) &&
+        (p.mandanteId === meuId || p.visitanteId === meuId),
     )
     .sort((a, b) => a.rodada - b.rodada);
 
@@ -39,7 +50,11 @@ export function Calendario({ estado }: { estado: EstadoJogo }) {
           const corrido = descanso !== undefined && descanso <= 4;
           return (
             <li key={p.id} className={p.rodada === estado.rodadaAtual ? 'atual' : jogado ? 'jogado' : ''}>
-              {p.campeonatoId === COPA_ID ? (
+              {p.fase ? (
+                <span className="cal-rodada copa" title={nomeDoJogo(estado, p)}>
+                  {p.fase.tipo === 'playoff' ? 'PO' : p.fase.tipo === 'final' ? 'F' : '2F'}
+                </span>
+              ) : p.campeonatoId === COPA_ID ? (
                 <span className="cal-rodada copa" title={nomeDaData(estado, p.rodada)}>
                   CB
                 </span>

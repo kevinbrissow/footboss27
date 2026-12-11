@@ -4,8 +4,11 @@ import {
   disponivel,
   encaixar,
   escalarAutomatico,
-  FORMACOES,
   forcaDoTime,
+  notaFuncao,
+  posicoesDa,
+  posicoesValidas,
+  quemExerce,
   completarEscalacao,
   rendimento,
   ESTILOS,
@@ -15,7 +18,7 @@ import { clubesHumanos } from './confianca';
 import { disputarPenaltis, vantagemTrazida } from './copa';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
 import { Rng } from './rng';
-import { golsEsperados } from './simulacao';
+import { fatorMando, golsEsperados, pressaoDaTorcida } from './simulacao';
 import {
   SETOR_DA_POSICAO,
   type Escalacao,
@@ -124,6 +127,8 @@ export interface PartidaAoVivo {
   vantagem?: [number, number];
   /** Resultado da disputa de pênaltis, quando houve. */
   penaltis?: [number, number];
+  /** Pressão da torcida do mandante (0–1): estádio cheio e grande pesa mais a favor da casa. */
+  mando?: number;
 }
 
 export type Fase = 'pre' | 'primeiro' | 'intervalo' | 'segundo' | 'fim';
@@ -201,12 +206,14 @@ export function iniciarRodada(estado: EstadoJogo, opcoes: OpcoesRodada = {}): Ro
       );
       ladoV.esc.camisa = ladoV.escInicial.camisa = camisa;
     }
+    const publico = Math.round(mandante.capacidade * ocupacao);
     partidas.push({
       partidaId: p.id,
       campeonatoId: p.campeonatoId,
       mandante: ladoM,
       visitante: ladoV,
-      publico: Math.round(mandante.capacidade * ocupacao),
+      publico,
+      mando: pressaoDaTorcida(publico, mandante.capacidade),
       eventos: [],
       lances: [],
       narrar,
@@ -285,10 +292,28 @@ export function avancarMinuto(ao: RodadaAoVivo, estado: EstadoJogo): boolean {
         p,
         ao,
         'inicio',
-        `Rola a bola no ${m.estadio}! ${m.nome} x ${v.nome}, com ${p.publico.toLocaleString('pt-BR')} torcedores.`,
+        `Rola a bola no ${m.estadio}! ${m.nome} x ${v.nome}, com ${p.publico.toLocaleString('pt-BR')} torcedores.${
+          (p.mando ?? 0.6) >= 0.75
+            ? ' A casa está cheia e a torcida empurra o time da casa!'
+            : (p.mando ?? 0.6) < 0.3
+              ? ' Estádio vazio: pouca pressão da torcida.'
+              : ''
+        }`,
         undefined,
         "0'",
       );
+      for (const l of [p.mandante, p.visitante]) {
+        const c = quemExerce(l.esc, estado.jogadores, 'capitao');
+        if (c)
+          narrar(
+            p,
+            ao,
+            'inicio',
+            `${c.nome} é o capitão ${estado.clubes[l.clubeId]!.feminino ? 'da' : 'do'} ${estado.clubes[l.clubeId]!.nome}.`,
+            l.clubeId,
+            "0'",
+          );
+      }
     }
   }
   ao.minuto++;
@@ -365,7 +390,7 @@ function narrar(p: PartidaAoVivo, ao: RodadaAoVivo, tipo: TipoLance, texto: stri
 const emCampo = (l: LadoAoVivo, estado: EstadoJogo): { j: Jogador; pos: Posicao; i: number }[] =>
   l.esc.titulares.flatMap((id, i) => {
     const j = estado.jogadores[id];
-    return j && !l.lesionados.includes(id) ? [{ j, pos: FORMACOES[l.esc.formacao][i]!, i }] : [];
+    return j && !l.lesionados.includes(id) ? [{ j, pos: posicoesDa(l.esc)[i]!, i }] : [];
   });
 
 function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng: Rng) {
@@ -392,17 +417,65 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
     if (rng.chance(0.15)) s.faltas++;
 
     // Gol: mesma média de gols do modelo de Poisson, distribuída pelos minutos.
-    const lambda = golsEsperados(f.ataque, fa.defesa, k === 0) / 90;
+    // O mando depende da torcida: casa cheia empurra o mandante; estádio vazio quase não pesa.
+    const mando = fatorMando(p.mando ?? 0.6, k === 0);
+    const idsEmCampo = jogadores.map((x) => x.j.id);
+    const batedorFalta = quemExerce(l.esc, estado.jogadores, 'falta', idsEmCampo);
+    const batedorEscanteio = quemExerce(l.esc, estado.jogadores, 'escanteio', idsEmCampo);
+    // Bons cobradores rendem um pouco mais na bola parada.
+    const bolaParada =
+      1 +
+      ((batedorFalta ? notaFuncao(batedorFalta, 'falta') : 60) +
+        (batedorEscanteio ? notaFuncao(batedorEscanteio, 'escanteio') : 60) -
+        140) /
+        2500;
+    const lambda = (golsEsperados(f.ataque, fa.defesa, mando) * Math.max(0.95, Math.min(1.05, bolaParada))) / 90;
     if (rng.chance(lambda)) {
       s.finalizacoes++;
       s.noGol++;
-      const autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
-      const outros = linha.filter((x) => x.j.id !== autor.j.id);
-      const assist =
-        outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
+      const tipoGol = rng.next();
+      const chanceFalta = batedorFalta ? 0.03 + Math.max(0, notaFuncao(batedorFalta, 'falta') - 65) / 500 : 0;
+      const pegar = (j: Jogador | undefined) => (j ? jogadores.find((x) => x.j.id === j.id) : undefined);
+      let autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
+      let assist: (typeof jogadores)[number] | undefined;
+      let texto: string | undefined;
+      const batedorPenalti = pegar(quemExerce(l.esc, estado.jogadores, 'penalti', idsEmCampo));
+      if (tipoGol < chanceFalta && pegar(batedorFalta)) {
+        autor = pegar(batedorFalta)!;
+        texto = `GOOOOL DE FALTA! ${autor.j.nome} cobra com categoria, a bola passa por cima da barreira e morre no ângulo! ${'{placar}'}.`;
+      } else if (tipoGol < chanceFalta + 0.07 && batedorPenalti) {
+        autor = batedorPenalti;
+        texto = `PÊNALTI PARA O ${nome(l).toUpperCase()}! ${autor.j.nome} bate, desloca o goleiro e marca! ${'{placar}'}.`;
+      } else if (tipoGol < chanceFalta + 0.19 && pegar(batedorEscanteio)) {
+        const cobrador = pegar(batedorEscanteio)!;
+        const area = linha.filter((x) => x.j.id !== cobrador.j.id);
+        if (area.length) {
+          autor = rng.pickPeso(
+            area,
+            (x) =>
+              (x.pos === 'ZAG' ? 3 : x.pos === 'ATA' ? 3.5 : x.pos === 'VOL' ? 1.5 : 1) *
+              ((x.j.caracteristicas ?? []).includes('cabeceio') ? 2.5 : 1),
+          );
+          assist = cobrador;
+          texto = `GOOOOL DE ESCANTEIO! ${cobrador.j.nome} cobra na medida e ${autor.j.nome} sobe mais que todo mundo para cabecear! ${'{placar}'}.`;
+        }
+      }
+      if (!texto) {
+        const outros = linha.filter((x) => x.j.id !== autor.j.id);
+        assist =
+          outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
+      }
       l.gols++;
       evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
-      narrar(p, ao, 'gol', textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)), l.clubeId);
+      narrar(
+        p,
+        ao,
+        'gol',
+        texto
+          ? texto.replace('{placar}', placarTexto(p, estado))
+          : textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)),
+        l.clubeId,
+      );
     } else if (rng.chance(0.105 * Math.min(2.2, (f.ataque / Math.max(fa.defesa, 1)) ** 2))) {
       // Finalização que não entrou: defesa do goleiro, trave ou para fora.
       s.finalizacoes++;
@@ -539,7 +612,7 @@ function usarParada(ao: RodadaAoVivo, l: LadoAoVivo) {
 
 function substituirIA(p: PartidaAoVivo, ao: RodadaAoVivo, l: LadoAoVivo, estado: EstadoJogo, vaga: number): boolean {
   if (l.substituicoes >= MAX_SUBSTITUICOES || !podeParar(ao, l)) return false;
-  const pos = FORMACOES[l.esc.formacao][vaga]!;
+  const pos = posicoesDa(l.esc)[vaga]!;
   const reservas = reservasDisponiveis(l, estado);
   if (!reservas.length) return false;
   const valor = (j: Jogador) => rendimento(j, pos) * fatorEnergia(ao.energia[j.id] ?? j.energia ?? 100);
@@ -647,7 +720,17 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
   // Aplica.
   const esquemaMudou = nova.formacao !== l.esc.formacao;
   const posturaMudou = (nova.estilo ?? 'equilibrado') !== (l.esc.estilo ?? 'equilibrado');
-  l.esc = { ...l.esc, formacao: nova.formacao, estilo: nova.estilo, titulares: [...nova.titulares] };
+  l.esc = {
+    ...l.esc,
+    formacao: nova.formacao,
+    estilo: nova.estilo,
+    titulares: [...nova.titulares],
+    posicoes: nova.posicoes && posicoesValidas(nova) ? [...nova.posicoes] : undefined,
+    capitao: nova.capitao ?? l.esc.capitao,
+    cobradorFalta: nova.cobradorFalta ?? l.esc.cobradorFalta,
+    cobradorEscanteio: nova.cobradorEscanteio ?? l.esc.cobradorEscanteio,
+    cobradorPenalti: nova.cobradorPenalti ?? l.esc.cobradorPenalti,
+  };
   saem.forEach((id, k) => {
     l.sairam.push(id);
     if (entram[k]) registrarSubstituicao(p, ao, l, estado, entram[k]!, id);
@@ -676,7 +759,8 @@ export function alterarEscalacao(ao: RodadaAoVivo, estado: EstadoJogo, clubeId: 
 /** Reorganiza quem está em campo num novo esquema, sem tirar nem pôr ninguém. */
 export function reorganizarEmCampo(esc: Escalacao, formacao: Escalacao['formacao'], estado: EstadoJogo): Escalacao {
   const jogadores = esc.titulares.map((id) => estado.jogadores[id]).filter((j): j is Jogador => !!j);
-  return { ...esc, formacao, titulares: encaixar(jogadores, formacao) };
+  const { posicoes: _p, ...resto } = esc;
+  return { ...resto, formacao, titulares: encaixar(jogadores, formacao) };
 }
 
 // ------------------------------------------------------------------ textos

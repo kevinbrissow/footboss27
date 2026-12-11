@@ -19,6 +19,8 @@ import {
   UserRoundPlus,
   Shirt,
   Handshake,
+  MessageCircleX,
+  DoorOpen,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -42,6 +44,8 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   'novo-tecnico': UserRoundPlus,
   uniforme: Shirt,
   patrocinio: Handshake,
+  negociacao: MessageCircleX,
+  janela: DoorOpen,
 };
 
 const FILTROS = {

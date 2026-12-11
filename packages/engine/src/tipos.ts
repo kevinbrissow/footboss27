@@ -60,6 +60,10 @@ export interface Jogador {
   emprestimo?: { origemId: string; ate: number };
   /** Números da temporada e da carreira. */
   estatisticas: { temporada: Estatisticas; carreira: Estatisticas };
+  /** Quando chegou ao clube atual por transferência (ano * 100 + data): fica ao menos um ano. */
+  chegouEm?: number;
+  /** Datas que ainda vai perder por motivo pessoal (licença concedida pelo técnico). */
+  ausencia?: number;
 }
 
 export interface Estatisticas {
@@ -167,6 +171,21 @@ export interface Campeonato {
   rebaixamentos: number;
   /** Turno único (todos contra todos uma vez). Padrão: turno e returno. */
   turnoUnico?: boolean;
+  /**
+   * Fase final depois dos pontos corridos:
+   * - 'playoff' (Série B): os primeiros sobem direto e 3º x 6º e 4º x 5º decidem as outras vagas em ida e volta;
+   * - 'grupos' (Série C): os 8 primeiros formam 2 grupos de 4 (ida e volta); os 2 melhores de cada grupo sobem
+   *   e os líderes fazem a final.
+   */
+  faseFinal?: 'playoff' | 'grupos';
+}
+
+/** Jogo da fase final de um campeonato (playoff de acesso, grupos ou final). */
+export interface FaseFinalJogo {
+  tipo: 'playoff' | 'grupo' | 'final';
+  /** Playoff/final: índice do confronto e jogo (1 = ida, 2 = volta). Grupo: índice do grupo (0 ou 1). */
+  chave: number;
+  jogo?: 1 | 2;
 }
 
 export type TipoEvento = 'gol' | 'amarelo' | 'vermelho' | 'lesao' | 'substituicao';
@@ -208,6 +227,8 @@ export interface Partida {
   eventos: EventoPartida[];
   /** Nota (0–10) de cada jogador que entrou em campo. */
   notas?: Record<string, number>;
+  /** Jogo da fase final (playoff, grupos, final): não conta na tabela dos pontos corridos. */
+  fase?: FaseFinalJogo;
 }
 
 export type TipoNoticia =
@@ -227,7 +248,9 @@ export type TipoNoticia =
   | 'uniforme'
   | 'patrocinio'
   | 'acesso'
-  | 'rebaixamento';
+  | 'rebaixamento'
+  | 'negociacao'
+  | 'janela';
 
 export interface Noticia {
   id: number;
@@ -256,6 +279,13 @@ export interface Escalacao {
   reservas?: string[];
   /** Camisa usada no jogo: 0 = 1ª, 1 = 2ª, 2 = 3ª. */
   camisa?: number;
+  /** Posição de cada vaga, quando o técnico muda a do esquema (ex.: um MC vira MEI). Ausente = a do esquema. */
+  posicoes?: Posicao[];
+  /** Capitão e cobradores (ids de titulares). Ausentes = escolhidos automaticamente. */
+  capitao?: string;
+  cobradorFalta?: string;
+  cobradorEscanteio?: string;
+  cobradorPenalti?: string;
 }
 
 /** Banco de dados inicial: o que é carregado ao começar um jogo novo. */
@@ -349,7 +379,9 @@ export interface Mensagem {
     salario?: number;
     anos?: number;
   };
-  respondida?: 'aceita' | 'recusada' | 'multado' | 'perdoado' | 'contraproposta';
+  respondida?: 'aceita' | 'recusada' | 'multado' | 'perdoado' | 'contraproposta' | string;
+  /** Acontecimento fora de campo que pede uma decisão do técnico. */
+  evento?: { tipo: import('./eventos').TipoAcontecimento; jogadorId: string; opcoes: { id: string; nome: string }[] };
   /** Expulsão grave: o técnico decide se multa o jogador. */
   multa?: { jogadorId: string; valor: number };
 }

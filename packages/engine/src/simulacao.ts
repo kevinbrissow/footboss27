@@ -28,10 +28,26 @@ const PESO_GOL: Record<Posicao, number> = {
   GOL: 0.01,
 };
 
-/** Gols esperados de um ataque contra uma defesa. */
-export function golsEsperados(ataque: number, defesa: number, emCasa: boolean): number {
+/**
+ * Fator do mando de campo a partir da pressão da torcida (0 = estádio vazio, 1 = lotado e grande):
+ * o mandante cresce e o visitante sente. Com a casa cheia é como era antes (×1,12 e ×0,90).
+ */
+export function fatorMando(pressao: number, mandante: boolean): number {
+  const p = Math.max(0, Math.min(1, pressao));
+  return mandante ? 1 + 0.2 * p : 1 - 0.17 * p;
+}
+
+/** Pressão da torcida: quanto do estádio está ocupado e quanta gente há (0–1). */
+export function pressaoDaTorcida(publico: number, capacidade: number): number {
+  const ocupacao = capacidade > 0 ? publico / capacidade : 0;
+  return Math.max(0, Math.min(1, ocupacao * 0.6 + Math.min(1, publico / 45_000) * 0.4));
+}
+
+/** Gols esperados de um ataque contra uma defesa. `emCasa` pode ser o fator do mando já calculado. */
+export function golsEsperados(ataque: number, defesa: number, emCasa: boolean | number): number {
   const razao = ataque / Math.max(defesa, 1);
-  const lambda = MEDIA_GOLS * Math.pow(razao, EXPOENTE) * (emCasa ? VANTAGEM_CASA : DESVANTAGEM_FORA);
+  const mando = typeof emCasa === 'number' ? emCasa : emCasa ? VANTAGEM_CASA : DESVANTAGEM_FORA;
+  const lambda = MEDIA_GOLS * Math.pow(razao, EXPOENTE) * mando;
   return Math.min(Math.max(lambda, 0.1), 5);
 }
 

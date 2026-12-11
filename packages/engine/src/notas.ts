@@ -1,7 +1,7 @@
 import type { PartidaAoVivo } from './partida';
 import type { Rng } from './rng';
 import { SETOR_DA_POSICAO, type EstadoJogo, type Posicao } from './tipos';
-import { FORMACOES } from './escalacao';
+import { posicoesDa } from './escalacao';
 
 /** Quem entrou em campo pelo lado: titulares e quem entrou nas substituições. */
 export function quemJogou(pa: PartidaAoVivo, clubeId: string): string[] {
@@ -20,7 +20,7 @@ export function calcularNotas(pa: PartidaAoVivo, estado: EstadoJogo, rng: Rng): 
     const adv = lado === pa.mandante ? pa.visitante : pa.mandante;
     const saldo = lado.gols - adv.gols;
     const posicaoDe = new Map<string, Posicao>();
-    lado.escInicial.titulares.forEach((id, i) => id && posicaoDe.set(id, FORMACOES[lado.escInicial.formacao][i]!));
+    lado.escInicial.titulares.forEach((id, i) => id && posicaoDe.set(id, posicoesDa(lado.escInicial)[i]!));
     for (const id of quemJogou(pa, lado.clubeId)) {
       const j = estado.jogadores[id];
       if (!j) continue;

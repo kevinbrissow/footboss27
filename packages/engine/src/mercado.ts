@@ -2,7 +2,7 @@ import { movimentar } from './financas';
 import { ehUsuario } from './confianca';
 import { forcaMediaPorReputacao, salarioPara } from './gerador';
 import { rodadaEquivalente } from './copa';
-import { dinheiroCurto, janelaAberta, NOME_POSICAO, publicar } from './noticias';
+import { dinheiroCurto, janelaAberta, marco, NOME_POSICAO, publicar } from './noticias';
 import { Rng } from './rng';
 import type { EstadoJogo, Jogador, Mensagem } from './tipos';
 
@@ -19,7 +19,7 @@ const elenco = (estado: EstadoJogo, clubeId: string) => Object.values(estado.jog
 export function enviarMensagem(
   estado: EstadoJogo,
   tecnico: number,
-  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta' | 'multa'>>,
+  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta' | 'multa' | 'evento'>>,
 ) {
   estado.mensagens ??= [];
   estado.seqMensagem ??= 1;
@@ -45,27 +45,78 @@ export function podeTransferir(estado: EstadoJogo): boolean {
   return janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual)) || estado.rodadaAtual > ultima;
 }
 
-/** Quanto o clube pede pelo jogador: titular e craque custam mais caro. */
+/** Quem chegou ao clube por transferência fica ao menos um ano antes de poder sair de novo. */
+export function chegouHaPouco(estado: EstadoJogo, j: Jogador): boolean {
+  return j.chegouEm !== undefined && marco(estado.ano, estado.rodadaAtual) < j.chegouEm + 100;
+}
+
+/** Texto de quando o jogador volta a poder ser negociado. */
+export function liberadoEm(j: Jogador): string {
+  const ano = Math.floor((j.chegouEm ?? 0) / 100) + 1;
+  return `${j.nome} chegou há menos de um ano e só pode ser negociado a partir de ${ano}.`;
+}
+
+/** Os jogadores mais valiosos do clube, do mais caro para o mais barato. */
+const maisValiosos = (estado: EstadoJogo, clubeId: string) =>
+  elenco(estado, clubeId)
+    .sort((a, b) => b.valor - a.valor)
+    .map((o) => o.id);
+
+/**
+ * Quanto o clube pede pelo jogador: titular custa mais e os mais valiosos do
+ * elenco são quase intocáveis (o melhor sai por mais do dobro do valor).
+ */
 export function precoPedido(estado: EstadoJogo, j: Jogador): number {
   if (j.clubeId === LIVRE) return 0;
   const doClube = elenco(estado, j.clubeId)
     .filter((o) => o.posicao === j.posicao)
     .sort((a, b) => b.forca - a.forca);
   const titular = doClube[0]?.id === j.id;
+  const ranking = maisValiosos(estado, j.clubeId).indexOf(j.id);
   const anosContrato = Math.max(0, j.contratoAte - estado.ano);
   let fator = titular ? 1.45 : 1.15;
-  if (anosContrato === 0) fator *= 0.6;
+  if (ranking === 0) fator = Math.max(fator, 2.3);
+  else if (ranking >= 1 && ranking <= 2) fator = Math.max(fator, 1.85);
+  else if (ranking >= 3 && ranking <= 4) fator = Math.max(fator, 1.6);
+  if (anosContrato === 0) fator *= ranking >= 0 && ranking <= 2 ? 0.8 : 0.6;
   if (j.aVenda) fator *= 0.9;
   return Math.round((j.valor * fator) / 50_000) * 50_000 || j.valor;
+}
+
+/** Nota média do jogador na temporada (null se jogou pouco). */
+export function notaDaTemporada(j: Jogador): number | null {
+  const t = j.estatisticas?.temporada;
+  if (!t || t.jogos < 5) return null;
+  return t.somaNotas / t.jogos;
+}
+
+/**
+ * Na renovação, o jogador pede pelo que jogou na temporada: quem foi mal
+ * aceita ganhar menos; quem foi bem pede aumento, sem exagero.
+ */
+export function fatorDesempenho(j: Jogador): number {
+  const nota = notaDaTemporada(j);
+  if (nota === null) {
+    // Jogou pouco: sem argumento para pedir aumento.
+    const jogos = j.estatisticas?.temporada.jogos ?? 0;
+    return jogos === 0 ? 0.92 : 0.97;
+  }
+  // 6,6 é o normal; cada décimo acima vale ~4% (até +30%), abaixo aceita até -20%.
+  return Math.max(0.8, Math.min(1.3, 1 + (nota - 6.6) * 0.4));
 }
 
 /** Salário que o jogador quer para assinar (ou renovar) com um clube. */
 export function salarioPedido(estado: EstadoJogo, j: Jogador, clubeId: string): number {
   const rep = estado.clubes[clubeId]?.reputacao ?? 50;
-  const base = Math.max(j.salario, salarioPara(j.valor));
   // Clube pequeno precisa pagar mais para convencer um jogador bom.
   const acima = Math.max(0, j.forca - forcaMediaPorReputacao(rep) - 4);
-  const fator = (j.clubeId === clubeId ? 1.08 : 1.15) * (1 + acima * 0.04);
+  if (j.clubeId === clubeId) {
+    // Renovação: parte do salário atual e do que o mercado paga, corrigido pela temporada.
+    const base = j.salario * 0.7 + Math.max(j.salario, salarioPara(j.valor)) * 0.3;
+    return Math.round((base * fatorDesempenho(j) * (1 + acima * 0.02)) / 1000) * 1000;
+  }
+  const base = Math.max(j.salario, salarioPara(j.valor));
+  const fator = 1.15 * (1 + acima * 0.04);
   return Math.round((base * fator) / 1000) * 1000;
 }
 
@@ -87,6 +138,7 @@ function transferir(estado: EstadoJogo, j: Jogador, paraId: string, preco: numbe
   j.salario = salario;
   j.contratoAte = estado.ano + anos;
   j.amarelos = 0;
+  j.chegouEm = marco(estado.ano, estado.rodadaAtual);
   j.aVenda = false;
   j.aEmprestimo = false;
   delete j.emprestimo;
@@ -134,6 +186,7 @@ export function proporContratacao(
       texto: `${j0.nome} está emprestado e só pode ser negociado quando voltar ao clube dele.`,
     };
   const livre = j0.clubeId === LIVRE;
+  if (!livre && chegouHaPouco(anterior, j0)) return { estado: anterior, ok: false, texto: liberadoEm(j0) };
   if (!livre && !podeTransferir(anterior))
     return {
       estado: anterior,
@@ -148,8 +201,11 @@ export function proporContratacao(
   if (ehUsuario(anterior, j0.clubeId)) return ofertarAHumano(anterior, tecnico, jogadorId, 'compra', valor, salario, anos);
   const pedido = precoPedido(anterior, j0);
   if (!livre && valor < pedido * 0.95) {
+    // A recusa vira notícia: a imprensa fica sabendo do interesse.
+    const estado = structuredClone(anterior);
+    noticiaDeRecusa(estado, t.clubeId, j0, valor);
     return {
-      estado: anterior,
+      estado,
       ok: false,
       texto:
         valor >= pedido * 0.75
@@ -190,6 +246,7 @@ export function ofertarAHumano(
   const dono = anterior.tecnicos.findIndex((x) => !x.demissao && x.clubeId === j0.clubeId);
   if (dono < 0) return { estado: anterior, ok: false, texto: 'Esse jogador não é de um técnico humano.' };
   if (j0.emprestimo) return { estado: anterior, ok: false, texto: `${j0.nome} está emprestado e não pode ser negociado agora.` };
+  if (chegouHaPouco(anterior, j0)) return { estado: anterior, ok: false, texto: liberadoEm(j0) };
   if (!podeTransferir(anterior)) return { estado: anterior, ok: false, texto: 'A janela de transferências está fechada.' };
   if (elenco(anterior, t.clubeId).length >= MAX_ELENCO)
     return { estado: anterior, ok: false, texto: `Seu elenco já tem ${MAX_ELENCO} jogadores.` };
@@ -364,11 +421,16 @@ export function responderOferta(anterior: EstadoJogo, mensagemId: number, aceita
     return { estado: anterior, ok: false, texto: `O elenco não pode ficar com menos de ${MIN_ELENCO} jogadores.` };
   const humano = m0.oferta.deTecnico;
   if (humano !== undefined) return responderOfertaHumana(anterior, mensagemId, aceitar);
+  if (aceitar && !podeTransferir(anterior))
+    return { estado: anterior, ok: false, texto: 'A janela de transferências fechou: essa proposta não vale mais.' };
   const estado = structuredClone(anterior);
   const m = estado.mensagens.find((x) => x.id === mensagemId)!;
   m.respondida = aceitar ? 'aceita' : 'recusada';
   m.lida = true;
-  if (!aceitar) return { estado, ok: true, texto: 'Oferta recusada.' };
+  if (!aceitar) {
+    noticiaDeRecusa(estado, m0.oferta.clubeId, j0, m0.oferta.valor, m0.oferta.tipo === 'emprestimo');
+    return { estado, ok: true, texto: 'Oferta recusada.' };
+  }
   const j = estado.jogadores[j0.id]!;
   if (m0.oferta.tipo === 'emprestimo') {
     emprestar(estado, j, m0.oferta.clubeId, m0.oferta.valor);
@@ -405,6 +467,7 @@ function responderOfertaHumana(anterior: EstadoJogo, mensagemId: number, aceitar
   m.lida = true;
   const meuClube = estado.clubes[vendedor.clubeId]!;
   if (!aceitar) {
+    noticiaDeRecusa(estado, o.clubeId, j0, o.valor, emprestimo);
     if (comprador)
       enviarMensagem(estado, o.deTecnico!, {
         assunto: `Proposta por ${j0.nome} recusada`,
@@ -458,6 +521,7 @@ export function contraproposta(anterior: EstadoJogo, mensagemId: number): Result
   const acima = m0.oferta.valor / referencia;
   const chance = Math.max(0.15, Math.min(0.8, 1.35 - acima * 0.65));
   if (!rng.chance(chance) || c.caixa < m0.oferta.valor * 1.25) {
+    noticiaDeRecusa(estado, c.id, j0, m0.oferta.valor, emprestimo, true);
     enviarMensagem(estado, m0.tecnico, {
       assunto: `${c.nome} desiste de ${j0.nome}`,
       texto: `${c.feminino ? 'A' : 'O'} ${c.nome} achou o pedido alto demais e encerrou a negociação por ${j0.nome}.`,
@@ -478,7 +542,9 @@ export function contraproposta(anterior: EstadoJogo, mensagemId: number): Result
 /** Ofertas da IA pelos jogadores dos humanos, avisos de contrato e contratações de jogadores livres. */
 export function mercadoDaRodada(estado: EstadoJogo, rng: Rng) {
   const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
-  const aberta = podeTransferir(estado);
+  // O que acontece depois desta data já vale para a próxima: se a janela fecha, não há mais propostas.
+  const aberta = janelaNaProxima(estado);
+  avisarJanela(estado);
   estado.tecnicos.forEach((t, i) => {
     if (t.demissao) return;
     const meus = elenco(estado, t.clubeId);
@@ -486,7 +552,7 @@ export function mercadoDaRodada(estado: EstadoJogo, rng: Rng) {
       const ordenados = [...meus].sort((a, b) => b.forca - a.forca);
       const titulares = new Set(ordenados.slice(0, 14).map((j) => j.id));
       for (const j of meus) {
-        if (j.emprestimo) continue;
+        if (j.emprestimo || chegouHaPouco(estado, j)) continue;
         // Compra: quem está à venda recebe propostas com frequência; estrelas e bons titulares, de vez em quando.
         const chanceCompra = j.aVenda ? 0.4 : j.forca >= 80 ? 0.08 : j.forca >= 74 ? 0.035 : 0.006;
         // Empréstimo: quem está disponível; reservas jovens às vezes despertam interesse.
@@ -575,4 +641,81 @@ export function encerrarContratos(estado: EstadoJogo, rng: Rng) {
       j.clubeId = LIVRE;
     }
   }
+}
+
+/** A janela estará aberta na próxima data (depois da rodada que acabou de ser jogada)? */
+export function janelaNaProxima(estado: EstadoJogo): boolean {
+  const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
+  return estado.rodadaAtual + 1 > ultima || janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual + 1));
+}
+
+/** Rodada (do campeonato) em que a janela muda de novo. */
+function proximaMudanca(estado: EstadoJogo, aberta: boolean): number | null {
+  const atual = rodadaEquivalente(estado, estado.rodadaAtual + 1);
+  for (let r = atual + 1; r <= 60; r++) if (janelaAberta(r) !== aberta) return r;
+  return null;
+}
+
+/**
+ * Quando a janela abre ou fecha, todos os técnicos recebem um aviso e as
+ * propostas pendentes (da IA) perdem a validade.
+ */
+export function avisarJanela(estado: EstadoJogo) {
+  const ultima = estado.partidas.reduce((m, p) => Math.max(m, p.rodada), 0);
+  if (estado.rodadaAtual >= ultima) return;
+  const agora = janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual));
+  const depois = janelaNaProxima(estado);
+  if (agora === depois) return;
+  const ate = proximaMudanca(estado, depois);
+  if (!depois) {
+    for (const m of estado.mensagens) {
+      if (m.oferta && !m.respondida && m.oferta.validaAte >= estado.rodadaAtual) {
+        m.oferta.validaAte = estado.rodadaAtual;
+        if (m.oferta.deTecnico === undefined) m.respondida = 'expirada';
+      }
+    }
+  }
+  const texto = depois
+    ? `A janela de transferências está aberta${ate ? ` até a ${ate - 1}ª rodada` : ''}. Dá para comprar, vender e emprestar jogadores.`
+    : `A janela de transferências fechou${ate ? ` e só reabre na ${ate}ª rodada` : ' até o fim da temporada'}. Até lá, só dá para contratar jogadores sem clube. Propostas pendentes perderam a validade.`;
+  estado.tecnicos.forEach((t, i) => {
+    if (t.demissao) return;
+    enviarMensagem(estado, i, {
+      assunto: depois ? 'Janela de transferências aberta' : 'Janela de transferências fechada',
+      texto,
+    });
+  });
+  publicar(estado, {
+    tipo: 'janela',
+    clubeIds: [],
+    titulo: depois ? 'Abre a janela de transferências' : 'Fecha a janela de transferências',
+    texto,
+  });
+}
+
+/** A imprensa noticia uma negociação que não deu certo. */
+export function noticiaDeRecusa(
+  estado: EstadoJogo,
+  interessadoId: string,
+  j: Jogador,
+  valor: number,
+  emprestimo = false,
+  desistiu = false,
+) {
+  const interessado = estado.clubes[interessadoId];
+  const dono = estado.clubes[j.clubeId];
+  if (!interessado || !dono) return;
+  const o = (c: typeof dono) => `${c.feminino ? 'a' : 'o'} ${c.nome}`;
+  const O = (c: typeof dono) => `${c.feminino ? 'A' : 'O'} ${c.nome}`;
+  publicar(estado, {
+    campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(interessadoId))?.id,
+    tipo: 'negociacao',
+    clubeIds: [interessadoId, j.clubeId],
+    titulo: desistiu
+      ? `${interessado.nome} desiste de ${j.nome}`
+      : `${interessado.nome} tenta ${emprestimo ? 'o empréstimo de' : 'contratar'} ${j.nome}, mas ouve um não`,
+    texto: desistiu
+      ? `${O(interessado)} achou alto o pedido ${dono.feminino ? 'da' : 'do'} ${dono.nome} e encerrou a negociação pelo ${NOME_POSICAO[j.posicao]}.`
+      : `${O(interessado)} ofereceu ${emprestimo ? `${dinheiroCurto(valor)} de taxa pelo empréstimo` : dinheiroCurto(valor)} pelo ${NOME_POSICAO[j.posicao]} de ${idade(estado, j)} anos, mas ${o(dono)} recusou. ${valor < j.valor ? 'A oferta ficou abaixo do valor de mercado.' : 'O clube não quer perder o jogador agora.'}`,
+  });
 }

@@ -23,3 +23,6 @@ export * from './patrocinio';
 export * from './vestiario';
 export * from './celebracao';
 export * from './negociacao';
+export * from './eventos';
+export * from './fasefinal';
+export * from './grupos';

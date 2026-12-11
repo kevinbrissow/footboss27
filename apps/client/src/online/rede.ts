@@ -1,7 +1,8 @@
 import { novoJogo, type EstadoJogo } from '@footboss/engine';
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
 import { create } from 'zustand';
-import { armazenamentoLocal } from '../lib/armazenamento';
+import { armazenamentoLocal, SLOT_ONLINE } from '../lib/armazenamento';
+import { config } from '../lib/config';
 import type { Resposta } from '../lib/comandos';
 import { bancoInicial, salaVazia, useJogo, type Op, type Retrato } from '../store/jogo';
 
@@ -39,6 +40,8 @@ type MsgParaAnfitriao =
   | { t: 'ola'; nome: string; token: string }
   | { t: 'clube'; clubeId: string; nome: string }
   | { t: 'assumir'; tecnico: number }
+  /** Jogo já começado: entra como técnico novo de um clube sem dono humano. */
+  | { t: 'novoTecnico'; clubeId: string; nome: string }
   | { t: 'req'; id: number; op: Op }
   | { t: 'resync' };
 
@@ -59,6 +62,8 @@ interface OnlineStore {
   meuToken: string;
   /** Slot onde o anfitrião salva o jogo. */
   slot: number;
+  /** Aviso de troca de anfitrião em andamento. */
+  migrando: string | null;
 }
 
 const token = (() => {
@@ -78,6 +83,7 @@ export const useOnline = create<OnlineStore>(() => ({
   erro: null,
   meuToken: token,
   slot: 1,
+  migrando: null,
 }));
 
 const setOnline = (p: Partial<OnlineStore>) => useOnline.setState(p);
@@ -199,6 +205,7 @@ function sequenciar(op: Op, origem: number, req?: { token: string; id: number })
   const msg: MsgParaConvidado = { t: 'op', seq: a.seq, op, origem, req };
   for (const j of a.jogadores.values()) if (!j.anfitriao && j.sincronizado) enviarA(j, msg);
   const r = useJogo.getState().aplicarOnline(op, origem);
+  if (op.t !== 'prazo') queueMicrotask(vigiarPrazo);
   if (r.fimDeRodada) {
     const e = useJogo.getState().estado;
     if (e) {
@@ -275,6 +282,8 @@ function tratarNoAnfitriao(conn: DataConnection, msg: MsgParaAnfitriao) {
     divulgarInfo();
   } else if (msg.t === 'assumir') {
     assumirTecnico(j, msg.tecnico);
+  } else if (msg.t === 'novoTecnico') {
+    novoTecnico(j, msg.clubeId, msg.nome);
   } else if (msg.t === 'req') {
     if (a.fase !== 'jogo' || j.tecnico === null) return;
     sequenciar(msg.op, j.tecnico, { token: j.token, id: msg.id });
@@ -298,6 +307,88 @@ function assumirTecnico(j: Convidado, tecnico: number) {
     else enviarRetrato(j);
     atualizarPresentes();
   }
+}
+
+/** Alguém entra no meio do jogo com um clube que não tem técnico humano. */
+function novoTecnico(j: Convidado, clubeId: string, nome: string) {
+  const a = anfitriao;
+  if (a.fase !== 'jogo' || j.tecnico !== null) return;
+  const antes = useJogo.getState().estado?.tecnicos.length ?? 0;
+  const r = sequenciar({ t: 'novoTecnico', clubeId, nome: nome.trim().slice(0, 30) || j.nome }, meuTecnico());
+  const depois = useJogo.getState().estado?.tecnicos.length ?? 0;
+  if (!r.ok || depois === antes) return enviarA(j, { t: 'erro', texto: r.texto || 'Não foi possível entrar com esse clube.' });
+  j.tecnico = depois - 1;
+  j.clubeId = clubeId;
+  j.nome = nome.trim().slice(0, 30) || j.nome;
+  divulgarInfo();
+  enviarRetrato(j);
+  atualizarPresentes();
+}
+
+/** Liga os eventos do servidor de salas para quem hospeda. */
+function ouvirComoAnfitriao(p: Peer, onAberto: () => void, onIdOcupado: () => boolean) {
+  const a = anfitriao;
+  p.on('open', () => {
+    setOnline({ status: 'conectado' });
+    onAberto();
+    divulgarInfo();
+  });
+  p.on('connection', (conn) => {
+    conn.on('data', (d) => tratarNoAnfitriao(conn, d as MsgParaAnfitriao));
+    conn.on('close', () => {
+      const j = [...a.jogadores.values()].find((x) => x.conn === conn);
+      if (!j) return;
+      j.online = false;
+      j.conn = null;
+      j.sincronizado = false;
+      divulgarInfo();
+      atualizarPresentes();
+    });
+  });
+  p.on('error', (e) => {
+    if (e.type === 'unavailable-id' && onIdOcupado()) {
+      p.destroy();
+      return;
+    }
+    setOnline({ erro: mensagemDeErro(e), status: useOnline.getState().status === 'conectando' ? 'parado' : 'caiu' });
+  });
+  p.on('disconnected', () => {
+    // Perdeu o servidor de sinalização: quem já está conectado continua; tenta voltar.
+    if (!p.destroyed) p.reconnect();
+  });
+}
+
+// ------------------------------------------------------------------ prazo para escalar
+
+let prazoTimer: number | undefined;
+let prazoSeq = '';
+
+/** Anfitrião: depois de cada operação, liga (ou desliga) o relógio da escalação. */
+function vigiarPrazo() {
+  const segundos = config.get().prazoEscalacao;
+  const { sala, aoVivo, estado } = useJogo.getState();
+  const esperando = !!sala && !aoVivo && !!estado && sala.prontos.length > 0;
+  if (!segundos || !esperando) {
+    if (prazoTimer !== undefined) {
+      window.clearTimeout(prazoTimer);
+      prazoTimer = undefined;
+      prazoSeq = '';
+      if (sala?.prazoAte) sequenciar({ t: 'prazo', ate: null }, meuTecnico());
+    }
+    return;
+  }
+  // Um relógio por rodada (ano + data).
+  const chave = `${estado!.ano}-${estado!.rodadaAtual}`;
+  if (prazoSeq === chave) return;
+  prazoSeq = chave;
+  window.clearTimeout(prazoTimer);
+  const ate = Date.now() + segundos * 1000;
+  sequenciar({ t: 'prazo', ate }, meuTecnico());
+  prazoTimer = window.setTimeout(() => {
+    prazoTimer = undefined;
+    const { aoVivo: ao, estado: e } = useJogo.getState();
+    if (!ao && e && `${e.ano}-${e.rodadaAtual}` === chave) sequenciar({ t: 'forcar' }, meuTecnico());
+  }, segundos * 1000);
 }
 
 /** Cria a sala. Com `slotSalvo`, continua aquele jogo; senão, começa um novo e salva em `slot`. */
@@ -329,34 +420,15 @@ export function criarSala(nome: string, slot: number, slotSalvo?: number) {
     ]);
     const p = new Peer(PREFIXO + a.codigo, opcoesPeer());
     peer = p;
-    p.on('open', () => {
-      setOnline({ status: 'conectado' });
-      divulgarInfo();
-    });
-    p.on('connection', (conn) => {
-      conn.on('data', (d) => tratarNoAnfitriao(conn, d as MsgParaAnfitriao));
-      conn.on('close', () => {
-        const j = [...a.jogadores.values()].find((x) => x.conn === conn);
-        if (!j) return;
-        j.online = false;
-        j.conn = null;
-        j.sincronizado = false;
-        divulgarInfo();
-        atualizarPresentes();
-      });
-    });
-    p.on('error', (e) => {
-      if (e.type === 'unavailable-id' && tentativas > 0) {
-        p.destroy();
+    ouvirComoAnfitriao(
+      p,
+      () => undefined,
+      () => {
+        if (tentativas <= 0) return false;
         void tentar(tentativas - 1);
-        return;
-      }
-      setOnline({ erro: mensagemDeErro(e), status: useOnline.getState().status === 'conectando' ? 'parado' : 'caiu' });
-    });
-    p.on('disconnected', () => {
-      // Perdeu o servidor de sinalização: quem já está conectado continua; tenta voltar.
-      if (!p.destroyed) p.reconnect();
-    });
+        return true;
+      },
+    );
   };
   void tentar(3);
 }
@@ -371,6 +443,11 @@ export function escolherClube(nome: string, clubeId: string) {
     j.nome = nome.trim().slice(0, 30) || j.nome;
     divulgarInfo();
   } else enviarAoAnfitriao({ t: 'clube', clubeId, nome });
+}
+
+/** Jogo já começado: entra com um clube novo (sem técnico humano). */
+export function entrarComClube(nome: string, clubeId: string) {
+  enviarAoAnfitriao({ t: 'novoTecnico', clubeId, nome });
 }
 
 export function assumir(tecnico: number) {
@@ -420,6 +497,9 @@ export function comecar(): string | null {
 // ------------------------------------------------------------------ convidado
 
 let conexao: DataConnection | null = null;
+/** Nome usado para entrar (para reconectar sozinho). */
+let meuNome = '';
+let vigia: number | undefined;
 let seqLocal = 0;
 let filaConvidado: Promise<void> = Promise.resolve();
 let proximoId = 1;
@@ -449,7 +529,8 @@ async function tratarNoConvidado(msg: MsgParaConvidado) {
     seqLocal = dados.seq;
     const jogo = useJogo.getState();
     const mesmaTela = jogo.online && jogo.estado;
-    jogo.entrarOnline({ meu: dados.meu, anfitriao: false }, dados.retrato, transmissorConvidado);
+    jogo.entrarOnline({ meu: dados.meu, anfitriao: false }, dados.retrato, transmissorConvidado, SLOT_ONLINE);
+    setOnline({ migrando: null });
     // Numa ressincronização, quem estava no painel continua no painel.
     if (mesmaTela && !dados.retrato.aoVivo) useJogo.setState({ tela: 'painel' });
     return;
@@ -479,11 +560,23 @@ async function tratarNoConvidado(msg: MsgParaConvidado) {
   }
 }
 
-/** Entra numa sala pelo código. */
-export function entrarSala(nome: string, codigo: string) {
-  sair();
+/** Código da sala na geração seguinte (quando outro assume como anfitrião): ABCDE → ABCDE-2 → ABCDE-3… */
+const proximoCodigo = (codigo: string) => {
+  const [base, g] = codigo.split('-');
+  return `${base}-${Number(g ?? 1) + 1}`;
+};
+
+/**
+ * Entra numa sala pelo código. Se a sala não existe mais, tenta as gerações
+ * seguintes (alguém pode ter assumido como anfitrião). `espera` = tentativas
+ * no mesmo código (o novo anfitrião ainda está abrindo a sala).
+ */
+export function entrarSala(nome: string, codigo: string, espera = 0, geracoes = 3) {
+  const migrando = useOnline.getState().migrando;
+  sair(true);
+  meuNome = nome;
   const cod = codigo.trim().toUpperCase();
-  setOnline({ status: 'conectando', papel: 'convidado', erro: null, info: null });
+  setOnline({ status: 'conectando', papel: 'convidado', erro: null, info: null, migrando });
   try {
     sessionStorage.setItem('footboss:sala', JSON.stringify({ nome, codigo: cod }));
   } catch {
@@ -499,19 +592,132 @@ export function entrarSala(nome: string, codigo: string) {
     c.on('open', () => {
       setOnline({ status: 'conectado', erro: null });
       enviarAoAnfitriao({ t: 'ola', nome, token });
+      vigiarRetrato();
     });
     c.on('data', (d) => {
       filaConvidado = filaConvidado.then(() => tratarNoConvidado(d as MsgParaConvidado)).catch((e) => console.error(e));
     });
     c.on('close', () => {
       if (conexao !== c) return;
+      conexao = null;
+      if (migrarAnfitriao(cod)) return;
       setOnline({ status: 'caiu', erro: 'A conexão com o anfitrião caiu.' });
       useJogo.setState({ transmissor: transmissorConvidado });
     });
   });
   p.on('error', (e) => {
-    setOnline({ erro: mensagemDeErro(e), status: useOnline.getState().status === 'conectado' ? 'caiu' : 'parado' });
+    if (e.type === 'peer-unavailable') {
+      if (espera > 0) {
+        window.setTimeout(() => entrarSala(nome, cod, espera - 1, geracoes), 2500);
+        return;
+      }
+      if (geracoes > 0) {
+        entrarSala(nome, proximoCodigo(cod), 0, geracoes - 1);
+        return;
+      }
+    }
+    setOnline({
+      erro: mensagemDeErro(e),
+      migrando: null,
+      status: useOnline.getState().status === 'conectado' ? 'caiu' : 'parado',
+    });
   });
+}
+
+/**
+ * Convidado com técnico na sala que não recebeu o jogo (ficou na tela inicial):
+ * pede de novo de tempos em tempos.
+ */
+function vigiarRetrato() {
+  window.clearInterval(vigia);
+  vigia = window.setInterval(() => {
+    const { info, meuToken, papel } = useOnline.getState();
+    if (papel !== 'convidado' || !conexao?.open) return window.clearInterval(vigia);
+    const eu = info?.jogadores.find((j) => j.token === meuToken);
+    const jogo = useJogo.getState();
+    if (info?.fase === 'jogo' && eu?.tecnico != null && (!jogo.online || !jogo.estado || jogo.tela === 'online'))
+      enviarAoAnfitriao({ t: 'resync' });
+  }, 5000);
+}
+
+/** Pede o jogo de novo ao anfitrião (botão "Tentar de novo"). */
+export function pedirJogo() {
+  enviarAoAnfitriao({ t: 'resync' });
+}
+
+/**
+ * O anfitrião saiu (ou caiu) no meio do jogo: o convidado conectado com o menor
+ * técnico vira anfitrião, com o jogo que tem aqui, numa sala nova (código-2,
+ * código-3…). Os outros se conectam a ela sozinhos. Devolve false se não dá.
+ */
+function migrarAnfitriao(codigo: string): boolean {
+  const { info } = useOnline.getState();
+  const jogo = useJogo.getState();
+  if (!info || info.fase !== 'jogo' || !jogo.online || !jogo.estado) return false;
+  const candidatos = info.jogadores
+    .filter((j) => !j.anfitriao && j.online && j.tecnico !== null)
+    .sort((x, y) => x.tecnico! - y.tecnico!);
+  const sucessor = candidatos[0];
+  if (!sucessor) return false;
+  const novo = proximoCodigo(codigo);
+  if (sucessor.token === token) {
+    setOnline({ migrando: 'O anfitrião saiu: você assumiu a sala. O jogo continua daqui.' });
+    virarAnfitriao(novo, info);
+  } else {
+    setOnline({ migrando: `O anfitrião saiu: ${sucessor.nome} assume a sala. Reconectando…` });
+    // Dá tempo ao novo anfitrião de abrir a sala.
+    window.setTimeout(() => entrarSala(meuNome || ultimaSala()?.nome || 'Técnico', novo, 6, 0), 2000);
+  }
+  return true;
+}
+
+/** Este navegador passa a hospedar o jogo (depois que o anfitrião saiu). */
+function virarAnfitriao(codigo: string, info: InfoSala) {
+  const jogo = useJogo.getState();
+  const meu = jogo.online!.meu;
+  peer?.destroy();
+  for (const f of pendentes.values()) f({ ok: false, texto: 'O anfitrião saiu.' });
+  pendentes.clear();
+  const a = anfitriao;
+  a.codigo = codigo;
+  a.fase = 'jogo';
+  a.salvo = null;
+  a.seq = 0;
+  a.presentes = '';
+  // O antigo anfitrião sai da lista: o técnico dele fica sem dono (e ninguém espera por ele).
+  a.jogadores = new Map(
+    info.jogadores
+      .filter((j) => !j.anfitriao)
+      .map((j) => [
+        j.token,
+        {
+          ...j,
+          anfitriao: j.token === token,
+          online: j.token === token,
+          conn: null,
+          fila: Promise.resolve(),
+          sincronizado: j.token === token,
+        } satisfies Convidado,
+      ]),
+  );
+  setOnline({ papel: 'anfitriao', status: 'conectando', slot: SLOT_ONLINE, erro: null });
+  try {
+    sessionStorage.setItem('footboss:sala', JSON.stringify({ nome: meuNome, codigo }));
+  } catch {
+    /* sem sessionStorage */
+  }
+  useJogo.setState({
+    online: { meu, anfitriao: true },
+    transmissor: (op) => Promise.resolve(sequenciar(op, meuTecnico())),
+    slot: SLOT_ONLINE,
+  });
+  const p = new Peer(PREFIXO + codigo, opcoesPeer());
+  peer = p;
+  ouvirComoAnfitriao(
+    p,
+    () => atualizarPresentes(),
+    () => false,
+  );
 }
 
 /** Última sala desta aba (para reconectar depois de recarregar a página). */
@@ -523,18 +729,22 @@ export function ultimaSala(): { nome: string; codigo: string } | null {
   }
 }
 
-/** Sai da sala (e encerra a sala, se for o anfitrião). */
-export function sair() {
+/** Sai da sala (e encerra a sala, se for o anfitrião). `interno` = troca de sala, sem limpar o aviso. */
+export function sair(interno = false) {
   const c = conexao;
   conexao = null;
   c?.close();
   peer?.destroy();
   peer = null;
   pendentes.clear();
+  window.clearInterval(vigia);
+  window.clearTimeout(prazoTimer);
+  prazoTimer = undefined;
+  prazoSeq = '';
   anfitriao.jogadores = new Map();
   anfitriao.fase = 'lobby';
   anfitriao.salvo = null;
-  setOnline({ status: 'parado', papel: null, info: null, erro: null });
+  setOnline({ status: 'parado', papel: null, info: null, erro: null, ...(interno ? {} : { migrando: null }) });
 }
 
 function mensagemDeErro(e: { type?: string; message?: string }): string {

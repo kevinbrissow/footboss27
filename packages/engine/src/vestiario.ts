@@ -1,7 +1,7 @@
 import { movimentar } from './financas';
 import { enviarMensagem, type Resultado } from './mercado';
 import { dinheiroCurto, NOME_POSICAO } from './noticias';
-import { nomeDaData } from './copa';
+import { nomeDoJogo } from './copa';
 import type { Rng } from './rng';
 import type { EstadoJogo, EventoPartida, MotivoExpulsao, Partida } from './tipos';
 import { calcularClassificacao } from './classificacao';
@@ -106,7 +106,7 @@ export function mensagensDaRodada(estado: EstadoJogo, jogadas: Partida[], suspen
     }
 
     enviarMensagem(estado, i, {
-      assunto: `${res}: ${estado.clubes[t.clubeId]!.sigla} ${meus} x ${deles} ${adv.sigla} · ${nomeDaData(estado, p.rodada)}`,
+      assunto: `${res}: ${estado.clubes[t.clubeId]!.sigla} ${meus} x ${deles} ${adv.sigla} · ${nomeDoJogo(estado, p)}`,
       texto: linhas.join('\n'),
     });
 
@@ -122,7 +122,7 @@ export function mensagensDaRodada(estado: EstadoJogo, jogadas: Partida[], suspen
           `${j.nome} (${NOME_POSICAO[j.posicao]}) ${m.explicacao} contra ${adv.feminino ? 'a' : 'o'} ${adv.nome} e foi expulso. ` +
           `O tribunal o suspendeu por ${suspensoes.get(j.id) ?? 1} jogo(s).\n` +
           `A diretoria pergunta se o clube deve multá-lo em ${dinheiroCurto(valor)} (40% do salário). ` +
-          'Multar agrada a diretoria; perdoar mantém o elenco do seu lado.',
+          'Multar agrada a diretoria; perdoar irrita a torcida, que cobra punição.',
         multa: { jogadorId: j.id, valor },
       });
     }
@@ -147,8 +147,7 @@ export function responderMulta(anterior: EstadoJogo, mensagemId: number, multar:
     clube.diretoria = Math.min(100, clube.diretoria + 2);
     return { estado, ok: true, texto: `${j0.nome} foi multado em ${dinheiroCurto(m0.multa.valor)}. A diretoria aprovou.` };
   }
-  // Perdoado: o jogador volta mais descansado e motivado.
-  const j = estado.jogadores[j0.id]!;
-  j.energia = Math.min(100, (j.energia ?? 100) + 10);
-  return { estado, ok: true, texto: `${j0.nome} foi perdoado e agradeceu a confiança.` };
+  // Perdoado: a torcida queria punição e cobra o técnico.
+  clube.torcida = Math.max(0, clube.torcida - 3);
+  return { estado, ok: true, texto: `${j0.nome} foi perdoado. A torcida não gostou: queria punição.` };
 }

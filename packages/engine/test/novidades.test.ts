@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest';
+import {
+  adicionarTecnico,
+  avancarMinuto,
+  dividirRodada,
+  finalizarRodada,
+  iniciarRodada,
+  juntarRodada,
+  campeaoDe,
+  chegouHaPouco,
+  confrontosFinais,
+  definirEscalacao,
+  encerrarTemporada,
+  escalarAutomatico,
+  fatorMando,
+  forcaDoTime,
+  gerarElenco,
+  jogarRodada,
+  LIVRE,
+  novoJogo,
+  precoPedido,
+  promovidosDe,
+  proporContratacao,
+  responderEvento,
+  responderMulta,
+  enviarMensagem,
+  salarioPedido,
+  tabelaDoGrupo,
+  temporadaEncerrada,
+  Rng,
+  type BancoDeDados,
+  type ClubeBase,
+  type EstadoJogo,
+  type Jogador,
+} from '../src';
+
+function banco(): BancoDeDados {
+  const rng = new Rng(3);
+  let seq = 1;
+  const clubes: ClubeBase[] = [];
+  const jogadores: Jogador[] = [];
+  const divs = [
+    { nivel: 1, n: 8, acessos: 0, rebaixamentos: 4 },
+    { nivel: 2, n: 8, acessos: 4, rebaixamentos: 4, faseFinal: 'playoff' as const },
+    { nivel: 3, n: 10, acessos: 4, rebaixamentos: 0, turnoUnico: true, faseFinal: 'grupos' as const },
+  ];
+  const campeonatos = divs.map(({ n, ...d }) => {
+    const ids = Array.from({ length: n }, (_, i) => `c${d.nivel}-${i}`);
+    for (const id of ids) {
+      const reputacao = 80 - d.nivel * 12;
+      clubes.push({
+        id,
+        nome: id,
+        sigla: id,
+        cidade: 'X',
+        estadio: 'Y',
+        capacidade: 20000,
+        reputacao,
+        cores: ['#000', '#fff'],
+        caixa: 5e7,
+      });
+      jogadores.push(...gerarElenco(rng, id, reputacao, 2026, () => `j${seq++}`));
+    }
+    return { id: `d${d.nivel}`, nome: `Div ${d.nivel}`, clubeIds: ids, ...d };
+  });
+  return { ano: 2026, clubes, jogadores, campeonatos };
+}
+
+const jogarTudo = (e: EstadoJogo) => {
+  while (!temporadaEncerrada(e)) e = jogarRodada(e);
+  return e;
+};
+
+describe('fase final das Séries B e C', () => {
+  const inicio = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 9 });
+  const fim = jogarTudo(inicio);
+
+  it('Série B: 3º x 6º e 4º x 5º em ida e volta; sobem 1º, 2º e os vencedores', () => {
+    const b = fim.campeonatos.find((c) => c.id === 'd2')!;
+    const conf = confrontosFinais(fim, b, 'playoff');
+    expect(conf).toHaveLength(2);
+    for (const c of conf) {
+      expect(c.jogos).toHaveLength(2);
+      expect(c.jogos.every((p) => p.golsMandante !== null)).toBe(true);
+      expect(c.vencedorId === c.a || c.vencedorId === c.b).toBe(true);
+      // A volta é na casa de quem fez a melhor campanha.
+      expect(c.jogos[1]!.mandanteId).toBe(c.a);
+    }
+    const sobem = promovidosDe(fim, b);
+    expect(sobem).toHaveLength(4);
+    expect(new Set(sobem).size).toBe(4);
+    // Os jogos do playoff não entram na tabela dos pontos corridos.
+    expect(fim.partidas.filter((p) => p.campeonatoId === 'd2').every((p) => !p.fase)).toBe(true);
+  });
+
+  it('Série C: dois grupos de 4 com 6 rodadas, final entre os líderes e 2 de cada grupo sobem', () => {
+    const c = fim.campeonatos.find((x) => x.id === 'd3')!;
+    const grupos = fim.partidas.filter((p) => p.campeonatoId === 'd3:final' && p.fase?.tipo === 'grupo');
+    expect(grupos).toHaveLength(24);
+    const final = confrontosFinais(fim, c, 'final')[0]!;
+    expect(final.jogos).toHaveLength(2);
+    const lideres = [tabelaDoGrupo(fim, c, 0)[0]!.clubeId, tabelaDoGrupo(fim, c, 1)[0]!.clubeId];
+    expect(lideres.sort()).toEqual([final.a, final.b].sort());
+    expect(campeaoDe(fim, c)).toBe(final.vencedorId);
+    const sobem = promovidosDe(fim, c);
+    expect(sobem).toHaveLength(4);
+    expect(sobem).toContain(lideres[0]);
+  });
+
+  it('no fim da temporada sobem os definidos na fase final', () => {
+    const b = fim.campeonatos.find((c) => c.id === 'd2')!;
+    const c = fim.campeonatos.find((x) => x.id === 'd3')!;
+    const sobemB = promovidosDe(fim, b);
+    const sobemC = promovidosDe(fim, c);
+    const prox = encerrarTemporada(fim);
+    for (const id of sobemB) expect(prox.campeonatos.find((x) => x.id === 'd1')!.clubeIds).toContain(id);
+    for (const id of sobemC) expect(prox.campeonatos.find((x) => x.id === 'd2')!.clubeIds).toContain(id);
+    expect(prox.historico.find((h) => h.campeonatoId === 'd3')!.campeaoId).toBe(campeaoDe(fim, c));
+  });
+});
+
+describe('mercado e vestiário', () => {
+  const base = () => novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 4 });
+
+  it('o jogador mais valioso de um clube custa mais do dobro do valor', () => {
+    const e = base();
+    const elenco = Object.values(e.jogadores)
+      .filter((j) => j.clubeId === 'c1-3')
+      .sort((a, b) => b.valor - a.valor);
+    expect(precoPedido(e, elenco[0]!)).toBeGreaterThanOrEqual(elenco[0]!.valor * 2.2);
+    expect(precoPedido(e, elenco[0]!) / elenco[0]!.valor).toBeGreaterThan(precoPedido(e, elenco.at(-1)!) / elenco.at(-1)!.valor);
+  });
+
+  it('quem foi contratado fica ao menos um ano no clube', () => {
+    let e = base();
+    const alvo = Object.values(e.jogadores)
+      .filter((j) => j.clubeId === 'c2-1')
+      .sort((a, b) => a.valor - b.valor)[0]!;
+    const r = proporContratacao(e, 0, alvo.id, precoPedido(e, alvo), salarioPedido(e, alvo, 'c1-0'), 3);
+    expect(r.ok).toBe(true);
+    e = r.estado;
+    expect(chegouHaPouco(e, e.jogadores[alvo.id]!)).toBe(true);
+    // Ninguém mais consegue tirá-lo antes de um ano.
+    e = { ...e, tecnicos: [...e.tecnicos, { nome: 'B', clubeId: 'c1-1', demissao: null }] };
+    const r2 = proporContratacao(e, 1, alvo.id, 1e8, 1e6, 3);
+    expect(r2.ok).toBe(false);
+    expect(r2.texto).toMatch(/menos de um ano/);
+  });
+
+  it('proposta recusada vira notícia de negociação', () => {
+    const e = base();
+    const alvo = Object.values(e.jogadores).find((j) => j.clubeId === 'c1-4')!;
+    const r = proporContratacao(e, 0, alvo.id, 1000, 1000, 1);
+    expect(r.ok).toBe(false);
+    expect(r.estado.noticias.at(-1)!.tipo).toBe('negociacao');
+  });
+
+  it('renovação: quem foi mal aceita ganhar menos; quem foi bem pede mais, sem exagero', () => {
+    const e = base();
+    const j = Object.values(e.jogadores).find((x) => x.clubeId === 'c1-0' && x.salario > 20000)!;
+    const com = (nota: number): Jogador => ({
+      ...j,
+      estatisticas: { ...j.estatisticas, temporada: { ...j.estatisticas.temporada, jogos: 20, somaNotas: nota * 20 } },
+    });
+    const mal = salarioPedido(e, com(6.1), 'c1-0');
+    const bem = salarioPedido(e, com(7.3), 'c1-0');
+    expect(mal).toBeLessThan(j.salario);
+    expect(bem).toBeGreaterThan(j.salario);
+    expect(bem).toBeLessThan(j.salario * 1.5);
+  });
+
+  it('perdoar expulsão grave irrita a torcida', () => {
+    let e = base();
+    const j = Object.values(e.jogadores).find((x) => x.clubeId === 'c1-0')!;
+    enviarMensagem(e, 0, { assunto: 'x', texto: 'y', multa: { jogadorId: j.id, valor: 1000 } });
+    const id = e.mensagens.at(-1)!.id;
+    const antes = e.clubes['c1-0']!.torcida;
+    e = responderMulta(e, id, false).estado;
+    expect(e.clubes['c1-0']!.torcida).toBeLessThan(antes);
+  });
+
+  it('acontecimento com escolha: liberar o jogador tira-o do próximo jogo', () => {
+    let e = base();
+    const j = Object.values(e.jogadores).find((x) => x.clubeId === 'c1-0' && x.posicao === 'ATA')!;
+    enviarMensagem(e, 0, {
+      assunto: 'x',
+      texto: 'y',
+      evento: {
+        tipo: 'esposa-gravida',
+        jogadorId: j.id,
+        opcoes: [
+          { id: 'liberar', nome: 'Liberar' },
+          { id: 'negar', nome: 'Negar' },
+        ],
+      },
+    });
+    const id = e.mensagens.at(-1)!.id;
+    const r = responderEvento(e, id, 'liberar');
+    expect(r.ok).toBe(true);
+    e = r.estado;
+    expect(e.jogadores[j.id]!.ausencia).toBe(1);
+    const esc = escalarAutomatico(
+      Object.values(e.jogadores).filter((x) => x.clubeId === 'c1-0'),
+      '4-4-2',
+    );
+    expect(esc.titulares).not.toContain(j.id);
+    expect(responderEvento(e, id, 'negar').ok).toBe(false);
+  });
+});
+
+describe('escalação: posições, capitão e mando', () => {
+  const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'T' }], seed: 6 });
+  const elenco = Object.values(e.jogadores).filter((j) => j.clubeId === 'c1-0');
+
+  it('escalação automática escolhe capitão e cobradores entre os titulares', () => {
+    const esc = escalarAutomatico(elenco, '4-4-2');
+    for (const f of [esc.capitao, esc.cobradorFalta, esc.cobradorEscanteio, esc.cobradorPenalti])
+      expect(esc.titulares).toContain(f);
+    expect(forcaDoTime(esc, e.jogadores).geral).toBeGreaterThan(forcaDoTime({ ...esc, capitao: undefined }, e.jogadores).geral);
+  });
+
+  it('dá para mudar a posição de uma vaga, só para as posições vizinhas', () => {
+    const esc = escalarAutomatico(elenco, '4-4-2');
+    const posicoes = ['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'MEI', 'ATA', 'ATA'] as const;
+    expect(() => definirEscalacao(e, 'c1-0', { ...esc, posicoes: [...posicoes] })).not.toThrow();
+    const errada = [...posicoes];
+    errada[0] = 'ATA';
+    expect(() => definirEscalacao(e, 'c1-0', { ...esc, posicoes: errada })).toThrow();
+  });
+
+  it('casa cheia empurra o mandante; estádio vazio quase não pesa', () => {
+    expect(fatorMando(1, true)).toBeGreaterThan(fatorMando(0.3, true));
+    expect(fatorMando(1, false)).toBeLessThan(fatorMando(0.3, false));
+    expect(fatorMando(0, true)).toBe(1);
+  });
+
+  it('jogador livre não tem trava de um ano', () => {
+    const livre = Object.values(e.jogadores).find((j) => j.clubeId === LIVRE)!;
+    expect(chegouHaPouco(e, livre)).toBe(false);
+  });
+});
+
+describe('online: relógio por jogo e técnico novo', () => {
+  it('divide a rodada em grupos, cada um anda sozinho e junta no fim', () => {
+    let e = novoJogo(banco(), {
+      tecnicos: [
+        { clubeId: 'c1-0', nome: 'A' },
+        { clubeId: 'c2-0', nome: 'B' },
+      ],
+      seed: 5,
+    });
+    const ao = iniciarRodada(e, { usuarioIds: ['c1-0', 'c2-0'] });
+    const grupos = dividirRodada(ao);
+    expect(grupos).toHaveLength(2);
+    expect(grupos.flatMap((g) => g.partidas)).toHaveLength(ao.partidas.length);
+    // O grupo 2 anda até o fim enquanto o 1 fica parado no começo.
+    while (grupos[1]!.fase !== 'fim') avancarMinuto(grupos[1]!, e);
+    expect(grupos[0]!.fase).toBe('pre');
+    while (grupos[0]!.fase !== 'fim') avancarMinuto(grupos[0]!, e);
+    const junto = juntarRodada(grupos);
+    expect(junto.fase).toBe('fim');
+    e = finalizarRodada(e, junto);
+    expect(e.partidas.filter((p) => p.rodada === ao.rodada).every((p) => p.golsMandante !== null)).toBe(true);
+  });
+
+  it('um amigo entra no meio do jogo com um clube sem técnico humano', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 6 });
+    e = jogarRodada(e);
+    const r = adicionarTecnico(e, 'Novo', 'c2-3');
+    expect(r.indice).toBe(1);
+    expect(r.estado.tecnicos[1]!.clubeId).toBe('c2-3');
+    expect(r.estado.clubes['c2-3']!.tecnico).toBe('Novo');
+    expect(() => adicionarTecnico(r.estado, 'Outro', 'c1-0')).toThrow();
+  });
+});

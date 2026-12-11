@@ -1,4 +1,6 @@
 import { mensagensDaRodada, suspensaoDaExpulsao } from './vestiario';
+import { eventosAleatorios } from './eventos';
+import { avancarFaseFinal, campeaoDe, confrontosFinais, faseFinalDe, promovidosDe, tabelaDoGrupo } from './fasefinal';
 import { financasDaData, premiacaoDosCampeonatos } from './financas';
 import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
 import { devolverEmprestados, encerrarContratos, enviarMensagem, LIVRE, mercadoDaRodada } from './mercado';
@@ -9,7 +11,7 @@ import { gerarCalendario } from './calendario';
 import { avancarObras, revelarJuniores, temporadaDaBase } from './clube';
 import { avancarCopa, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
-import { escalarAutomatico, MAX_RESERVAS } from './escalacao';
+import { escalarAutomatico, MAX_RESERVAS, posicoesValidas } from './escalacao';
 import {
   COMPOSICAO_ELENCO,
   forcaMediaPorReputacao,
@@ -173,6 +175,9 @@ export function definirEscalacao(estado: EstadoJogo, clubeId: string, esc: Escal
     throw new Error('Banco de reservas inválido');
   }
   if (esc.camisa !== undefined && ![0, 1, 2].includes(esc.camisa)) throw new Error('Camisa inválida');
+  if (!posicoesValidas(esc)) throw new Error('Posição inválida para uma das vagas');
+  for (const f of [esc.capitao, esc.cobradorFalta, esc.cobradorEscanteio, esc.cobradorPenalti])
+    if (f && !ids.has(f)) throw new Error('Capitão ou cobrador inválido');
   return { ...estado, escalacoes: { ...estado.escalacoes, [clubeId]: structuredClone(esc) } };
 }
 
@@ -236,6 +241,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
 
   financasDaData(estado, jogadas);
   avancarCopa(estado);
+  noticiasDaFaseFinal(estado, avancarFaseFinal(estado));
   avancarObras(estado);
 
   // 4) Quem estava fora cumpriu mais uma rodada; depois aplica as novas punições.
@@ -244,6 +250,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   const descanso = diasAteAProxima(estado, estado.rodadaAtual);
   for (const j of Object.values(estado.jogadores)) {
     if (j.suspensao > 0 && jogaram.has(j.clubeId)) j.suspensao--;
+    if (j.ausencia && jogaram.has(j.clubeId)) j.ausencia--;
     if (j.lesao > 0) j.lesao--;
     // Energia: termina o jogo como saiu de campo e recupera nos dias até a próxima data
     // (domingo → quarta são só 3 dias: quem joga duas vezes na semana chega cansado).
@@ -261,6 +268,7 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasDaRodada(estado, lideresAntes, lesoes);
   mensagensDaRodada(estado, jogadas, suspensoes);
+  eventosAleatorios(estado, rng);
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
   prazoDosPatrocinios(estado, rng);
@@ -288,8 +296,9 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
 
   // Campeões e acesso/rebaixamento entre níveis consecutivos.
   const tabelas = new Map(estado.campeonatos.map((c) => [c.id, classificacaoDe(estado, c.id).map((l) => l.clubeId)]));
+  const promovidos = new Map(estado.campeonatos.map((c) => [c.id, promovidosDe(estado, c)]));
   for (const c of estado.campeonatos) {
-    const campeao = tabelas.get(c.id)?.[0];
+    const campeao = campeaoDe(estado, c);
     if (campeao) estado.historico.push({ ano: estado.ano, campeonatoId: c.id, campeaoId: campeao });
   }
   const porNivel = [...estado.campeonatos].sort((a, b) => a.nivel - b.nivel);
@@ -302,7 +311,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
     const tabelaCima = tabelas.get(cima.id)!;
     const tabelaBaixo = tabelas.get(baixo.id)!;
     const caem = tabelaCima.slice(-qtd);
-    const sobem = tabelaBaixo.slice(0, qtd);
+    const sobem = (promovidos.get(baixo.id) ?? tabelaBaixo).slice(0, qtd);
     novasListas.set(
       cima.id,
       novasListas
@@ -336,6 +345,44 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
 }
 
 // ---------------------------------------------------------------- internos
+
+/** Manchetes da fase final: playoffs marcados, grupos formados, final e quem subiu. */
+function noticiasDaFaseFinal(estado: EstadoJogo, avancaram: string[]) {
+  const nome = (id: string) => estado.clubes[id]?.nome ?? id;
+  for (const id of avancaram) {
+    const c = estado.campeonatos.find((x) => x.id === id)!;
+    const tipo = faseFinalDe(c);
+    if (tipo === 'playoff') {
+      const conf = confrontosFinais(estado, c, 'playoff');
+      publicar(estado, {
+        campeonatoId: c.id,
+        tipo: 'acesso',
+        clubeIds: conf.flatMap((x) => [x.a, x.b]),
+        titulo: `Definidos os playoffs de acesso da ${c.nome.replace('Brasileirão ', '')}`,
+        texto: `${conf.map((x) => `${nome(x.a)} x ${nome(x.b)}`).join(' e ')} decidem, em ida e volta, as duas últimas vagas na divisão de cima. Quem fez a melhor campanha joga a volta em casa e avança com empate no agregado.`,
+      });
+    } else if (confrontosFinais(estado, c, 'final').length) {
+      const f = confrontosFinais(estado, c, 'final')[0]!;
+      const sobem = promovidosDe(estado, c);
+      publicar(estado, {
+        campeonatoId: c.id,
+        tipo: 'acesso',
+        clubeIds: sobem,
+        titulo: `Acesso garantido: ${sobem.map(nome).join(', ')}`,
+        texto: `Terminou a 2ª fase da ${c.nome.replace('Brasileirão ', '')}. ${nome(f.a)} e ${nome(f.b)}, líderes dos grupos, fazem a final pelo título.`,
+      });
+    } else {
+      const g = [0, 1].map((k) => tabelaDoGrupo(estado, c, k).map((l) => nome(l.clubeId)));
+      publicar(estado, {
+        campeonatoId: c.id,
+        tipo: 'acesso',
+        clubeIds: [],
+        titulo: `Começa a 2ª fase da ${c.nome.replace('Brasileirão ', '')}`,
+        texto: `Grupo A: ${g[0]!.join(', ')}. Grupo B: ${g[1]!.join(', ')}. Os dois primeiros de cada grupo sobem e os líderes decidem o título.`,
+      });
+    }
+  }
+}
 
 function iniciarTemporada(estado: EstadoJogo, rng: Rng) {
   estado.rodadaAtual = 1;
@@ -468,4 +515,36 @@ function evoluirJogadores(estado: EstadoJogo, rng: Rng) {
     j.valor = valorDeMercado(j.forca, idade);
     j.salario = Math.max(j.salario, salarioPara(j.valor));
   }
+}
+
+/**
+ * Online: um amigo entra no meio do jogo e assume um clube que ainda não tem
+ * técnico humano. Devolve o novo estado e o índice do técnico.
+ */
+export function adicionarTecnico(anterior: EstadoJogo, nome: string, clubeId: string): { estado: EstadoJogo; indice: number } {
+  const n = nome.trim().slice(0, 30);
+  if (!n) throw new Error('Todo técnico precisa de um nome');
+  if (!anterior.clubes[clubeId]) throw new Error('Clube inexistente');
+  if (anterior.tecnicos.some((t) => t.clubeId === clubeId && !t.demissao)) throw new Error('Esse clube já tem um técnico humano');
+  if (!anterior.campeonatos.some((c) => c.clubeIds.includes(clubeId)))
+    throw new Error('Esse clube não disputa campeonato nesta temporada');
+  const estado = structuredClone(anterior);
+  const c = estado.clubes[clubeId]!;
+  const antes = c.tecnico;
+  estado.tecnicos.push({ nome: n, clubeId, demissao: null });
+  const indice = estado.tecnicos.length - 1;
+  c.tecnico = n;
+  c.tecnicoDesde = marco(estado.ano, estado.rodadaAtual);
+  enviarMensagem(estado, indice, {
+    assunto: `Bem-vindo ${c.feminino ? 'à' : 'ao'} ${c.nome}`,
+    texto: `Olá, ${n}! A temporada já está em andamento: confira o elenco, a tática e a meta da diretoria. Boa sorte!`,
+  });
+  const meta = metaDaDiretoria(estado, clubeId);
+  publicar(estado, {
+    tipo: 'novo-tecnico',
+    clubeIds: [clubeId],
+    titulo: `${n} é o novo técnico ${c.feminino ? 'da' : 'do'} ${c.nome}`,
+    texto: `${antes && antes !== n ? `Substituto de ${antes}, o novo comandante` : 'O novo comandante'} chega com a temporada ${estado.ano} em andamento e a meta de ${meta ? meta.texto.toLowerCase() : 'fazer uma boa campanha'}.`,
+  });
+  return { estado, indice };
 }

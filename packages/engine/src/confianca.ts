@@ -1,3 +1,4 @@
+import { promovidosDe } from './fasefinal';
 import { calcularClassificacao, type LinhaClassificacao } from './classificacao';
 import { gerarNomePessoa } from './gerador';
 import { marco, publicar } from './noticias';
@@ -140,6 +141,7 @@ export function atualizarConfianca(estado: EstadoJogo) {
 export function confiancaFimDeTemporada(estado: EstadoJogo) {
   for (const camp of estado.campeonatos) {
     const tabela = tabelaDe(estado, camp);
+    const sobem = promovidosDe(estado, camp);
     tabela.forEach((linha, i) => {
       const clube = estado.clubes[linha.clubeId];
       const meta = metaDaDiretoria(estado, linha.clubeId);
@@ -148,7 +150,7 @@ export function confiancaFimDeTemporada(estado: EstadoJogo) {
       let t = 0;
       let d = 0;
       if (pos === 1) [t, d] = [25, 25];
-      else if (pos <= camp.acessos) [t, d] = [20, 20];
+      else if (sobem.includes(linha.clubeId)) [t, d] = [20, 20];
       if (camp.rebaixamentos > 0 && pos > tabela.length - camp.rebaixamentos) [t, d] = [-25, -35];
       if (pos <= meta.posicao) [t, d] = [t + 5, d + 10];
       else if (pos > meta.posicao + 4) d -= 15;

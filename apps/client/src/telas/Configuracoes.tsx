@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { config, VELOCIDADES, type Velocidade } from '../lib/config';
+import { config, PRAZOS, VELOCIDADES, type Velocidade } from '../lib/config';
 
 /** Configurações gerais: velocidade das partidas e som dos botões. */
 export function Configuracoes({ onFechar }: { onFechar: () => void }) {
@@ -53,6 +53,33 @@ export function Configuracoes({ onFechar }: { onFechar: () => void }) {
             <input type="checkbox" checked={cfg.somPartida} onChange={(e) => config.mudar({ somPartida: e.target.checked })} />
             Apito e grito de gol nas partidas
           </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Aparência</legend>
+          <label className="opcao-check">
+            <input type="checkbox" checked={cfg.corDoClube} onChange={(e) => config.mudar({ corDoClube: e.target.checked })} />
+            Menus nas cores do meu clube
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Online: tempo para escalar</legend>
+          <p className="dica">
+            Vale quando você cria a sala. Quem não confirmar a escalação a tempo joga com o time que estiver montado (ou o
+            automático) e a rodada segue.
+          </p>
+          <select
+            className="campo"
+            value={cfg.prazoEscalacao}
+            onChange={(e) => config.mudar({ prazoEscalacao: Number(e.target.value) })}
+          >
+            {PRAZOS.map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? 'Sem limite' : s < 120 ? `${s} segundos` : `${s / 60} minutos`}
+              </option>
+            ))}
+          </select>
         </fieldset>
 
         <footer className="acoes">

@@ -98,7 +98,8 @@ export function definirOrcamento(estado: EstadoJogo, clubeId: string) {
   if (!c || (c.cotaTvBase !== undefined && c.patrocinioBase !== undefined)) return;
   const nivel = nivelDo(estado, clubeId);
   const folha = Object.values(estado.jogadores).reduce((s, j) => (j.clubeId === clubeId ? s + j.salario : s), 0) * 12;
-  const emCasa = estado.partidas.filter((p) => p.mandanteId === clubeId && p.campeonatoId !== estado.copa?.id).length || 19;
+  const emCasa =
+    estado.partidas.filter((p) => p.mandanteId === clubeId && p.campeonatoId !== estado.copa?.id && !p.fase).length || 19;
   const bilheteria = c.capacidade * ocupacaoEsperada(c) * precoDoIngresso(c) * emCasa;
   const receita = folha / FOLHA_SOBRE_RECEITA + custoPorJogo(c) * emCasa;
   const minimo =
@@ -148,7 +149,7 @@ export function financasDaData(estado: EstadoJogo, jogos: Partida[]) {
     const contra = estado.clubes[p.visitanteId]?.nome ?? '';
     if (p.publico) movimentar(estado, p.mandanteId, 'bilheteria', p.publico * precoDoIngresso(mandante), `x ${contra}`);
     movimentar(estado, p.mandanteId, 'manutencao', -custoPorJogo(mandante), `x ${contra}`);
-    if (p.campeonatoId === estado.copa?.id) continue;
+    if (p.campeonatoId === estado.copa?.id || p.fase) continue;
     const rodadas = rodadasDoCampeonato(estado, p.campeonatoId);
     for (const id of [p.mandanteId, p.visitanteId]) {
       if (!estado.clubes[id]) continue;
@@ -247,6 +248,8 @@ export function fatoresDoPublico(
     const fase = copa.fases.findIndex((f) => f.datas.includes(p.rodada));
     fatorDecisao = 1.05 + 0.06 * Math.max(0, fase);
   }
+  // Playoff, grupos e final do acesso: decisão enche o estádio.
+  if (p.campeonatoId.endsWith(':final')) fatorDecisao = 1.3;
   return { base, momento: fatorMomento, tabela: fatorTabela, adversario: fatorAdversario, decisao: fatorDecisao };
 }
 

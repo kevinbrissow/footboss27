@@ -3,6 +3,7 @@ import { Check, Crown, RefreshCw, WifiOff } from 'lucide-react';
 import { entrarSala, ultimaSala, useOnline } from '../online/rede';
 import { useJogo } from '../store/jogo';
 import { Escudo } from './Escudo';
+import { AvisoMigracao, PrazoEscalacao } from './AvisosOnline';
 
 /** Online: quem está na sala, quem já está pronto para a rodada e o que falta. */
 export function BarraOnline() {
@@ -41,12 +42,14 @@ export function BarraOnline() {
             </span>
           );
         })}
+        <PrazoEscalacao />
         {info && (
           <span className="codigo-sala-mini" title="Código da sala">
             {online.anfitriao && <Crown size={14} />} Sala {info.codigo}
           </span>
         )}
       </nav>
+      <AvisoMigracao />
       {status === 'caiu' && (
         <div className="aviso-online erro">
           <WifiOff size={18} /> A conexão caiu.

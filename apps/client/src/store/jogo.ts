@@ -1,4 +1,5 @@
 import {
+  adicionarTecnico,
   alterarEscalacao,
   clubesHumanos,
   partidasDaRodada,
@@ -9,6 +10,9 @@ import {
   type ResultadoAlteracao,
   type RodadaAoVivo,
   definirEscalacao,
+  dividirRodada,
+  grupoDoClube,
+  juntarRodada,
   encerrarTemporada,
   jogarRodada,
   novoJogo,
@@ -18,7 +22,7 @@ import {
 } from '@footboss/engine';
 import { criarBancoDeDados, rivaisDe } from '@footboss/data';
 import { create } from 'zustand';
-import { armazenamentoLocal as armazenamento } from '../lib/armazenamento';
+import { armazenamentoLocal as armazenamento, SLOT_ONLINE } from '../lib/armazenamento';
 import { aplicarComando, type ArgsDe, type NomeComando, type Resposta } from '../lib/comandos';
 
 export type Tela = 'menu' | 'escolher-clube' | 'painel' | 'partida' | 'editor' | 'online';
@@ -33,7 +37,8 @@ export type Op =
   /** Pronto para a rodada (com a escalação confirmada, se o time joga). */
   | { t: 'pronto'; esc: Escalacao | null }
   | { t: 'naoPronto' }
-  | { t: 'minuto' }
+  /** Um minuto no grupo `g` de jogos (online, cada grupo tem o seu relógio). */
+  | { t: 'minuto'; g?: number }
   | { t: 'alterar'; esc: Escalacao }
   | { t: 'pausa'; sim: boolean }
   /** Pronto para o 2º tempo. */
@@ -44,7 +49,11 @@ export type Op =
   /** Anfitrião: segue sem esperar quem falta. */
   | { t: 'forcar' }
   /** Anfitrião: técnicos com dono na sala (esperados) e quem está conectado agora. */
-  | { t: 'presentes'; tecnicos: number[]; conectados?: number[] };
+  | { t: 'presentes'; tecnicos: number[]; conectados?: number[] }
+  /** Anfitrião: até quando dá para escalar (relógio do anfitrião); null = sem prazo. */
+  | { t: 'prazo'; ate: number | null }
+  /** Alguém entrou no meio do jogo com um clube sem técnico humano. */
+  | { t: 'novoTecnico'; clubeId: string; nome: string };
 
 /** Esperas da rodada online (parte do estado compartilhado). */
 export interface Sala {
@@ -56,6 +65,8 @@ export interface Sala {
   pausas: number[];
   intervalo: number[];
   continuar: number[];
+  /** Prazo para confirmar a escalação (ms, relógio do anfitrião). */
+  prazoAte?: number | null;
 }
 
 export const salaVazia = (presentes: number[] = []): Sala => ({
@@ -76,6 +87,7 @@ export interface Online {
 export interface Retrato {
   estado: EstadoJogo;
   aoVivo: RodadaAoVivo | null;
+  grupos?: RodadaAoVivo[] | null;
   sala: Sala;
 }
 
@@ -84,6 +96,8 @@ interface JogoStore {
   estado: EstadoJogo | null;
   /** Rodada sendo jogada ao vivo (null fora da partida). */
   aoVivo: RodadaAoVivo | null;
+  /** Online: a rodada dividida em grupos de jogos, cada um com o seu relógio (aoVivo = grupos[0]). */
+  grupos: RodadaAoVivo[] | null;
   slot: number;
   /** Índice (em estado.tecnicos) do técnico cuja tela está sendo vista. */
   vez: number;
@@ -181,11 +195,13 @@ export const useJogo = create<JogoStore>((set, get) => {
     const { online, estado, slot } = get();
     if (!estado) return;
     if (!online) return armazenamento.salvar(slot, estado);
-    if (!online.anfitriao) return;
+    // Online, todos guardam uma cópia (o convidado no slot da cópia online): se o
+    // anfitrião sair, quem assume continua dali. Sem pressa: o jogo pesa alguns MB.
     window.clearTimeout(salvarTimer);
     salvarTimer = window.setTimeout(() => {
       const e = get().estado;
-      if (e && get().online?.anfitriao) void armazenamento.salvar(get().slot, e);
+      const o = get().online;
+      if (e && o) void armazenamento.salvar(o.anfitriao ? get().slot : SLOT_ONLINE, e);
     }, 1500);
   };
   const comEstado = (): EstadoJogo => {
@@ -199,6 +215,21 @@ export const useJogo = create<JogoStore>((set, get) => {
     return t(op);
   };
 
+  /** Grupos da rodada (offline, um só). */
+  const gruposAtuais = (): RodadaAoVivo[] => get().grupos ?? (get().aoVivo ? [get().aoVivo!] : []);
+  /** Publica a mudança num grupo (nova referência para a tela redesenhar). */
+  const tocar = (g: number) => {
+    const gs = gruposAtuais().slice();
+    gs[g] = { ...gs[g]! };
+    set({ grupos: gs, aoVivo: gs[0]! });
+  };
+  /** O grupo pode andar? (sem paradas, sem pausa de quem joga nele, não está no intervalo nem no fim). */
+  const grupoRodando = (e: EstadoJogo, sala: Sala, g: RodadaAoVivo) => {
+    if (g.fase === 'fim' || g.fase === 'intervalo' || g.paradas.length) return false;
+    const ctl = controladoresDe(e, g);
+    return !sala.pausas.some((i) => ctl.includes(i));
+  };
+
   /** Online: depois de cada operação, vê se todos já estão prontos para seguir. */
   const seguirSePuder = (): { fimDeRodada?: boolean } => {
     const { estado: e, aoVivo: ao, sala } = get();
@@ -210,27 +241,35 @@ export const useJogo = create<JogoStore>((set, get) => {
       const algumJoga = partidasDaRodada(e, e.rodadaAtual).some(
         (p) => humanos.includes(p.mandanteId) || humanos.includes(p.visitanteId),
       );
-      const s = { ...sala, prontos: [], pausas: [], intervalo: [], continuar: [] };
+      const s = { ...sala, prontos: [], pausas: [], intervalo: [], continuar: [], prazoAte: null };
       if (algumJoga) {
-        set({ aoVivo: iniciarRodada(e, { usuarioIds: humanos }), sala: s, tela: 'partida', filaEscalacao: null });
+        const gs = dividirRodada(iniciarRodada(e, { usuarioIds: humanos }));
+        set({ aoVivo: gs[0]!, grupos: gs, sala: s, tela: 'partida', filaEscalacao: null });
         return {};
       }
       set({ estado: jogarRodada(e), sala: s, filaEscalacao: null });
       void salvar();
       return { fimDeRodada: true };
     }
-    if (ao.fase === 'intervalo') {
-      const ctl = controladoresDe(e, ao).filter((i) => esperados.includes(i));
-      if (ctl.every((i) => sala.intervalo.includes(i))) {
-        avancarMinuto(ao, e);
-        set({ aoVivo: { ...ao }, sala: { ...sala, intervalo: [], pausas: [] } });
-      }
-      return {};
-    }
-    if (ao.fase === 'fim' && esperados.every((i) => sala.continuar.includes(i))) {
+    // Cada grupo sai do intervalo quando os técnicos dele voltam do vestiário.
+    const gs = gruposAtuais();
+    let s = sala;
+    gs.forEach((g, k) => {
+      if (g.fase !== 'intervalo') return;
+      const ctl = controladoresDe(e, g).filter((i) => esperados.includes(i));
+      if (!ctl.every((i) => s.intervalo.includes(i))) return;
+      avancarMinuto(g, e);
+      const todos = controladoresDe(e, g);
+      s = { ...s, intervalo: s.intervalo.filter((i) => !todos.includes(i)), pausas: s.pausas.filter((i) => !todos.includes(i)) };
+      set({ sala: s });
+      tocar(k);
+    });
+    // Só no fim todos esperam todos, para voltar ao painel juntos.
+    if (gs.every((g) => g.fase === 'fim') && esperados.every((i) => s.continuar.includes(i))) {
       set({
-        estado: finalizarRodada(e, ao),
+        estado: finalizarRodada(e, juntarRodada(gs)),
         aoVivo: null,
+        grupos: null,
         tela: get().tela === 'partida' ? 'painel' : get().tela,
         sala: { ...sala, prontos: [], pausas: [], intervalo: [], continuar: [] },
       });
@@ -244,6 +283,7 @@ export const useJogo = create<JogoStore>((set, get) => {
     tela: 'menu',
     estado: null,
     aoVivo: null,
+    grupos: null,
     slot: 1,
     vez: 0,
     filaEscalacao: null,
@@ -261,7 +301,16 @@ export const useJogo = create<JogoStore>((set, get) => {
     async iniciar(tecnicos) {
       try {
         const estado = novoJogo(bancoInicial(), { tecnicos, seed: Date.now() });
-        set({ tela: 'painel', vez: 0, filaEscalacao: null, online: null, sala: null, transmissor: null });
+        set({
+          tela: 'painel',
+          vez: 0,
+          filaEscalacao: null,
+          online: null,
+          sala: null,
+          transmissor: null,
+          aoVivo: null,
+          grupos: null,
+        });
         await atualizar(estado);
       } catch (e) {
         set({ erro: (e as Error).message });
@@ -284,6 +333,8 @@ export const useJogo = create<JogoStore>((set, get) => {
           online: null,
           sala: null,
           transmissor: null,
+          aoVivo: null,
+          grupos: null,
         });
       } catch (e) {
         set({ erro: (e as Error).message });
@@ -355,7 +406,10 @@ export const useJogo = create<JogoStore>((set, get) => {
       const ao = get().aoVivo;
       if (!ao) return;
       if (get().online) {
-        if (get().online!.anfitriao) void enviar({ t: 'minuto' });
+        // O anfitrião marca o relógio de cada grupo que pode andar.
+        const { estado: e, sala } = get();
+        if (!get().online!.anfitriao || !e || !sala) return;
+        gruposAtuais().forEach((g, k) => grupoRodando(e, sala, g) && void enviar({ t: 'minuto', g: k }));
         return;
       }
       avancarMinuto(ao, comEstado());
@@ -367,7 +421,8 @@ export const useJogo = create<JogoStore>((set, get) => {
       if (!ao) return { ok: false, erro: 'Nenhuma partida em andamento' };
       if (get().online) {
         // Confere aqui numa cópia; se valer, todos aplicam na ordem do anfitrião.
-        const r = alterarEscalacao(structuredClone(ao), comEstado(), clubeId, esc);
+        const gs = gruposAtuais();
+        const r = alterarEscalacao(structuredClone(gs[grupoDoClube(gs, clubeId)]!), comEstado(), clubeId, esc);
         if (r.ok) void enviar({ t: 'alterar', esc });
         return r;
       }
@@ -432,10 +487,11 @@ export const useJogo = create<JogoStore>((set, get) => {
         online,
         transmissor,
         estado: retrato.estado,
-        aoVivo: retrato.aoVivo,
+        aoVivo: retrato.grupos?.[0] ?? retrato.aoVivo,
         sala: retrato.sala,
         vez: online.meu,
         filaEscalacao: null,
+        grupos: retrato.grupos ?? (retrato.aoVivo ? [retrato.aoVivo] : null),
         tela: retrato.aoVivo ? 'partida' : 'painel',
         erro: null,
         ...(slot ? { slot } : {}),
@@ -444,9 +500,18 @@ export const useJogo = create<JogoStore>((set, get) => {
     },
 
     sairOnline: () =>
-      set({ online: null, transmissor: null, sala: null, estado: null, aoVivo: null, filaEscalacao: null, tela: 'menu' }),
+      set({
+        online: null,
+        transmissor: null,
+        sala: null,
+        estado: null,
+        aoVivo: null,
+        grupos: null,
+        filaEscalacao: null,
+        tela: 'menu',
+      }),
 
-    retrato: () => ({ estado: comEstado(), aoVivo: get().aoVivo, sala: get().sala ?? salaVazia() }),
+    retrato: () => ({ estado: comEstado(), aoVivo: get().aoVivo, grupos: get().grupos, sala: get().sala ?? salaVazia() }),
 
     aplicarOnline(op, origem) {
       const e = get().estado;
@@ -490,33 +555,60 @@ export const useJogo = create<JogoStore>((set, get) => {
         case 'naoPronto':
           if (!ao) set({ sala: { ...sala, prontos: sem(sala.prontos, origem) } });
           break;
-        case 'minuto':
-          if (ao && ao.fase !== 'fim' && ao.fase !== 'intervalo' && ao.paradas.length === 0 && sala.pausas.length === 0) {
-            avancarMinuto(ao, e);
-            set({ aoVivo: { ...ao } });
+        case 'minuto': {
+          const k = op.g ?? 0;
+          const g = gruposAtuais()[k];
+          if (g && grupoRodando(e, sala, g)) {
+            avancarMinuto(g, e);
+            tocar(k);
           }
           break;
-        case 'alterar':
-          if (ao && ao.fase !== 'fim') {
-            const r = alterarEscalacao(ao, e, clubeDe(origem), op.esc);
-            set({ aoVivo: { ...ao } });
+        }
+        case 'alterar': {
+          const gs = gruposAtuais();
+          const k = grupoDoClube(gs, clubeDe(origem));
+          const g = gs[k];
+          if (g && g.fase !== 'fim') {
+            const r = alterarEscalacao(g, e, clubeDe(origem), op.esc);
+            tocar(k);
             resposta = { ok: r.ok, texto: r.erro ?? '' };
           }
           break;
+        }
         case 'pausa':
           if (ao) set({ sala: { ...sala, pausas: op.sim ? com(sala.pausas, origem) : sem(sala.pausas, origem) } });
           break;
-        case 'intervalo':
-          if (ao?.fase === 'intervalo') set({ sala: { ...sala, intervalo: com(sala.intervalo, origem) } });
+        case 'intervalo': {
+          const gs = gruposAtuais();
+          if (gs[grupoDoClube(gs, clubeDe(origem))]?.fase === 'intervalo')
+            set({ sala: { ...sala, intervalo: com(sala.intervalo, origem) } });
           break;
-        case 'continuar':
-          if (ao?.fase === 'fim') set({ sala: { ...sala, continuar: com(sala.continuar, origem) } });
+        }
+        case 'continuar': {
+          // Cada um pode marcar quando o próprio jogo acaba; a volta ao painel espera todos.
+          const gs = gruposAtuais();
+          if (gs[grupoDoClube(gs, clubeDe(origem))]?.fase === 'fim')
+            set({ sala: { ...sala, continuar: com(sala.continuar, origem) } });
           break;
+        }
         case 'temporada':
           if (!ao && temporadaEncerrada(e)) {
             set({ estado: encerrarTemporada(e), sala: { ...sala, prontos: [] } });
             void salvar();
             return { ok: true, texto: '', fimDeRodada: true };
+          }
+          break;
+        case 'prazo':
+          set({ sala: { ...sala, prazoAte: op.ate } });
+          break;
+        case 'novoTecnico':
+          try {
+            const r = adicionarTecnico(e, op.nome, op.clubeId);
+            set({ estado: r.estado });
+            void salvar();
+            resposta = { ok: true, texto: '' };
+          } catch (x) {
+            resposta = { ok: false, texto: (x as Error).message };
           }
           break;
         case 'presentes':
@@ -534,8 +626,21 @@ export const useJogo = create<JogoStore>((set, get) => {
           const todos = e.tecnicos.map((_, i) => i);
           if (!ao) set({ sala: { ...sala, prontos: todos } });
           else {
-            ao.paradas = [];
-            set({ aoVivo: { ...ao }, sala: { ...sala, pausas: [], intervalo: todos, continuar: todos } });
+            // Só destrava o que está esperando agora: intervalos e fins de jogo atuais.
+            const gs = gruposAtuais();
+            gs.forEach((g, k) => {
+              g.paradas = [];
+              tocar(k);
+            });
+            const fase = (i: number) => gs[grupoDoClube(gs, clubeDe(i))]?.fase;
+            set({
+              sala: {
+                ...sala,
+                pausas: [],
+                intervalo: todos.filter((i) => sala.intervalo.includes(i) || fase(i) === 'intervalo'),
+                continuar: todos.filter((i) => sala.continuar.includes(i) || fase(i) === 'fim'),
+              },
+            });
           }
           break;
         }

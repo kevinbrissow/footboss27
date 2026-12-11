@@ -18,13 +18,42 @@ export const FORMACOES: Record<Formacao, readonly Posicao[]> = {
 };
 
 export function disponivel(j: Jogador): boolean {
-  return j.lesao === 0 && j.suspensao === 0;
+  return j.lesao === 0 && j.suspensao === 0 && !(j.ausencia && j.ausencia > 0);
+}
+
+/** Posição de cada vaga: a escolhida pelo técnico ou a do esquema. */
+export function posicoesDa(esc: Pick<Escalacao, 'formacao' | 'posicoes'>): readonly Posicao[] {
+  const base = FORMACOES[esc.formacao];
+  const p = esc.posicoes;
+  if (!p || p.length !== base.length) return base;
+  return p;
+}
+
+/** Para onde cada posição do esquema pode ser movida (o goleiro fica no gol). */
+export const POSICOES_ALTERNATIVAS: Record<Posicao, Posicao[]> = {
+  GOL: ['GOL'],
+  LD: ['LD', 'ZAG', 'VOL', 'PD'],
+  LE: ['LE', 'ZAG', 'VOL', 'PE'],
+  ZAG: ['ZAG', 'LD', 'LE', 'VOL'],
+  VOL: ['VOL', 'ZAG', 'MC', 'LD', 'LE'],
+  MC: ['MC', 'VOL', 'MEI', 'PE', 'PD'],
+  MEI: ['MEI', 'MC', 'PE', 'PD', 'ATA'],
+  PE: ['PE', 'MEI', 'ATA', 'LE'],
+  PD: ['PD', 'MEI', 'ATA', 'LD'],
+  ATA: ['ATA', 'MEI', 'PE', 'PD'],
+};
+
+/** A posição de cada vaga é válida? (só move para as alternativas da posição do esquema) */
+export function posicoesValidas(esc: Escalacao): boolean {
+  if (!esc.posicoes) return true;
+  const base = FORMACOES[esc.formacao];
+  return esc.posicoes.length === base.length && esc.posicoes.every((p, i) => POSICOES_ALTERNATIVAS[base[i]!].includes(p));
 }
 
 /** Quanto da força do jogador é aproveitada ao atuar numa posição. */
 export function fatorPosicao(j: Jogador, posicao: Posicao): number {
   if (j.posicao === posicao) return 1;
-  if (j.posicoesSecundarias.includes(posicao)) return 0.95;
+  if (j.posicoesSecundarias.includes(posicao)) return 0.97;
   if (posicao === 'GOL' || j.posicao === 'GOL') return 0.3;
   if (SETOR_DA_POSICAO[j.posicao] === SETOR_DA_POSICAO[posicao]) return 0.85;
   return 0.65;
@@ -64,7 +93,8 @@ export function escalarAutomatico(elenco: readonly Jogador[], formacao: Formacao
     }
   }
   const ids = titulares.filter(Boolean);
-  return { formacao, titulares: ids, reservas: montarBanco(elenco, ids) };
+  const esc: Escalacao = { formacao, titulares: ids, reservas: montarBanco(elenco, ids) };
+  return { ...esc, ...funcoesAutomaticas(esc, elenco, false) };
 }
 
 /** Quantos jogadores vão para o banco em cada jogo; os demais ficam fora da partida. */
@@ -119,7 +149,7 @@ export interface ForcaTime {
  * ou a de antes da partida) reduz o rendimento de quem está cansado.
  */
 export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, energias?: Record<string, number>): ForcaTime {
-  const posicoes = FORMACOES[esc.formacao];
+  const posicoes = posicoesDa(esc);
   const soma: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
   const qtd: Record<Setor, number> = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
 
@@ -143,8 +173,9 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, 
   const modDefesa = 1 + 0.04 * (qtd.DEF - 4) + 0.015 * (qtd.MEI - 4);
 
   const estilo = ESTILOS[esc.estilo ?? 'equilibrado'];
-  const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo * estilo.ataque;
-  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo * estilo.defesa;
+  const lider = liderancaDoCapitao(esc, jogadores);
+  const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo * estilo.ataque * lider;
+  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo * estilo.defesa * lider;
   return { ataque, defesa, geral: (ataque + defesa) / 2, setores };
 }
 
@@ -154,7 +185,7 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, 
  */
 export function completarEscalacao(esc: Escalacao, elenco: readonly Jogador[]): Escalacao {
   const porId = new Map(elenco.map((j) => [j.id, j]));
-  const posicoes = FORMACOES[esc.formacao];
+  const posicoes = posicoesDa(esc);
   const titulares: (string | undefined)[] = posicoes.map((_, i) => {
     const j = porId.get(esc.titulares[i] ?? '');
     return j && disponivel(j) ? j.id : undefined;
@@ -184,7 +215,8 @@ export function completarEscalacao(esc: Escalacao, elenco: readonly Jogador[]): 
       return j && disponivel(j) && !ids.includes(id);
     })
     .slice(0, MAX_RESERVAS);
-  return { ...esc, titulares: ids, reservas: montarBanco(elenco, ids, fixos) };
+  const completa = { ...esc, titulares: ids, reservas: montarBanco(elenco, ids, fixos) };
+  return { ...completa, ...funcoesAutomaticas(completa, elenco, true) };
 }
 
 /**
@@ -210,4 +242,90 @@ export function encaixar(jogadores: readonly Jogador[], formacao: Formacao): str
     }
   }
   return titulares;
+}
+
+// ------------------------------------------------------------------ capitão e bola parada
+
+/** Capitão em campo: liderança dá um pequeno empurrão ao time (até +2%). */
+export function liderancaDoCapitao(esc: Escalacao, jogadores: Record<string, Jogador>): number {
+  const c = esc.capitao && esc.titulares.includes(esc.capitao) ? jogadores[esc.capitao] : undefined;
+  if (!c) return 1;
+  return 1 + 0.008 + Math.max(0, Math.min(1, (c.forca - 60) / 25)) * 0.012;
+}
+
+/** Nota de um jogador para cada função: liderança, falta, escanteio e pênalti. */
+export function notaFuncao(j: Jogador, funcao: 'capitao' | 'falta' | 'escanteio' | 'penalti'): number {
+  const tem = (c: string) => (j.caracteristicas ?? []).includes(c as never);
+  switch (funcao) {
+    case 'capitao':
+      return j.forca + (j.posicao === 'GOL' || j.posicao === 'ZAG' || j.posicao === 'VOL' ? 3 : 0) + j.potencial * 0.02;
+    case 'falta':
+      return (
+        j.forca +
+        (tem('finalizacao') ? 8 : 0) +
+        (tem('passe') ? 4 : 0) +
+        (tem('armacao') ? 3 : 0) -
+        (j.posicao === 'GOL' ? 60 : 0)
+      );
+    case 'escanteio':
+      return (
+        j.forca +
+        (tem('cruzamento') ? 10 : 0) +
+        (tem('passe') ? 4 : 0) +
+        (tem('armacao') ? 3 : 0) -
+        (j.posicao === 'GOL' ? 60 : 0) -
+        (j.posicao === 'ZAG' ? 15 : 0)
+      );
+    case 'penalti':
+      return j.forca + (tem('finalizacao') ? 10 : 0) + (j.posicao === 'ATA' ? 3 : 0) - (j.posicao === 'GOL' ? 60 : 0);
+  }
+}
+
+const CAMPO_FUNCAO = {
+  capitao: 'capitao',
+  falta: 'cobradorFalta',
+  escanteio: 'cobradorEscanteio',
+  penalti: 'cobradorPenalti',
+} as const;
+
+/**
+ * Capitão e cobradores: mantém os escolhidos que estão entre os titulares e
+ * escolhe os melhores para o que faltar. Com `manter`, só completa.
+ */
+export function funcoesAutomaticas(
+  esc: Escalacao,
+  elenco: readonly Jogador[],
+  manter = true,
+): Pick<Escalacao, 'capitao' | 'cobradorFalta' | 'cobradorEscanteio' | 'cobradorPenalti'> {
+  const titulares = elenco.filter((j) => esc.titulares.includes(j.id));
+  const r: Pick<Escalacao, 'capitao' | 'cobradorFalta' | 'cobradorEscanteio' | 'cobradorPenalti'> = {};
+  for (const f of Object.keys(CAMPO_FUNCAO) as (keyof typeof CAMPO_FUNCAO)[]) {
+    const campo = CAMPO_FUNCAO[f];
+    const atual = esc[campo];
+    if (manter && atual && esc.titulares.includes(atual)) {
+      r[campo] = atual;
+      continue;
+    }
+    const melhor = titulares.reduce<Jogador | undefined>(
+      (a, b) => (!a || notaFuncao(b, f) > notaFuncao(a, f) ? b : a),
+      undefined,
+    );
+    if (melhor) r[campo] = melhor.id;
+  }
+  return r;
+}
+
+/** Quem exerce a função agora, entre os que estão em campo (o escolhido ou o melhor substituto). */
+export function quemExerce(
+  esc: Escalacao,
+  jogadores: Record<string, Jogador>,
+  funcao: keyof typeof CAMPO_FUNCAO,
+  emCampo: readonly string[] = esc.titulares,
+): Jogador | undefined {
+  const escolhido = esc[CAMPO_FUNCAO[funcao]];
+  if (escolhido && emCampo.includes(escolhido) && jogadores[escolhido]) return jogadores[escolhido];
+  return emCampo
+    .map((id) => jogadores[id])
+    .filter((j): j is Jogador => !!j)
+    .reduce<Jogador | undefined>((a, b) => (!a || notaFuncao(b, funcao) > notaFuncao(a, funcao) ? b : a), undefined);
 }

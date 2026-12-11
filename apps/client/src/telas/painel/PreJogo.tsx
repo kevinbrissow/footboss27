@@ -1,3 +1,4 @@
+import { PrazoEscalacao } from '../../components/AvisosOnline';
 import {
   campeonatoDo,
   classificacaoDe,
@@ -99,14 +100,19 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
           </button>
         </header>
         <AvisoDescanso estado={estado} clubeId={meuId} data={estado.rodadaAtual} />
+        {online && <PrazoEscalacao />}
 
         <EditorEscalacao estado={estado} clubeId={meuId} esc={esc} onChange={setEsc} />
 
-        <footer className="acoes">
-          {!valida && <span className="aviso">Complete os 11 titulares com jogadores disponíveis.</span>}
-          {valida && confunde && (
-            <span className="aviso">A camisa escolhida se confunde com a do {adv?.nome}: que tal usar outra?</span>
-          )}
+        <footer className="acoes acoes-fixas">
+          {/* O espaço do aviso existe sempre: assim os botões não mudam de lugar. */}
+          <span className="aviso-fixo">
+            {!valida ? (
+              <span className="aviso">Complete os 11 titulares com jogadores disponíveis.</span>
+            ) : confunde ? (
+              <span className="aviso">A camisa escolhida se confunde com a do {adv?.nome}: que tal usar outra?</span>
+            ) : null}
+          </span>
           <button className="botao" onClick={onFechar}>
             Cancelar
           </button>
