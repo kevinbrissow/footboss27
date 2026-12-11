@@ -21,14 +21,14 @@ export function MedidoresConfianca({ estado, clube }: { estado: EstadoJogo; club
   return (
     <>
       <Medidor
-        rotulo="Torcida"
-        valor={clube.torcida}
-        dica={`Sobe com vitórias e cai com derrotas; goleadas e clássicos pesam mais. Abaixo de ${LIMITE_TORCIDA}%, com a diretoria insatisfeita, você cai.`}
-      />
-      <Medidor
-        rotulo="Diretoria"
+        rotulo="Moral da diretoria"
         valor={clube.diretoria}
         dica={`Meta: ${meta?.texto ?? '—'} (${meta?.posicao}º ou melhor). Também cobra o caixa positivo. Abaixo de ${LIMITE_DIRETORIA}%, você é demitido.`}
+      />
+      <Medidor
+        rotulo="Moral da torcida"
+        valor={clube.torcida}
+        dica={`Sobe com vitórias e cai com derrotas; goleadas e clássicos pesam mais. Abaixo de ${LIMITE_TORCIDA}%, com a diretoria insatisfeita, você cai.`}
       />
     </>
   );

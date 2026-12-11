@@ -10,7 +10,7 @@ import {
   type EstadoJogo,
   type Partida,
 } from '@footboss/engine';
-import { FastForward, Play, Trophy } from 'lucide-react';
+import { ChevronRight, FastForward, Mail, Play, Trophy, X } from 'lucide-react';
 import { useState } from 'react';
 import { AvisoDescanso } from '../../components/AvisoDescanso';
 import { Escudo } from '../../components/Escudo';
@@ -19,6 +19,8 @@ import { numero } from '../../lib/formato';
 import { useJogo, useTecnico } from '../../store/jogo';
 import { Calendario } from './Calendario';
 import { Noticias } from './Noticias';
+import { categoriaDa, quandoDa } from './AbaMensagens';
+import { useAcoesPainel } from './contexto';
 
 export function AbaRodada() {
   const estado = useJogo((s) => s.estado)!;
@@ -28,17 +30,11 @@ export function AbaRodada() {
   const online = useJogo((s) => s.online);
   const pronto = useJogo((s) => !!s.online && !!s.sala?.prontos.includes(s.online.meu));
   const meuId = useTecnico().clubeId;
-  const camp = campeonatoDo(estado, meuId)!;
   const encerrada = temporadaEncerrada(estado);
 
   const doMeu = (p: Partida) => p.mandanteId === meuId || p.visitanteId === meuId;
   const proxima = partidasDaRodada(estado, estado.rodadaAtual).find(doMeu);
   const ehCopa = momentoDaData(estado, estado.rodadaAtual).tipo === 'copa';
-  const ultimaRodada = estado.rodadaAtual - 1;
-  const daUltima = ultimaRodada > 0 ? partidasDaRodada(estado, ultimaRodada) : [];
-  const meuJogo = daUltima.find(doMeu);
-  const grupo = meuJogo?.campeonatoId ?? (daUltima.some((p) => p.campeonatoId === camp.id) ? camp.id : COPA_ID);
-  const resultados = daUltima.filter((p) => p.campeonatoId === grupo);
 
   /** Simula `qtd` rodadas do campeonato (as datas de copa no meio também são jogadas); 0 = até o fim. */
   const simular = async (qtd: number) => {
@@ -72,7 +68,7 @@ export function AbaRodada() {
   return (
     <div className="aba-rodada">
       <div className="coluna">
-        <div className="cartao proximo-jogo">
+        <div className="cartao proximo-jogo com-estadio">
           <h2>
             Próximo jogo · {nomeDaData(estado, estado.rodadaAtual)}
             <small className="data-jogo"> · {textoDaData(estado, estado.rodadaAtual)}</small>
@@ -108,20 +104,13 @@ export function AbaRodada() {
           </div>
         </div>
 
-        <div className="cartao resultados">
-          <h2>{resultados.length ? `Resultados · ${nomeDaData(estado, ultimaRodada)}` : 'Resultados'}</h2>
-          {meuJogo && <Sumula estado={estado} partida={meuJogo} />}
-          <ul className="lista-jogos">
-            {resultados.map((p) => (
-              <li key={p.id} className={p === meuJogo ? 'destaque' : ''}>
-                <Placar estado={estado} partida={p} />
-              </li>
-            ))}
-            {resultados.length === 0 && <li className="vazio">Nenhum jogo disputado ainda.</li>}
-          </ul>
-        </div>
+        <UltimoResultado estado={estado} />
+        <MiniClassificacao estado={estado} />
       </div>
-      <Calendario estado={estado} />
+      <div className="coluna">
+        <Calendario estado={estado} />
+        <PainelMensagens estado={estado} />
+      </div>
       <Noticias estado={estado} />
     </div>
   );
@@ -276,6 +265,204 @@ function FimDeTemporada({ estado, onProxima }: { estado: EstadoJogo; onProxima: 
           INICIAR TEMPORADA {estado.ano + 1}
         </button>
       )}
+    </div>
+  );
+}
+
+/** O último jogo do clube: clique para ver a súmula e os outros resultados daquela data. */
+function UltimoResultado({ estado }: { estado: EstadoJogo }) {
+  const meuId = useTecnico().clubeId;
+  const [aberto, setAberto] = useState(false);
+  const jogo = estado.partidas
+    .filter((p) => (p.mandanteId === meuId || p.visitanteId === meuId) && p.golsMandante !== null)
+    .sort((a, b) => b.rodada - a.rodada)[0];
+  if (!jogo) {
+    return (
+      <div className="cartao ultimo-resultado">
+        <h2>Último resultado</h2>
+        <p className="vazio">Nenhum jogo disputado ainda.</p>
+      </div>
+    );
+  }
+  const casa = jogo.mandanteId === meuId;
+  const pro = (casa ? jogo.golsMandante : jogo.golsVisitante)!;
+  const contra = (casa ? jogo.golsVisitante : jogo.golsMandante)!;
+  const pen = jogo.penaltis ? (casa ? jogo.penaltis[0] - jogo.penaltis[1] : jogo.penaltis[1] - jogo.penaltis[0]) : 0;
+  const r = pro > contra || (pro === contra && pen > 0) ? 'V' : pro < contra || pen < 0 ? 'D' : 'E';
+  const ehCopa = jogo.campeonatoId === COPA_ID;
+  const rotulo = { V: 'VITÓRIA', E: 'EMPATE', D: 'DERROTA' }[r];
+  const pontos =
+    ehCopa || jogo.fase
+      ? jogo.penaltis
+        ? 'nos pênaltis'
+        : nomeDaData(estado, jogo.rodada)
+      : `${{ V: 3, E: 1, D: 0 }[r]} ${r === 'E' ? 'ponto' : 'pontos'}`;
+  const m = estado.clubes[jogo.mandanteId]!;
+  const v = estado.clubes[jogo.visitanteId]!;
+  const daData = partidasDaRodada(estado, jogo.rodada).filter((p) => p.campeonatoId === jogo.campeonatoId);
+
+  return (
+    <>
+      <button className="cartao ultimo-resultado clicavel" onClick={() => setAberto(true)} title="Ver como foi o jogo">
+        <h2>
+          Último resultado <small>· {nomeDaData(estado, jogo.rodada)}</small>
+          <ChevronRight size={18} className="seta" />
+        </h2>
+        <div className="ultimo-placar">
+          <span className="time">
+            <Escudo clube={m} tamanho={52} />
+            <small>{m.nome}</small>
+          </span>
+          <strong>
+            {jogo.golsMandante} x {jogo.golsVisitante}
+          </strong>
+          <span className="time">
+            <Escudo clube={v} tamanho={52} />
+            <small>{v.nome}</small>
+          </span>
+          <span className={`selo-resultado r-${r}`}>
+            {rotulo}
+            <small>{pontos}</small>
+          </span>
+        </div>
+      </button>
+      {aberto && (
+        <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setAberto(false)}>
+          <div className="modal-caixa modal-resultado">
+            <div className="titulo-mensagens">
+              <h2>
+                {nomeDoTorneio(estado, jogo)} · {nomeDaData(estado, jogo.rodada)}
+              </h2>
+              <button className="botao icone" title="Fechar" onClick={() => setAberto(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="resultado-detalhe">
+              <Sumula estado={estado} partida={jogo} />
+              <div>
+                <h3>Outros jogos da data</h3>
+                <ul className="lista-jogos">
+                  {daData.map((p) => (
+                    <li key={p.id} className={p.id === jogo.id ? 'destaque' : ''}>
+                      <Placar estado={estado} partida={p} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+const nomeDoTorneio = (estado: EstadoJogo, p: Partida) =>
+  p.campeonatoId === COPA_ID
+    ? (estado.copa?.nome ?? 'Copa')
+    : (estado.campeonatos.find((c) => c.id === p.campeonatoId)?.nome ?? 'Fase final');
+
+/** Classificação resumida: o clube e os vizinhos de tabela. */
+function MiniClassificacao({ estado }: { estado: EstadoJogo }) {
+  const meuId = useTecnico().clubeId;
+  const { irParaAba } = useAcoesPainel();
+  const camp = campeonatoDo(estado, meuId);
+  if (!camp) return null;
+  const tabela = classificacaoDe(estado, camp.id);
+  const eu = Math.max(
+    0,
+    tabela.findIndex((l) => l.clubeId === meuId),
+  );
+  const inicio = Math.max(0, Math.min(eu - 2, tabela.length - 5));
+  const linhas = tabela.slice(inicio, inicio + 5);
+  const zona = (pos: number) =>
+    pos <= camp.acessos ? 'zona-acesso' : camp.rebaixamentos > 0 && pos > tabela.length - camp.rebaixamentos ? 'zona-queda' : '';
+  return (
+    <div className="cartao mini-classificacao">
+      <h2 className="com-icone">
+        <Trophy size={20} /> Classificação
+        <button className="link ver-todas" onClick={() => irParaAba('classificacao')}>
+          Ver tabela <ChevronRight size={16} />
+        </button>
+      </h2>
+      <table className="tabela compacta">
+        <thead>
+          <tr>
+            <th>Pos.</th>
+            <th className="esq">Clube</th>
+            <th>Pts</th>
+            <th>J</th>
+            <th>V</th>
+            <th>E</th>
+            <th>D</th>
+            <th>SG</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l, k) => {
+            const pos = inicio + k + 1;
+            const c = estado.clubes[l.clubeId]!;
+            return (
+              <tr key={l.clubeId} className={`${l.clubeId === meuId ? 'meu' : ''} ${zona(pos)}`}>
+                <td>{pos}º</td>
+                <td className="esq">
+                  <span className="clube-celula">
+                    <Escudo clube={c} tamanho={20} /> {c.nome}
+                  </span>
+                </td>
+                <td>
+                  <strong>{l.pontos}</strong>
+                </td>
+                <td>{l.jogos}</td>
+                <td>{l.vitorias}</td>
+                <td>{l.empates}</td>
+                <td>{l.derrotas}</td>
+                <td>{l.saldo > 0 ? `+${l.saldo}` : l.saldo}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Mensagens na tela principal: um clique abre a central por cima, já na mensagem escolhida. */
+function PainelMensagens({ estado }: { estado: EstadoJogo }) {
+  const { indice } = useTecnico();
+  const { abrirMensagens } = useAcoesPainel();
+  const minhas = estado.mensagens.filter((m) => m.tecnico === indice).reverse();
+  const novas = minhas.filter((m) => !m.lida).length;
+  return (
+    <div className="cartao painel-mensagens">
+      <h2 className="com-icone">
+        <Mail size={20} /> Mensagens
+        {novas > 0 && <span className="contador">{novas}</span>}
+        <button className="link ver-todas" onClick={() => abrirMensagens()}>
+          Ver todas <ChevronRight size={16} />
+        </button>
+      </h2>
+      <ul>
+        {minhas.slice(0, 30).map((m) => {
+          const { nome, Icone, cor } = categoriaDa(m);
+          const pendente = (m.oferta || m.multa || m.evento || m.convite) && !m.respondida;
+          return (
+            <li key={m.id} className={m.lida ? '' : 'nao-lida'} onClick={() => abrirMensagens(m.id)}>
+              <span className="icone-mensagem" style={{ background: cor }}>
+                <Icone size={18} />
+              </span>
+              <div>
+                <small>
+                  {nome} · {quandoDa(estado, m)}
+                  {pendente && <em className="pendente"> · aguarda resposta</em>}
+                </small>
+                <strong>{m.assunto}</strong>
+              </div>
+            </li>
+          );
+        })}
+        {minhas.length === 0 && <li className="vazio">Nenhuma mensagem.</li>}
+      </ul>
     </div>
   );
 }

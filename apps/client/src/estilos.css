@@ -4106,3 +4106,400 @@ body,
 .sem-quebra {
   white-space: nowrap;
 }
+
+/* =========================================================
+   Layout novo do painel: topo com as cores do clube, abas
+   com ícones e tela principal com resultado, tabela e mensagens.
+   ========================================================= */
+.painel > .topo.topo-banner {
+  position: relative;
+  overflow: hidden;
+  min-height: 112px;
+  padding: 10px 22px;
+  margin-bottom: 8px;
+  gap: 18px;
+  border-radius: 8px;
+  border-bottom: 3px solid var(--cor1);
+  background:
+    linear-gradient(90deg, rgba(5, 12, 8, 0.2) 0%, rgba(5, 12, 8, 0.75) 45%, rgba(5, 12, 8, 0.96) 70%),
+    url('./assets/estadio-fundo.webp') center 30% / cover;
+}
+.topo-faixas {
+  position: absolute;
+  inset: 0 45% 0 0;
+  background: repeating-linear-gradient(115deg, var(--cor1) 0 90px, var(--cor2) 90px 120px, var(--cor1) 120px 150px);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(90deg, #000 20%, transparent);
+  mask-image: linear-gradient(90deg, #000 20%, transparent);
+  pointer-events: none;
+}
+.topo-banner > :not(.topo-faixas) {
+  position: relative;
+}
+.topo-banner .escudo {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+}
+.topo-banner .topo-clube {
+  display: grid;
+  gap: 1px;
+}
+.topo-banner .topo-clube h1 {
+  font-size: 2.8rem;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+}
+.topo-banner .topo-tecnico {
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.topo-banner .topo-camp {
+  color: #e5efe8;
+  font-style: italic;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.topo-banner .topo-clube .meta {
+  font-size: 0.85rem;
+}
+.topo-banner .topo-dados {
+  gap: 0;
+  align-items: stretch;
+}
+.topo-banner .topo-dados > * {
+  padding: 2px 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  text-align: left;
+}
+.topo-banner .topo-dados strong {
+  font-size: 1.6rem;
+}
+.topo-banner .medidor {
+  min-width: 150px;
+  text-align: left;
+}
+.topo-banner .medidor small {
+  color: #fff;
+}
+.topo-banner .medidor strong {
+  font-size: 1.2rem;
+}
+.topo-banner .medidor .barra {
+  height: 9px;
+}
+.topo-banner .topo-botoes {
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.com-contador {
+  position: relative;
+}
+.com-contador .contador {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  margin: 0;
+}
+
+/* Abas com ícone, estilo botão */
+.abas.abas-icones {
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.abas.abas-icones button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 9px 12px;
+  font-size: 1.15rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.6);
+  color: #e6eee9;
+}
+.abas.abas-icones button:hover {
+  background: rgba(var(--verde-rgb), 0.35);
+}
+.abas.abas-icones button.ativa {
+  background: linear-gradient(180deg, var(--verde-claro), var(--verde));
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Tela principal */
+.aba-rodada > .coluna:nth-child(2) > .cartao:first-child {
+  flex: 1.1 1 0;
+}
+.aba-rodada > .coluna:nth-child(2) > .painel-mensagens {
+  flex: 1 1 0;
+}
+.cartao.proximo-jogo.com-estadio {
+  background:
+    linear-gradient(rgba(5, 12, 8, 0.55), rgba(5, 12, 8, 0.88)),
+    url('./assets/estadio-fundo.webp') center 40% / cover;
+}
+.cartao h2 .ver-todas {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 1rem;
+}
+.cartao h2.com-icone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ultimo-resultado.clicavel {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  flex: 0 0 auto !important;
+}
+.ultimo-resultado.clicavel:hover {
+  border-color: var(--verde-claro);
+}
+.ultimo-resultado h2 {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+}
+.ultimo-resultado h2 small {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+.ultimo-resultado h2 .seta {
+  margin-left: auto;
+  color: var(--texto-suave);
+}
+.ultimo-placar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.ultimo-placar .time {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.ultimo-placar > strong {
+  font-family: var(--numeros);
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+.selo-resultado {
+  display: grid;
+  justify-items: center;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: var(--titulo);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+.selo-resultado small {
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+.selo-resultado.r-V {
+  background: #16a34a;
+}
+.selo-resultado.r-E {
+  background: #64748b;
+}
+.selo-resultado.r-D {
+  background: #b91c1c;
+}
+.modal-resultado {
+  width: min(1000px, 100%);
+}
+.resultado-detalhe {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 18px;
+}
+.resultado-detalhe h3 {
+  margin: 0 0 6px;
+}
+
+.mini-classificacao table {
+  width: 100%;
+}
+.mini-classificacao tr.meu td {
+  background: rgba(var(--verde-rgb), 0.45);
+}
+.mini-classificacao tr.zona-acesso td:first-child {
+  box-shadow: inset 3px 0 #22c55e;
+}
+.mini-classificacao tr.zona-queda td:first-child {
+  box-shadow: inset 3px 0 #ef4444;
+}
+
+.painel-mensagens {
+  display: flex;
+  flex-direction: column;
+}
+.painel-mensagens ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.painel-mensagens li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.painel-mensagens li:hover {
+  background: rgba(var(--verde-rgb), 0.25);
+}
+.painel-mensagens li > div {
+  display: grid;
+  min-width: 0;
+}
+.painel-mensagens li small {
+  color: var(--texto-suave);
+  font-size: 0.78rem;
+}
+.painel-mensagens li strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.painel-mensagens li.nao-lida strong {
+  font-weight: 800;
+  color: #fff;
+}
+.painel-mensagens li.nao-lida {
+  box-shadow: inset 3px 0 var(--verde-claro);
+}
+.painel-mensagens .pendente {
+  color: #facc15;
+  font-style: normal;
+}
+.icone-mensagem {
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #0b130e;
+}
+.modal-mensagens {
+  width: min(1150px, 100%);
+  height: min(760px, calc(100vh - 32px));
+  display: flex;
+  padding: 0;
+}
+.modal-mensagens > .cartao {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.modal-mensagens .mensagens-grade {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.titulo-mensagens .botao.icone {
+  margin-left: 8px;
+}
+.titulo-mensagens h2 {
+  flex: 1;
+}
+/* Coluna da esquerda: próximo jogo compacto, último resultado e a tabela ocupando o resto */
+.aba-rodada > .coluna:first-child > .proximo-jogo {
+  flex: 0 0 auto;
+}
+.aba-rodada > .coluna:first-child > .mini-classificacao {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+.aba-rodada .proximo-jogo .confronto .escudo {
+  width: 58px !important;
+  height: 58px !important;
+}
+.aba-rodada .proximo-jogo .confronto > div {
+  font-size: 1.1rem;
+  gap: 2px;
+}
+.aba-rodada .proximo-jogo .confronto > small {
+  font-size: 0.78rem;
+}
+.aba-rodada .proximo-jogo .aviso-bloco {
+  margin: 4px 0;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+.aba-rodada .proximo-jogo .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.aba-rodada .proximo-jogo .acoes .simular {
+  margin: 0;
+}
+.ultimo-resultado .ultimo-placar .escudo {
+  width: 44px !important;
+  height: 44px !important;
+}
+.aba-rodada .cartao.ultimo-resultado {
+  padding: 8px 16px;
+}
+.aba-rodada .cartao.ultimo-resultado h2 {
+  margin-bottom: 2px;
+}
+.mini-classificacao .tabela td,
+.mini-classificacao .tabela th {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.aba-rodada .proximo-jogo .acoes {
+  flex-wrap: nowrap;
+}
+.aba-rodada .proximo-jogo .acoes .botao.grande {
+  font-size: 1.15rem;
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+.aba-rodada .proximo-jogo .acoes .simular .botao {
+  padding: 6px 10px;
+  font-size: 1rem;
+}
+.aba-rodada .proximo-jogo .acoes .simular select {
+  font-size: 0.9rem;
+}
+.aba-rodada .proximo-jogo h2 {
+  margin-bottom: 2px;
+}
+.mini-classificacao .tabela {
+  width: 100%;
+}
+/* Faixas fortes atrás do escudo e suaves atrás do texto (clubes com branco continuam legíveis). */
+.topo-faixas {
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 8%, rgba(0, 0, 0, 0.35) 14%, rgba(0, 0, 0, 0.22) 40%, transparent);
+  mask-image: linear-gradient(90deg, #000 0%, #000 8%, rgba(0, 0, 0, 0.35) 14%, rgba(0, 0, 0, 0.22) 40%, transparent);
+}
+.topo-banner .topo-clube > * {
+  text-shadow:
+    0 0 6px rgba(0, 0, 0, 0.9),
+    0 2px 8px rgba(0, 0, 0, 0.8);
+}
