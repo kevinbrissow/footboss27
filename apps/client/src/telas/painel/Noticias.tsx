@@ -21,6 +21,8 @@ import {
   Handshake,
   MessageCircleX,
   DoorOpen,
+  Eye,
+  Siren,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -46,13 +48,22 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   patrocinio: Handshake,
   negociacao: MessageCircleX,
   janela: DoorOpen,
+  bastidores: Eye,
+  escandalo: Siren,
 };
 
 const FILTROS = {
   todas: 'Todas',
-  campeonato: 'Meu campeonato',
   clube: 'Meu clube',
+  campeonato: 'Meu campeonato',
+  mercado: 'Mercado',
+  bastidores: 'Bastidores',
 } as const;
+
+/** Transferências, negociações e janela. */
+const MERCADO: TipoNoticia[] = ['contratacao', 'negociacao', 'janela'];
+/** O que vaza fora de campo: obras, camisas, escândalos, técnicos, patrocínio. */
+const BASTIDORES: TipoNoticia[] = ['bastidores', 'escandalo', 'uniforme', 'patrocinio', 'tecnico', 'novo-tecnico'];
 type Filtro = keyof typeof FILTROS;
 
 const POR_PAGINA = 25;
@@ -63,10 +74,15 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
   const [limite, setLimite] = useState(POR_PAGINA);
   const camp = campeonatoDo(estado, meuId);
 
-  const visivel = (n: Noticia) =>
-    filtro === 'todas' ||
-    (filtro === 'clube' && n.clubeIds.includes(meuId)) ||
-    (filtro === 'campeonato' && (n.campeonatoId === camp?.id || n.clubeIds.some((id) => camp?.clubeIds.includes(id))));
+  const passa = (f: Filtro, n: Noticia) =>
+    f === 'todas' ||
+    (f === 'clube' && n.clubeIds.includes(meuId)) ||
+    (f === 'campeonato' && (n.campeonatoId === camp?.id || n.clubeIds.some((id) => camp?.clubeIds.includes(id)))) ||
+    (f === 'mercado' && MERCADO.includes(n.tipo)) ||
+    (f === 'bastidores' && BASTIDORES.includes(n.tipo));
+  const visivel = (n: Noticia) => passa(filtro, n);
+  const daRodada = (f: Filtro) =>
+    estado.noticias.filter((n) => n.ano === estado.ano && n.rodada >= estado.rodadaAtual - 1 && passa(f, n)).length;
 
   const lista = estado.noticias.filter(visivel).reverse();
   const fimDaTemporada = totalRodadas(estado);
@@ -87,6 +103,7 @@ export function Noticias({ estado }: { estado: EstadoJogo }) {
             }}
           >
             {FILTROS[f]}
+            {daRodada(f) > 0 && <small className="contador-filtro">{daRodada(f)}</small>}
           </button>
         ))}
       </nav>

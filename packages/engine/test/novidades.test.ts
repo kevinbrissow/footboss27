@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   adicionarTecnico,
+  eventosDaIA,
+  noticiaDeRecusa,
+  rankingDeTecnicos,
+  responderConvite,
+  convitesDaRodada,
   alterarEscalacao,
   contraproposta,
   ladoDe,
@@ -330,5 +335,70 @@ describe('correções de 11/12', () => {
     const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 10 });
     const aviso = e.mensagens.find((m) => m.assunto === 'Janela de transferências aberta');
     expect(aviso?.texto).toMatch(/aberta até \w{3} \d\d\/\d\d/);
+  });
+});
+
+describe('balanceamento e bastidores', () => {
+  it('técnico estreia com 80% e o ranking soma pontos a cada rodada', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 11 });
+    expect(e.clubes['c1-0']!.torcida).toBe(80);
+    expect(e.clubes['c1-0']!.diretoria).toBe(80);
+    e = jogarRodada(e);
+    const r = rankingDeTecnicos(e);
+    expect(r.length).toBeGreaterThan(10);
+    expect(r[0]!.pontos).toBeGreaterThan(0);
+    expect(r.find((x) => x.nome === 'A')!.jogos).toBe(1);
+  });
+
+  it('convite aceito: assume o clube novo com 100% de confiança e o antigo ganha outro técnico', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c2-0', nome: 'A' }], seed: 12 });
+    for (let k = 0; k < 6; k++) e = jogarRodada(e);
+    enviarMensagem(e, 0, { assunto: 'Convite', texto: '', convite: { clubeId: 'c1-2', validaAte: e.rodadaAtual + 1 } });
+    const id = e.mensagens[e.mensagens.length - 1]!.id;
+    const r = responderConvite(e, id, true);
+    expect(r.ok).toBe(true);
+    expect(r.estado.tecnicos[0]!.clubeId).toBe('c1-2');
+    expect(r.estado.clubes['c1-2']!.torcida).toBe(100);
+    expect(r.estado.clubes['c1-2']!.diretoria).toBe(100);
+    expect(r.estado.clubes['c2-0']!.tecnico).not.toBe('A');
+    expect(responderConvite(r.estado, id, true).ok).toBe(false);
+  });
+
+  it('técnico em boa fase acaba recebendo convite de clube maior', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c2-0', nome: 'A' }], seed: 13 });
+    for (let k = 0; k < 6; k++) e = jogarRodada(e);
+    const t = { ...e };
+    // Força a boa fase: lidera e a torcida está feliz.
+    t.clubes['c2-0']!.torcida = 90;
+    let recebeu = false;
+    for (let s = 0; s < 200 && !recebeu; s++) {
+      const x = structuredClone(t);
+      const pos = x.partidas.filter((p) => p.campeonatoId === 'd2' && p.golsMandante !== null);
+      for (const p of pos) if (p.mandanteId === 'c2-0') [p.golsMandante, p.golsVisitante] = [5, 0];
+      for (const p of pos) if (p.visitanteId === 'c2-0') [p.golsMandante, p.golsVisitante] = [0, 5];
+      convitesDaRodada(x, new Rng(s));
+      recebeu = x.mensagens.some((m) => m.convite);
+    }
+    expect(recebeu).toBe(true);
+  });
+
+  it('a IA também tem acontecimentos, e escândalos viram notícia', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 14 });
+    const rng = new Rng(1);
+    const antes = e.noticias.length;
+    for (let k = 0; k < 300; k++) eventosDaIA(e, rng);
+    const novas = e.noticias.slice(antes);
+    expect(novas.some((n) => n.tipo === 'escandalo')).toBe(true);
+    expect(novas.every((n) => !n.clubeIds.includes('c1-0'))).toBe(true);
+  });
+
+  it('notícias de negociação recusada variam o texto', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 15 });
+    const js = Object.values(e.jogadores)
+      .filter((j) => j.clubeId === 'c1-1')
+      .slice(0, 8);
+    for (const j of js) noticiaDeRecusa(e, 'c1-2', j, 1_000_000);
+    const textos = e.noticias.filter((n) => n.tipo === 'negociacao').map((n) => n.texto.slice(0, 25));
+    expect(new Set(textos).size).toBeGreaterThan(1);
   });
 });

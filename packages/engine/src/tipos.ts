@@ -250,7 +250,11 @@ export type TipoNoticia =
   | 'acesso'
   | 'rebaixamento'
   | 'negociacao'
-  | 'janela';
+  | 'janela'
+  /** Vazamentos e boatos: obras, camisas, sondagens de mercado. */
+  | 'bastidores'
+  /** Escândalos fora de campo (balada, briga no treino). */
+  | 'escandalo';
 
 export interface Noticia {
   id: number;
@@ -328,6 +332,8 @@ export interface EstadoJogo {
   lancamentos?: import('./financas').Lancamento[];
   /** Categorias de base dos clubes humanos (fora do elenco principal). */
   juniores?: Record<string, Jogador[]>;
+  /** Ranking de técnicos (humanos e da IA), pelo nome. */
+  rankingTecnicos?: Record<string, import('./ranking').RegistroTecnico>;
 }
 
 export interface ConfrontoCopa {
@@ -384,4 +390,6 @@ export interface Mensagem {
   evento?: { tipo: import('./eventos').TipoAcontecimento; jogadorId: string; opcoes: { id: string; nome: string }[] };
   /** Expulsão grave: o técnico decide se multa o jogador. */
   multa?: { jogadorId: string; valor: number };
+  /** Outro clube quer o técnico (ele está indo bem). */
+  convite?: { clubeId: string; validaAte: number };
 }

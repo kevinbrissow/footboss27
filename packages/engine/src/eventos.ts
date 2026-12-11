@@ -33,11 +33,11 @@ export function eventosAleatorios(estado: EstadoJogo, rng: Rng) {
     const doTime = elenco.filter((j) => titulares.has(j.id));
     const tipo = rng.pickPeso<[TipoAcontecimento, number]>(
       [
-        ['esposa-gravida', 2],
-        ['balada', 2],
-        ['lesao-treino', 3],
-        ['acidente', 1.5],
-        ['virose', 1.5],
+        ['esposa-gravida', 1],
+        ['balada', 1],
+        ['lesao-treino', 2],
+        ['acidente', 1],
+        ['virose', 1],
       ],
       (x) => x[1],
     )[0];
@@ -102,6 +102,95 @@ export function eventosAleatorios(estado: EstadoJogo, rng: Rng) {
   });
 }
 
+const campeonatoDe = (estado: EstadoJogo, clubeId: string) => estado.campeonatos.find((c) => c.clubeIds.includes(clubeId))?.id;
+
+/** Chance de algo acontecer com cada clube da IA a cada data. */
+export const CHANCE_EVENTO_IA = 0.012;
+
+const BRIGAS = [
+  'trocaram empurrões depois de uma dividida mais forte',
+  'discutiram feio no vestiário e precisaram ser separados',
+  'se estranharam no rachão e o treino foi encerrado mais cedo',
+];
+
+/**
+ * Os clubes da IA também vivem o dia a dia: lesões no treino, viroses, baladas
+ * e brigas. Os casos graves (escândalos) e os desfalques de titulares viram notícia.
+ */
+export function eventosDaIA(estado: EstadoJogo, rng: Rng) {
+  const humanos = new Set(estado.tecnicos.filter((t) => !t.demissao).map((t) => t.clubeId));
+  for (const camp of estado.campeonatos) {
+    for (const clubeId of camp.clubeIds) {
+      if (humanos.has(clubeId) || !rng.chance(CHANCE_EVENTO_IA)) continue;
+      const clube = estado.clubes[clubeId];
+      const elenco = doClube(estado, clubeId);
+      if (!clube || elenco.length < 12) continue;
+      const titulares = [...elenco].sort((a, b) => b.forca - a.forca).slice(0, 14);
+      const o = clube.feminino ? 'a' : 'o';
+      const tipo = rng.pickPeso<[string, number]>(
+        [
+          ['balada', 1],
+          ['briga', 0.6],
+          ['lesao-treino', 2],
+          ['acidente', 1],
+          ['virose', 1],
+        ],
+        (x) => x[1],
+      )[0];
+      if (tipo === 'balada') {
+        const jovens = elenco.filter((x) => estado.ano - x.nascimento <= 30);
+        const j = rng.pick(jovens.length ? jovens : elenco);
+        j.energia = Math.max(20, (j.energia ?? 100) - 10);
+        if (!rng.chance(0.55)) continue; // ficou entre as paredes do clube
+        clube.torcida = Math.max(0, clube.torcida - 3);
+        publicar(estado, {
+          tipo: 'escandalo',
+          campeonatoId: camp.id,
+          clubeIds: [clubeId],
+          titulo: `${j.nome} é flagrado na balada antes do jogo`,
+          texto: `Um vídeo de ${j.nome}, ${NOME_POSICAO[j.posicao]} d${o} ${clube.nome}, numa festa de madrugada circula nas redes. A torcida cobra punição e a diretoria promete conversar com o jogador.`,
+        });
+      } else if (tipo === 'briga') {
+        const [a, b] = rng.embaralhar([...elenco]).slice(0, 2);
+        if (!a || !b) continue;
+        a.energia = Math.max(20, (a.energia ?? 100) - 15);
+        b.energia = Math.max(20, (b.energia ?? 100) - 15);
+        clube.torcida = Math.max(0, clube.torcida - 2);
+        publicar(estado, {
+          tipo: 'escandalo',
+          campeonatoId: camp.id,
+          clubeIds: [clubeId],
+          titulo: `Clima quente n${o} ${clube.nome}: ${a.nome} e ${b.nome} brigam no treino`,
+          texto: `Segundo pessoas do clube, ${a.nome} e ${b.nome} ${rng.pick(BRIGAS)}. ${clube.tecnico} minimizou o caso, mas o ambiente não é dos melhores.`,
+        });
+      } else if (tipo === 'lesao-treino' || tipo === 'acidente') {
+        const j = rng.pick(tipo === 'lesao-treino' ? elenco : elenco.filter((x) => x.posicao !== 'GOL'));
+        const rodadas = tipo === 'lesao-treino' ? rng.int(1, 4) : rng.int(1, 3);
+        j.lesao = Math.max(j.lesao, rodadas);
+        if (!titulares.includes(j)) continue;
+        const como = tipo === 'lesao-treino' ? 'sentiu uma lesão muscular no treino' : rng.pick(ACIDENTES);
+        publicar(estado, {
+          tipo: 'lesao',
+          campeonatoId: camp.id,
+          clubeIds: [clubeId],
+          titulo: `${j.nome} desfalca ${o} ${clube.nome}`,
+          texto: `O ${NOME_POSICAO[j.posicao]} ${como} e deve ficar fora por ${rodadas} rodada(s).`,
+        });
+      } else {
+        const doentes = rng.embaralhar([...elenco]).slice(0, rng.int(2, 4));
+        for (const j of doentes) j.energia = Math.max(20, (j.energia ?? 100) - 35);
+        publicar(estado, {
+          tipo: 'bastidores',
+          campeonatoId: camp.id,
+          clubeIds: [clubeId],
+          titulo: `Virose atinge o elenco d${o} ${clube.nome}`,
+          texto: `${doentes.map((j) => j.nome).join(', ')} treinaram pouco nesta semana e são dúvidas para o próximo jogo.`,
+        });
+      }
+    }
+  }
+}
+
 /** O técnico escolhe o que fazer num acontecimento. */
 export function responderEvento(anterior: EstadoJogo, mensagemId: number, opcao: string): Resultado {
   const m0 = anterior.mensagens.find((m) => m.id === mensagemId);
@@ -147,7 +236,8 @@ export function responderEvento(anterior: EstadoJogo, mensagemId: number, opcao:
         clube.torcida = Math.max(0, clube.torcida - 4);
         clube.diretoria = Math.max(0, clube.diretoria - 2);
         publicar(estado, {
-          tipo: 'tecnico',
+          tipo: 'escandalo',
+          campeonatoId: campeonatoDe(estado, t.clubeId),
           clubeIds: [t.clubeId],
           titulo: `Vídeo de ${j.nome} na balada revolta a torcida`,
           texto: `As imagens de ${j.nome} numa festa antes do jogo vazaram, e a torcida ${clube.feminino ? 'da' : 'do'} ${clube.nome} cobra o técnico ${t.nome}, que sabia e não puniu.`,

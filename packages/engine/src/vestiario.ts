@@ -148,6 +148,6 @@ export function responderMulta(anterior: EstadoJogo, mensagemId: number, multar:
     return { estado, ok: true, texto: `${j0.nome} foi multado em ${dinheiroCurto(m0.multa.valor)}. A diretoria aprovou.` };
   }
   // Perdoado: a torcida queria punição e cobra o técnico.
-  clube.torcida = Math.max(0, clube.torcida - 3);
+  clube.torcida = Math.max(0, clube.torcida - 2);
   return { estado, ok: true, texto: `${j0.nome} foi perdoado. A torcida não gostou: queria punição.` };
 }

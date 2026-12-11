@@ -19,7 +19,7 @@ export function gastoPorMinuto(j: Jogador, ano: number, posicao: Posicao, estilo
   const base = idade <= 21 ? 0.18 : idade <= 25 ? 0.22 : idade <= 29 ? 0.26 : idade <= 32 ? 0.31 : idade <= 34 ? 0.37 : 0.44;
   const pos = posicao === 'GOL' ? 0.3 : ['LD', 'LE', 'PE', 'PD', 'MC'].includes(posicao) ? 1.1 : 1;
   const ritmo = estilo === 'ofensivo' ? 1.12 : estilo === 'defensivo' ? 0.92 : 1;
-  const folego = j.caracteristicas?.includes('resistencia') ? 0.75 : 1;
+  const folego = j.caracteristicas?.includes('resistencia') ? 0.6 : 1;
   return base * pos * ritmo * folego;
 }
 

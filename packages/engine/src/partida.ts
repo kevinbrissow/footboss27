@@ -13,7 +13,7 @@ import {
   rendimento,
   ESTILOS,
 } from './escalacao';
-import { pesoAssistencia, pesoGol } from './caracteristicas';
+import { ehMarcador, pesoAssistencia, pesoGol, tem } from './caracteristicas';
 import { clubesHumanos } from './confianca';
 import { disputarPenaltis, vantagemTrazida } from './copa';
 import { ENERGIA_CANSADO, fatorEnergia, gastoPorMinuto } from './energia';
@@ -413,7 +413,8 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
     // Posse: quem tem meio-campo e ataque melhores fica mais com a bola.
     const peso = (x: typeof f) => x.setores.MEI * 1.4 + x.ataque * 0.6;
     s.posse += peso(f) ** 3 / (peso(f) ** 3 + peso(fa) ** 3);
-    if (rng.chance(0.16 * Math.sqrt(f.defesa / Math.max(fa.ataque, 1)))) s.desarmes++;
+    const meusMarcadores = jogadores.filter((x) => x.pos !== 'GOL' && ehMarcador(x.j)).length;
+    if (rng.chance(0.16 * Math.sqrt(f.defesa / Math.max(fa.ataque, 1)) * (1 + 0.06 * (meusMarcadores - 3)))) s.desarmes++;
     if (rng.chance(0.15)) s.faltas++;
 
     // Gol: mesma média de gols do modelo de Poisson, distribuída pelos minutos.
@@ -429,7 +430,13 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
         (batedorEscanteio ? notaFuncao(batedorEscanteio, 'escanteio') : 60) -
         140) /
         2500;
-    const lambda = (golsEsperados(f.ataque, fa.defesa, mando) * Math.max(0.95, Math.min(1.05, bolaParada))) / 90;
+    // Desarme e marcação do adversário: cada marcador acima da média (4,5) corta 2,5% das chances; abaixo, sobra espaço.
+    const defensores = emCampo(adv, estado).filter((x) => x.pos !== 'GOL' && x.pos !== 'ATA');
+    const marcadores = defensores.filter((x) => ehMarcador(x.j)).length;
+    const fatorMarcacao = Math.max(0.88, Math.min(1.08, 1 - 0.025 * (marcadores - 4.5)));
+    // Cabeceio na defesa: zagueiros e volantes bons pelo alto afastam os escanteios.
+    const cabeceioDefesa = defensores.filter((x) => tem(x.j, 'cabeceio')).length;
+    const lambda = (golsEsperados(f.ataque, fa.defesa, mando) * Math.max(0.95, Math.min(1.05, bolaParada)) * fatorMarcacao) / 90;
     if (rng.chance(lambda)) {
       s.finalizacoes++;
       s.noGol++;
@@ -439,6 +446,7 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       let autor = rng.pickPeso(jogadores, (x) => PESO_GOL[x.pos] * (x.j.forca / 60) ** 2 * pesoGol(x.j));
       let assist: (typeof jogadores)[number] | undefined;
       let texto: string | undefined;
+      let afastado = false;
       const batedorPenalti = pegar(quemExerce(l.esc, estado.jogadores, 'penalti', idsEmCampo));
       if (tipoGol < chanceFalta && pegar(batedorFalta)) {
         autor = pegar(batedorFalta)!;
@@ -446,10 +454,23 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
       } else if (tipoGol < chanceFalta + 0.07 && batedorPenalti) {
         autor = batedorPenalti;
         texto = `PÊNALTI PARA O ${nome(l).toUpperCase()}! ${autor.j.nome} bate, desloca o goleiro e marca! ${'{placar}'}.`;
-      } else if (tipoGol < chanceFalta + 0.19 && pegar(batedorEscanteio)) {
+      } else if (tipoGol < chanceFalta + 0.21 && pegar(batedorEscanteio)) {
         const cobrador = pegar(batedorEscanteio)!;
         const area = linha.filter((x) => x.j.id !== cobrador.j.id);
-        if (area.length) {
+        // Cada defensor bom de cabeça afasta 12% dos escanteios perigosos (até 45%).
+        const cabeceiosAtaque = area.filter((x) => tem(x.j, 'cabeceio')).length;
+        if (rng.chance(Math.min(0.45, 0.12 * cabeceioDefesa) * (cabeceiosAtaque ? 0.8 : 1))) {
+          const zagueiro = rng.pick(defensores.filter((x) => tem(x.j, 'cabeceio')));
+          if (p.narrar)
+            narrar(
+              p,
+              ao,
+              'defesa',
+              `Escanteio para o ${nome(l)}: ${cobrador.j.nome} cobra fechado, mas ${zagueiro.j.nome} sobe mais alto e afasta de cabeça!`,
+              l.clubeId,
+            );
+          afastado = true;
+        } else if (area.length) {
           autor = rng.pickPeso(
             area,
             (x) =>
@@ -460,22 +481,34 @@ function jogarMinuto(p: PartidaAoVivo, ao: RodadaAoVivo, estado: EstadoJogo, rng
           texto = `GOOOOL DE ESCANTEIO! ${cobrador.j.nome} cobra na medida e ${autor.j.nome} sobe mais que todo mundo para cabecear! ${'{placar}'}.`;
         }
       }
-      if (!texto) {
-        const outros = linha.filter((x) => x.j.id !== autor.j.id);
-        assist =
-          outros.length && rng.chance(0.6) ? rng.pickPeso(outros, (x) => PESO_ASSIST[x.pos] * pesoAssistencia(x.j)) : undefined;
+      if (afastado) {
+        // O escanteio foi afastado: conta só como finalização bloqueada.
+        s.noGol--;
+      } else {
+        if (!texto) {
+          const outros = linha.filter((x) => x.j.id !== autor.j.id);
+          // Cruzamento: quem cruza bem dá mais assistências, ainda mais se o autor (ou a área) é bom de cabeça.
+          const cabeceadores = linha.filter((x) => tem(x.j, 'cabeceio')).length;
+          const pesoPasse = (x: (typeof outros)[number]) =>
+            PESO_ASSIST[x.pos] *
+            pesoAssistencia(x.j) *
+            (tem(x.j, 'cruzamento') ? (tem(autor.j, 'cabeceio') ? 2 : 1) * (1 + 0.1 * Math.min(3, cabeceadores)) : 1);
+          assist = outros.length && rng.chance(0.6) ? rng.pickPeso(outros, pesoPasse) : undefined;
+          if (assist && tem(assist.j, 'cruzamento') && tem(autor.j, 'cabeceio') && rng.chance(0.7))
+            texto = `GOOOOL DO ${nome(l).toUpperCase()}! ${assist.j.nome} cruza na medida e ${autor.j.nome} testa firme para o fundo da rede! ${'{placar}'}.`;
+        }
+        l.gols++;
+        evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
+        narrar(
+          p,
+          ao,
+          'gol',
+          texto
+            ? texto.replace('{placar}', placarTexto(p, estado))
+            : textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)),
+          l.clubeId,
+        );
       }
-      l.gols++;
-      evento({ tipo: 'gol', jogadorId: autor.j.id, ...(assist ? { outroJogadorId: assist.j.id } : {}) });
-      narrar(
-        p,
-        ao,
-        'gol',
-        texto
-          ? texto.replace('{placar}', placarTexto(p, estado))
-          : textoGol(rng, autor.j.nome, assist?.j.nome, nome(l), placarTexto(p, estado)),
-        l.clubeId,
-      );
     } else if (rng.chance(0.105 * Math.min(2.2, (f.ataque / Math.max(fa.defesa, 1)) ** 2))) {
       // Finalização que não entrou: defesa do goleiro, trave ou para fora.
       s.finalizacoes++;

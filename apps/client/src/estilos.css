@@ -4087,3 +4087,22 @@ body,
   pointer-events: none;
   user-select: none;
 }
+
+/* Quantas notícias novas (da última rodada) há em cada filtro. */
+.contador-filtro {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 11px;
+}
+.noticia.tipo-escandalo .noticia-icone {
+  color: #f87171;
+}
+.noticia.tipo-bastidores .noticia-icone {
+  color: #a5b4fc;
+}
+
+.sem-quebra {
+  white-space: nowrap;
+}

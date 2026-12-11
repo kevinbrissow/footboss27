@@ -1,5 +1,8 @@
 import { mensagensDaRodada, suspensaoDaExpulsao } from './vestiario';
-import { eventosAleatorios } from './eventos';
+import { eventosAleatorios, eventosDaIA } from './eventos';
+import { bastidoresDaRodada, bastidoresDaTemporada } from './bastidores';
+import { CONFIANCA_ESTREIA, pontuarRodada, renovarRanking } from './ranking';
+import { convitesDaRodada, pontuarTemporada } from './tecnicos';
 import { avancarFaseFinal, campeaoDe, confrontosFinais, faseFinalDe, promovidosDe, tabelaDoGrupo } from './fasefinal';
 import { financasDaData, premiacaoDosCampeonatos } from './financas';
 import { acertarPatrocinios, ofertasDePatrocinio, prazoDosPatrocinios } from './patrocinio';
@@ -85,8 +88,9 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
           ...structuredClone(c),
           tecnico: humano.get(c.id) ?? c.tecnico ?? gerarNomePessoa(rng),
           tecnicoDesde: marco(db.ano, 0),
-          torcida: c.torcida ?? CONFIANCA_INICIAL.torcida,
-          diretoria: c.diretoria ?? CONFIANCA_INICIAL.diretoria,
+          // O técnico humano estreia com crédito: 80% de torcida e de diretoria.
+          torcida: humano.has(c.id) ? CONFIANCA_ESTREIA : (c.torcida ?? CONFIANCA_INICIAL.torcida),
+          diretoria: humano.has(c.id) ? CONFIANCA_ESTREIA : (c.diretoria ?? CONFIANCA_INICIAL.diretoria),
         },
       ]),
     ),
@@ -112,6 +116,7 @@ export function novoJogo(db: BancoDeDados, opcoes: OpcoesNovoJogo): EstadoJogo {
   });
   avisoInicialDaJanela(estado);
   noticiaInicioDeTemporada(estado);
+  bastidoresDaTemporada(estado, rng);
   // Cada técnico humano assume o lugar de alguém: a imprensa anuncia a chegada.
   for (const t of estado.tecnicos) {
     const c = estado.clubes[t.clubeId]!;
@@ -268,12 +273,16 @@ export function finalizarRodada(anterior: EstadoJogo, ao: RodadaAoVivo): EstadoJ
   // 6) Fora de campo: notícias, confiança (torcida e diretoria), demissões e mercado da IA.
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasDaRodada(estado, lideresAntes, lesoes);
+  pontuarRodada(estado, jogadas);
   mensagensDaRodada(estado, jogadas, suspensoes);
   eventosAleatorios(estado, rng);
+  eventosDaIA(estado, rng);
   atualizarConfianca(estado);
   verificarDemissoes(estado, rng);
   prazoDosPatrocinios(estado, rng);
   movimentarMercado(estado, rng);
+  bastidoresDaRodada(estado, rng);
+  convitesDaRodada(estado, rng);
   mercadoDaRodada(estado, rng);
   // Desempregado aguardando: a cada rodada chegam novas propostas.
   for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
@@ -293,6 +302,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   premiacaoDosCampeonatos(estado);
   acertarPatrocinios(estado);
   confiancaFimDeTemporada(estado);
+  pontuarTemporada(estado);
   verificarDemissoes(estado, rng, true);
 
   // Campeões e acesso/rebaixamento entre níveis consecutivos.
@@ -336,11 +346,13 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   avancarObras(estado, true);
   estado.ano++;
   renovarConfianca(estado);
+  renovarRanking(estado);
   for (const t of jaDesempregados) if (t.demissao) t.demissao.propostas = gerarPropostas(estado, rng, t.demissao.clubeId);
   evoluirJogadores(estado, rng);
   iniciarTemporada(estado, rng);
   revelarJuniores(estado, rng);
   noticiaInicioDeTemporada(estado);
+  bastidoresDaTemporada(estado, rng);
   avisoInicialDaJanela(estado);
   estado.rng = rng.estado;
   return estado;
@@ -537,6 +549,7 @@ export function adicionarTecnico(anterior: EstadoJogo, nome: string, clubeId: st
   const indice = estado.tecnicos.length - 1;
   c.tecnico = n;
   c.tecnicoDesde = marco(estado.ano, estado.rodadaAtual);
+  c.torcida = c.diretoria = CONFIANCA_ESTREIA;
   enviarMensagem(estado, indice, {
     assunto: `Bem-vindo ${c.feminino ? 'à' : 'ao'} ${c.nome}`,
     texto: `Olá, ${n}! A temporada já está em andamento: confira o elenco, a tática e a meta da diretoria. Boa sorte!`,

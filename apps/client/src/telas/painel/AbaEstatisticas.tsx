@@ -4,6 +4,7 @@ import {
   COPA_ID,
   estatisticasDoCampeonato,
   NOME_COPA,
+  rankingDeTecnicos,
   titulosPorClube,
   type EstadoJogo,
   type LinhaRanking,
@@ -73,6 +74,7 @@ export function AbaEstatisticas() {
         </div>
         <Ranking titulo="🟨 Cartões amarelos" estado={estado} linhas={st.amarelos} meuId={meuId} formato={(v) => `${v}`} />
         <Ranking titulo="🟥 Cartões vermelhos" estado={estado} linhas={st.vermelhos} meuId={meuId} formato={(v) => `${v}`} />
+        <RankingTecnicos estado={estado} meuId={meuId} />
         <Historico estado={estado} campId={campId} />
       </div>
     </div>
@@ -179,6 +181,53 @@ function Historico({ estado, campId }: { estado: EstadoJogo; campId: string }) {
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/** Ranking de técnicos: os 15 melhores e a posição dos técnicos humanos. */
+function RankingTecnicos({ estado, meuId }: { estado: EstadoJogo; meuId: string }) {
+  const lista = rankingDeTecnicos(estado);
+  const humanos = new Set(estado.tecnicos.map((t) => t.nome));
+  const mostrar = lista.map((r, i) => ({ r, pos: i + 1 })).filter(({ r, pos }) => pos <= 15 || humanos.has(r.nome));
+  return (
+    <div className="cartao">
+      <h2>Ranking de técnicos</h2>
+      <table className="tabela compacta">
+        <tbody>
+          {mostrar.map(({ r, pos }) => {
+            const c = estado.clubes[r.clubeId];
+            const empregado = c?.tecnico === r.nome;
+            return (
+              <tr key={r.nome} className={empregado && r.clubeId === meuId ? 'meu' : ''}>
+                <td>{pos}</td>
+                <td className="esq">
+                  <span className="clube-celula">
+                    {c && empregado && <Escudo clube={c} tamanho={18} />} {r.nome}
+                    {humanos.has(r.nome) && ' 👤'}
+                    {!empregado && <small className="suave"> (sem clube)</small>}
+                  </span>
+                </td>
+                <td className="suave sem-quebra">
+                  {r.vitorias}V {r.empates}E {r.derrotas}D{r.titulos > 0 ? ` · ${r.titulos}🏆` : ''}
+                </td>
+                <td>
+                  <strong>{Math.round(r.pontos)}</strong>
+                </td>
+              </tr>
+            );
+          })}
+          {mostrar.length === 0 && (
+            <tr>
+              <td className="vazio">Sem jogos ainda.</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <small className="suave">
+        Pontos por vitória e empate (pesados pela divisão) e pela campanha do ano. Define a confiança de quem chega a um clube
+        novo.
+      </small>
     </div>
   );
 }

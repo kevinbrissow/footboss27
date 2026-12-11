@@ -2,6 +2,7 @@ import { movimentar } from './financas';
 import { escalarAutomatico } from './escalacao';
 import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, limitar, salarioPara, valorDeMercado } from './gerador';
 import { enviarMensagem, MAX_ELENCO, type Resultado } from './mercado';
+import { dinheiroCurto, publicar } from './noticias';
 import type { Rng } from './rng';
 import type { Clube, EstadoJogo, Jogador, Partida, Posicao } from './tipos';
 
@@ -65,6 +66,13 @@ export function ampliarEstadio(anterior: EstadoJogo, tecnico: number, lugares: n
   const c = estado.clubes[t.clubeId]!;
   movimentar(estado, c.id, 'obras', -custo, `Ampliação: +${lugares.toLocaleString('pt-BR')} lugares`);
   c.obra = { lugares, restantes: duracaoObra(lugares) };
+  publicar(estado, {
+    tipo: 'bastidores',
+    campeonatoId: estado.campeonatos.find((x) => x.clubeIds.includes(c.id))?.id,
+    clubeIds: [c.id],
+    titulo: `${c.nome} inicia obras em ${c.estadio}`,
+    texto: `${c.feminino ? 'A' : 'O'} ${c.nome} vai gastar ${dinheiroCurto(custo)} para ganhar ${lugares.toLocaleString('pt-BR')} lugares. A obra deve levar ${c.obra.restantes} datas.`,
+  });
   return { estado, ok: true, texto: `Obra iniciada: +${lugares.toLocaleString('pt-BR')} lugares em ${c.obra.restantes} datas.` };
 }
 
@@ -77,6 +85,13 @@ export function avancarObras(estado: EstadoJogo, concluirTudo = false) {
     c.capacidade += c.obra.lugares;
     const lugares = c.obra.lugares;
     delete c.obra;
+    publicar(estado, {
+      tipo: 'bastidores',
+      campeonatoId: estado.campeonatos.find((x) => x.clubeIds.includes(c.id))?.id,
+      clubeIds: [c.id],
+      titulo: `${c.estadio} ganha ${lugares.toLocaleString('pt-BR')} lugares`,
+      texto: `Terminou a ampliação do estádio ${c.feminino ? 'da' : 'do'} ${c.nome}, que agora comporta ${c.capacidade.toLocaleString('pt-BR')} torcedores.`,
+    });
     estado.tecnicos.forEach((t, i) => {
       if (!t.demissao && t.clubeId === c.id)
         enviarMensagem(estado, i, {

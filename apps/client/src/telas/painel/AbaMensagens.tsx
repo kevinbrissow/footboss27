@@ -64,6 +64,7 @@ export function AbaMensagens() {
                 {x.oferta && !x.respondida && (x.oferta.tipo === 'emprestimo' ? '🤝 ' : '💰 ')}
                 {x.multa && !x.respondida && '⚖️ '}
                 {x.evento && !x.respondida && '❗ '}
+                {x.convite && !x.respondida && '📝 '}
                 {x.assunto}
               </span>
             </li>
@@ -152,6 +153,32 @@ export function AbaMensagens() {
                       ))}
                     </div>
                   ) : null}
+                </div>
+              )}
+              {m.convite && (
+                <div className="acoes-mensagem">
+                  <Escudo clube={estado.clubes[m.convite.clubeId]!} tamanho={40} />
+                  <div className="resumo-oferta">
+                    <strong>{estado.clubes[m.convite.clubeId]?.nome}</strong>
+                    <small>Chega com 100% de torcida e diretoria</small>
+                  </div>
+                  {m.respondida ? (
+                    <strong>{m.respondida === 'aceita' ? 'Convite aceito.' : 'Convite recusado.'}</strong>
+                  ) : m.ano !== estado.ano || m.convite.validaAte < estado.rodadaAtual ? (
+                    <strong>Convite expirado.</strong>
+                  ) : (
+                    <div className="botoes-mensagem">
+                      <button
+                        className="botao primario"
+                        onClick={() => void executar('responderConvite', m.id, true).then(setAviso)}
+                      >
+                        Aceitar e mudar de clube
+                      </button>
+                      <button className="botao" onClick={() => void executar('responderConvite', m.id, false).then(setAviso)}>
+                        Ficar no clube
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               {aviso && <p className={`aviso-bloco ${aviso.ok ? 'sucesso' : ''}`}>{aviso.texto}</p>}

@@ -26,3 +26,6 @@ export * from './negociacao';
 export * from './eventos';
 export * from './fasefinal';
 export * from './grupos';
+export * from './bastidores';
+export * from './ranking';
+export * from './tecnicos';

@@ -20,7 +20,7 @@ const elenco = (estado: EstadoJogo, clubeId: string) => Object.values(estado.jog
 export function enviarMensagem(
   estado: EstadoJogo,
   tecnico: number,
-  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta' | 'multa' | 'evento'>>,
+  m: Pick<Mensagem, 'assunto' | 'texto'> & Partial<Pick<Mensagem, 'oferta' | 'multa' | 'evento' | 'convite'>>,
 ) {
   estado.mensagens ??= [];
   estado.seqMensagem ??= 1;
@@ -753,17 +753,94 @@ export function noticiaDeRecusa(
   const interessado = estado.clubes[interessadoId];
   const dono = estado.clubes[j.clubeId];
   if (!interessado || !dono) return;
-  const o = (c: typeof dono) => `${c.feminino ? 'a' : 'o'} ${c.nome}`;
-  const O = (c: typeof dono) => `${c.feminino ? 'A' : 'O'} ${c.nome}`;
+  // Sorteio determinístico (sem gastar o Rng do jogo): varia o texto de uma notícia para outra.
+  let h = estado.seqNoticia * 2654435761;
+  for (const ch of j.id + interessadoId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const escolher = <T>(lista: readonly T[], k: number) => lista[((h >>> 0) + k * 7919) % lista.length]!;
+
+  const A = interessado.nome;
+  const B = dono.nome;
+  const doB = `${dono.feminino ? 'da' : 'do'} ${B}`;
+  const oB = `${dono.feminino ? 'a' : 'o'} ${B}`;
+  const OA = `${interessado.feminino ? 'A' : 'O'} ${A}`;
+  const doA = `${interessado.feminino ? 'da' : 'do'} ${A}`;
+  const aoA = `${interessado.feminino ? 'à' : 'ao'} ${A}`;
+  const noB = `${dono.feminino ? 'na' : 'no'} ${B}`;
+  const pos = NOME_POSICAO[j.posicao];
+  const anos = idade(estado, j);
+  const quanto = emprestimo ? `${dinheiroCurto(valor)} de taxa pelo empréstimo` : dinheiroCurto(valor);
+  const gols = j.estatisticas?.temporada.gols ?? 0;
+  const jogos = j.estatisticas?.temporada.jogos ?? 0;
+  const fase =
+    gols >= 5
+      ? `${j.nome} tem ${gols} gols na temporada`
+      : jogos >= 8
+        ? `${j.nome} soma ${jogos} jogos no ano`
+        : anos <= 21
+          ? `aos ${anos} anos, ${j.nome} é tratado como joia da base`
+          : `${j.nome}, de ${anos} anos, é peça importante no elenco`;
+  const abaixo = valor < j.valor;
+  const motivo = abaixo
+    ? escolher(
+        [
+          `A diretoria ${doB} considerou a proposta baixa: o jogador está avaliado em ${dinheiroCurto(j.valor)}.`,
+          `Internamente, ${oB} avisou que só senta para conversar perto dos ${dinheiroCurto(j.valor)} do valor de mercado.`,
+          `Para ${oB}, a oferta ficou longe do que o jogador vale (${dinheiroCurto(j.valor)}).`,
+        ],
+        1,
+      )
+    : escolher(
+        [
+          `Mesmo com um valor considerado justo, ${oB} não quer perder o atleta no meio da temporada.`,
+          `${dono.feminino ? 'A' : 'O'} ${B} entende que não tem reposição à altura no elenco e fechou as portas.`,
+          `O técnico ${dono.tecnico} pediu a permanência e a diretoria atendeu.`,
+        ],
+        1,
+      );
+
+  const titulo = desistiu
+    ? escolher(
+        [`${A} desiste de ${j.nome}`, `${A} sai da disputa por ${j.nome}`, `Sem acordo, ${A} abandona negociação por ${j.nome}`],
+        2,
+      )
+    : escolher(
+        emprestimo
+          ? [
+              `${A} tenta o empréstimo de ${j.nome}, mas ${B} não libera`,
+              `${B} segura ${j.nome} e recusa empréstimo ${aoA}`,
+              `Pedido de empréstimo ${doA} por ${j.nome} esbarra ${noB}`,
+            ]
+          : [
+              `${A} tenta contratar ${j.nome}, mas não fecha acordo com ${oB}`,
+              `${B} recusa proposta ${doA} por ${j.nome}`,
+              `${j.nome} fica: ${B} diz não ${aoA}`,
+              `Negociação entre ${A} e ${B} por ${j.nome} esfria`,
+            ],
+        2,
+      );
+  const texto = desistiu
+    ? escolher(
+        [
+          `${OA} chegou a melhorar a oferta, mas achou alto demais o pedido ${doB} e encerrou as conversas pelo ${pos}. ${fase}.`,
+          `Depois de uma contraproposta ${doB}, a diretoria ${doA} decidiu não subir mais e desistiu de ${j.nome}. ${fase}.`,
+          `As partes não chegaram a um meio-termo. ${OA} vai buscar outras opções para a posição de ${pos.toLowerCase()}.`,
+        ],
+        3,
+      )
+    : `${escolher(
+        [
+          `${OA} ofereceu ${quanto} pelo ${pos} ${j.nome}, mas não conseguiu fechar acordo com ${oB}.`,
+          `A diretoria ${doA} procurou ${oB} com uma proposta de ${quanto} por ${j.nome}. A resposta foi negativa.`,
+          `${OA} tentou ${emprestimo ? 'tirar' : 'contratar'} ${j.nome} ${doB}${emprestimo ? ' por empréstimo' : ''}, oferecendo ${quanto}, e ouviu um não.`,
+          `Foi rápida a conversa entre ${A} e ${B}: a oferta de ${quanto} por ${j.nome} nem chegou a ser discutida.`,
+        ],
+        4,
+      )} ${fase}. ${motivo}`;
   publicar(estado, {
     campeonatoId: estado.campeonatos.find((c) => c.clubeIds.includes(interessadoId))?.id,
     tipo: 'negociacao',
     clubeIds: [interessadoId, j.clubeId],
-    titulo: desistiu
-      ? `${interessado.nome} desiste de ${j.nome}`
-      : `${interessado.nome} tenta ${emprestimo ? 'o empréstimo de' : 'contratar'} ${j.nome}, mas ouve um não`,
-    texto: desistiu
-      ? `${O(interessado)} achou alto o pedido ${dono.feminino ? 'da' : 'do'} ${dono.nome} e encerrou a negociação pelo ${NOME_POSICAO[j.posicao]}.`
-      : `${O(interessado)} ofereceu ${emprestimo ? `${dinheiroCurto(valor)} de taxa pelo empréstimo` : dinheiroCurto(valor)} pelo ${NOME_POSICAO[j.posicao]} de ${idade(estado, j)} anos, mas ${o(dono)} recusou. ${valor < j.valor ? 'A oferta ficou abaixo do valor de mercado.' : 'O clube não quer perder o jogador agora.'}`,
+    titulo,
+    texto,
   });
 }

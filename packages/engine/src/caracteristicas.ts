@@ -153,6 +153,9 @@ export function bonusCaracteristicas(j: Jogador, posicao: Posicao): number {
   return (j.caracteristicas ?? []).filter((c) => uteis.includes(c)).length * 1.2;
 }
 
+/** Bons de desarme e de marcação em campo (defesa e meio): cada um tira um pouco das chances do adversário. */
+export const ehMarcador = (j: Jogador) => tem(j, 'desarme') || tem(j, 'marcacao');
+
 /** Peso extra para marcar gol (finalizadores, cabeceadores, dribladores). */
 export function pesoGol(j: Jogador): number {
   return (
@@ -170,7 +173,7 @@ export function pesoAssistencia(j: Jogador): number {
     pesoEstrela(j) *
     (tem(j, 'passe') ? 1.5 : 1) *
     (tem(j, 'armacao') ? 1.6 : 1) *
-    (tem(j, 'cruzamento') ? 1.5 : 1) *
+    (tem(j, 'cruzamento') ? 1.8 : 1) *
     (tem(j, 'drible') ? 1.1 : 1)
   );
 }

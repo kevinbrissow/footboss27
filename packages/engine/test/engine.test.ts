@@ -57,7 +57,6 @@ import {
   completarEscalacao,
   forcaDoTime,
   atualizarConfianca,
-  CONFIANCA_INICIAL,
   metaDaDiretoria,
   calcularClassificacao,
   classificacaoDe,
@@ -329,6 +328,7 @@ describe('confiança da torcida e da diretoria', () => {
     const usuarioEmCasa = p.mandanteId === 'c1-0';
     p.golsMandante = usuarioEmCasa ? 0 : 3;
     p.golsVisitante = usuarioEmCasa ? 3 : 0;
+    e.clubes['c1-0']!.torcida = 60;
     atualizarConfianca(e);
     expect(e.clubes['c1-0']!.torcida).toBe(60 - 4 - 5 - 5);
     expect(e.clubes[rival]!.torcida).toBe(60 + 4 + 2 + 4);
@@ -360,7 +360,10 @@ describe('confiança da torcida e da diretoria', () => {
     expect(depois.tecnicos[0]!.demissao).toBeNull();
     expect(depois.tecnicos[0]!.clubeId).toBe(novo);
     expect(depois.clubes[novo]!.tecnico).toBe('Kevin');
-    expect(depois.clubes[novo]!.diretoria).toBe(CONFIANCA_INICIAL.diretoria);
+    // Chega desconfiado depois da demissão: 65%, ±10 pelo ranking de técnicos.
+    expect(depois.clubes[novo]!.diretoria).toBeGreaterThanOrEqual(55);
+    expect(depois.clubes[novo]!.diretoria).toBeLessThanOrEqual(75);
+    expect(depois.clubes[novo]!.torcida).toBe(depois.clubes[novo]!.diretoria);
     expect(() => aceitarProposta(depois, 0, 'c1-0')).toThrow();
   });
 });
@@ -611,7 +614,10 @@ describe('temporada completa', () => {
     expect(Object.values(migrado.jogadores).every((j) => j.energia === 100)).toBe(true);
     expect(migrado.tecnicos).toEqual([{ nome: 'Kevin', clubeId: 'c1-0', demissao: null }]);
     expect('clubeUsuarioId' in migrado).toBe(false);
-    expect(Object.values(migrado.clubes).every((c) => c.torcida === 60 && c.diretoria === 65)).toBe(true);
+    // O clube do técnico humano estreia com 80%; os outros, com a confiança padrão.
+    expect(
+      Object.values(migrado.clubes).every((c) => (c.id === 'c1-0' ? c.torcida === 80 : c.torcida === 60 && c.diretoria === 65)),
+    ).toBe(true);
     expect(migrado.noticias).toEqual([]);
     expect(migrado.clubes['c1-0']!.tecnico).toBe('Kevin');
     expect(Object.values(migrado.clubes).every((c) => c.tecnico.length > 0)).toBe(true);

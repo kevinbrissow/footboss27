@@ -2,6 +2,7 @@ import { promovidosDe } from './fasefinal';
 import { calcularClassificacao, type LinhaClassificacao } from './classificacao';
 import { gerarNomePessoa } from './gerador';
 import { marco, publicar } from './noticias';
+import { CONFIANCA_APOS_DEMISSAO, confiancaDeChegada, registroDoTecnico } from './ranking';
 import type { Rng } from './rng';
 import type { Campeonato, Clube, EstadoJogo, MotivoDemissao } from './tipos';
 
@@ -62,7 +63,7 @@ export function metaDaDiretoria(estado: EstadoJogo, clubeId: string): Meta | nul
   return { texto: 'Fazer boa campanha', posicao: Math.ceil(n * 0.6) };
 }
 
-function tabelaDe(estado: EstadoJogo, camp: Campeonato): LinhaClassificacao[] {
+export function tabelaDe(estado: EstadoJogo, camp: Campeonato): LinhaClassificacao[] {
   return calcularClassificacao(
     camp.clubeIds,
     estado.partidas.filter((p) => p.campeonatoId === camp.id),
@@ -219,7 +220,7 @@ export function verificarDemissoes(estado: EstadoJogo, rng: Rng, fimDeTemporada 
   }
 }
 
-function trocarTecnico(estado: EstadoJogo, clube: Clube, nome: string) {
+export function trocarTecnico(estado: EstadoJogo, clube: Clube, nome: string) {
   clube.tecnico = nome;
   clube.tecnicoDesde = marco(estado.ano, estado.rodadaAtual);
   clube.diretoria = CONFIANCA_INICIAL.diretoria;
@@ -253,7 +254,9 @@ export function aceitarProposta(anterior: EstadoJogo, indice: number, clubeId: s
   const clube = estado.clubes[clubeId]!;
   const antigo = clube.tecnico;
   trocarTecnico(estado, clube, tecnico.nome);
-  clube.torcida = Math.max(clube.torcida, 50);
+  // Quem vem de uma demissão chega desconfiado: 65%, mais ou menos conforme o ranking de técnicos.
+  clube.torcida = clube.diretoria = confiancaDeChegada(estado, tecnico.nome, CONFIANCA_APOS_DEMISSAO);
+  registroDoTecnico(estado, tecnico.nome, clubeId);
   tecnico.clubeId = clubeId;
   tecnico.demissao = null;
   publicar(estado, {

@@ -175,7 +175,8 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, 
   const estilo = ESTILOS[esc.estilo ?? 'equilibrado'];
   const lider = liderancaDoCapitao(esc, jogadores);
   const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo * estilo.ataque * lider;
-  const defesa = (0.45 * setores.DEF + 0.25 * setores.MEI + 0.3 * setores.GOL) * modDefesa * completo * estilo.defesa * lider;
+  // O goleiro pesa 20% da defesa (era 30%: um goleirão segurava times fracos demais).
+  const defesa = (0.5 * setores.DEF + 0.3 * setores.MEI + 0.2 * setores.GOL) * modDefesa * completo * estilo.defesa * lider;
   return { ataque, defesa, geral: (ataque + defesa) / 2, setores };
 }
 
