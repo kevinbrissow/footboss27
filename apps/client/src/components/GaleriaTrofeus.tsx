@@ -13,7 +13,9 @@ function competicao(estado: EstadoJogo, id: string) {
 
 /** Quantos troféus o clube tem (para o botão da sala). */
 export const totalTrofeus = (estado: EstadoJogo, clubeId: string) =>
-  estado.historico.filter((h) => h.campeaoId === clubeId).length;
+  titulosPorClube(estado)
+    .filter((t) => t.clubeId === clubeId)
+    .reduce((s, t) => s + t.anos.length, 0);
 
 /** Sala de troféus: cada competição vencida na estante, com a quantidade e os anos. */
 export function GaleriaTrofeus({ estado, clubeId, onFechar }: { estado: EstadoJogo; clubeId: string; onFechar: () => void }) {

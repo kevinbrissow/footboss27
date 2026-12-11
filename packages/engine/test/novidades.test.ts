@@ -36,6 +36,15 @@ import {
   tabelaDoGrupo,
   temporadaEncerrada,
   Rng,
+  cobrarPenalti,
+  fecharHistoriaDaTemporada,
+  gramadoDaPartida,
+  posicoesDa,
+  posicoesValidas,
+  simularAteOFim,
+  timeDaRodada,
+  datasJogadas,
+  titulosReais,
   type BancoDeDados,
   type ClubeBase,
   type EstadoJogo,
@@ -400,5 +409,91 @@ describe('balanceamento e bastidores', () => {
     for (const j of js) noticiaDeRecusa(e, 'c1-2', j, 1_000_000);
     const textos = e.noticias.filter((n) => n.tipo === 'negociacao').map((n) => n.texto.slice(0, 25));
     expect(new Set(textos).size).toBeGreaterThan(1);
+  });
+});
+
+describe('pênalti, táticas, posições livres e história', () => {
+  it('pênalti do time controlado espera o técnico escolher o batedor', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 21 });
+    const ao = iniciarRodada(e, { usuarioIds: ['c1-0'] });
+    avancarMinuto(ao, e);
+    const p = ao.partidas.find((x) => x.mandante.clubeId === 'c1-0' || x.visitante.clubeId === 'c1-0')!;
+    const lado = ladoDe(ao, 'c1-0')!;
+    p.penaltiPendente = { clubeId: 'c1-0', minuto: 2, quando: "2'" };
+    ao.paradas.push({ motivo: 'penalti', clubeId: 'c1-0', jogadorId: '' });
+    const batedor = lado.esc.titulares[9]!;
+    const golsAntes = lado.gols;
+    const r = cobrarPenalti(ao, e, 'c1-0', batedor);
+    expect(r.ok).toBe(true);
+    expect(p.penaltiPendente).toBeUndefined();
+    expect(ao.paradas.some((x) => x.motivo === 'penalti')).toBe(false);
+    expect(p.ultimoPenalti!.batedorId).toBe(batedor);
+    expect(p.ultimoPenalti!.preparo).toContain(e.jogadores[batedor]!.nome);
+    expect(lado.gols).toBe(golsAntes + (p.ultimoPenalti!.gol ? 1 : 0));
+    expect(cobrarPenalti(ao, e, 'c1-0', batedor).ok).toBe(false);
+  });
+
+  it('pênalti esquecido é cobrado sozinho no minuto seguinte, e acontecem pênaltis nos jogos', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 22 });
+    const ao = iniciarRodada(e, { usuarioIds: ['c1-0'] });
+    avancarMinuto(ao, e);
+    const p = ao.partidas[0]!;
+    p.penaltiPendente = { clubeId: p.mandante.clubeId, minuto: 1, quando: "1'" };
+    avancarMinuto(ao, e);
+    expect(p.penaltiPendente).toBeUndefined();
+    expect(p.ultimoPenalti?.n).toBeGreaterThanOrEqual(1);
+    let pens = 0;
+    for (let k = 0; k < 6; k++) {
+      const r = iniciarRodada(e, {});
+      simularAteOFim(r, e);
+      pens += r.partidas.reduce((s, x) => s + (x.ultimoPenalti?.n ?? 0), 0);
+      e = finalizarRodada(e, r);
+    }
+    expect(pens).toBeGreaterThan(0);
+  });
+
+  it('posições livres: as vagas definem as posições e precisam ter o goleiro no gol', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 23 });
+    const esc = { ...e.escalacoes['c1-0']! };
+    const vagas = ['G', 'LD', 'ZAE', 'ZAD', 'LE', 'VOC', 'MOE', 'MOD', 'SAC', 'PTE', 'ATC'];
+    expect(posicoesDa({ ...esc, vagas })).toEqual(['GOL', 'LD', 'ZAG', 'ZAG', 'LE', 'VOL', 'MC', 'MC', 'MEI', 'PE', 'ATA']);
+    expect(posicoesValidas({ ...esc, vagas })).toBe(true);
+    expect(posicoesValidas({ ...esc, vagas: ['LD', 'G', ...vagas.slice(2)] })).toBe(false);
+    expect(posicoesValidas({ ...esc, vagas: [...vagas.slice(0, 10), 'LD'] })).toBe(false);
+    const r = definirEscalacao(e, 'c1-0', { ...esc, vagas, marcacao: 'pesada', foco: 'laterais' });
+    expect(r.escalacoes['c1-0']!.vagas).toEqual(vagas);
+    expect(r.escalacoes['c1-0']!.marcacao).toBe('pesada');
+  });
+
+  it('o gramado é fixo por jogo e varia entre os jogos', () => {
+    const e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 24 });
+    const g = e.partidas.map((p) => gramadoDaPartida(e, p));
+    expect(e.partidas.map((p) => gramadoDaPartida(e, p))).toEqual(g);
+    expect(new Set(g)).toEqual(new Set(['bom', 'medio', 'ruim']));
+    const ao = iniciarRodada(e, {});
+    expect(ao.partidas[0]!.gramado).toBe(gramadoDaPartida(e, e.partidas.find((p) => p.id === ao.partidas[0]!.partidaId)!));
+  });
+
+  it('história: time da rodada, e a Bola de Ouro vira estrela', () => {
+    let e = novoJogo(banco(), { tecnicos: [{ clubeId: 'c1-0', nome: 'A' }], seed: 25 });
+    for (let k = 0; k < 5; k++) e = jogarRodada(e);
+    const datas = datasJogadas(e);
+    expect(datas.length).toBeGreaterThan(0);
+    expect(timeDaRodada(e, datas[0]!).length).toBe(11);
+    fecharHistoriaDaTemporada(e);
+    const b = e.temporadas![0]!.bolaDeOuro!;
+    expect(b).toBeDefined();
+    expect(e.jogadores[b.jogadorId]!.forca).toBeGreaterThanOrEqual(80);
+    expect(e.noticias.some((n) => n.tipo === 'premio')).toBe(true);
+    expect(e.temporadas![0]!.timeDoAno.length).toBe(11);
+  });
+
+  it('títulos reais de Brasileirão e Copa do Brasil entram na sala de troféus', () => {
+    const t = titulosReais({ clubes: { flamengo: {}, palmeiras: {} } as never, historico: [] });
+    const conta = (c: string, id: string) => t.filter((x) => x.campeaoId === c && x.campeonatoId === id).length;
+    expect(conta('flamengo', 'serie-a')).toBe(9);
+    expect(conta('palmeiras', 'serie-a')).toBe(12);
+    expect(conta('palmeiras', 'copa-do-brasil')).toBe(5);
+    expect(t.every((x) => ['flamengo', 'palmeiras'].includes(x.campeaoId))).toBe(true);
   });
 });

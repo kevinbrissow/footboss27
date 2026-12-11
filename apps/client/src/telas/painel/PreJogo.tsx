@@ -13,6 +13,7 @@ import {
   camisaContra,
   coresParecidas,
   uniformesDo,
+  gramadoDaPartida,
 } from '@footboss/engine';
 import { Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -102,7 +103,13 @@ export function PreJogo({ estado, partida, onFechar }: { estado: EstadoJogo; par
         <AvisoDescanso estado={estado} clubeId={meuId} data={estado.rodadaAtual} />
         {online && <PrazoEscalacao />}
 
-        <EditorEscalacao estado={estado} clubeId={meuId} esc={esc} onChange={setEsc} />
+        <EditorEscalacao
+          estado={estado}
+          clubeId={meuId}
+          esc={esc}
+          onChange={setEsc}
+          gramado={partida ? gramadoDaPartida(estado, partida) : undefined}
+        />
 
         <footer className="acoes acoes-fixas">
           {/* O espaço do aviso existe sempre: assim os botões não mudam de lugar. */}

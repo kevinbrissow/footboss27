@@ -1,3 +1,4 @@
+import { titulosReais } from './titulos-reais';
 import { movimentar } from './financas';
 import { escalarAutomatico } from './escalacao';
 import { COMPOSICAO_ELENCO, forcaMediaPorReputacao, gerarJogador, limitar, salarioPara, valorDeMercado } from './gerador';
@@ -294,7 +295,7 @@ export function estatisticasDoCampeonato(estado: EstadoJogo, campeonatoId: strin
 /** Títulos por clube em cada competição (histórico de todas as temporadas). */
 export function titulosPorClube(estado: EstadoJogo): { clubeId: string; campeonatoId: string; anos: number[] }[] {
   const mapa = new Map<string, { clubeId: string; campeonatoId: string; anos: number[] }>();
-  for (const h of estado.historico) {
+  for (const h of [...titulosReais(estado), ...estado.historico]) {
     const k = `${h.campeonatoId}|${h.campeaoId}`;
     const r = mapa.get(k) ?? { clubeId: h.campeaoId, campeonatoId: h.campeonatoId, anos: [] };
     r.anos.push(h.ano);

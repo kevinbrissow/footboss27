@@ -1,6 +1,7 @@
 import {
   adicionarTecnico,
   alterarEscalacao,
+  cobrarPenalti,
   clubesHumanos,
   partidasDaRodada,
   type Tecnico,
@@ -40,6 +41,8 @@ export type Op =
   /** Um minuto no grupo `g` de jogos (online, cada grupo tem o seu relógio). */
   | { t: 'minuto'; g?: number }
   | { t: 'alterar'; esc: Escalacao }
+  /** Batedor escolhido para o pênalti do próprio time. */
+  | { t: 'penalti'; jogadorId: string }
   | { t: 'pausa'; sim: boolean }
   /** Pronto para o 2º tempo. */
   | { t: 'intervalo' }
@@ -131,6 +134,8 @@ interface JogoStore {
   avancarMinuto(): void;
   /** Substituições e mudanças táticas durante o jogo. */
   alterarNoJogo(clubeId: string, esc: Escalacao): ResultadoAlteracao;
+  /** Escolhe quem bate o pênalti marcado para o time. */
+  cobrarPenaltiNoJogo(clubeId: string, jogadorId: string): void;
   /** Online: para (ou solta) o jogo enquanto o técnico mexe no time. */
   pausarNoJogo(sim: boolean): void;
   /** Online: pronto para o 2º tempo. */
@@ -431,6 +436,17 @@ export const useJogo = create<JogoStore>((set, get) => {
       return r;
     },
 
+    cobrarPenaltiNoJogo(clubeId, jogadorId) {
+      const ao = get().aoVivo;
+      if (!ao) return;
+      if (get().online) {
+        void enviar({ t: 'penalti', jogadorId });
+        return;
+      }
+      cobrarPenalti(ao, comEstado(), clubeId, jogadorId);
+      set({ aoVivo: { ...ao } });
+    },
+
     pausarNoJogo: (sim) => void (get().online && enviar({ t: 'pausa', sim })),
     prontoIntervalo: () => void enviar({ t: 'intervalo' }),
     forcar: () => void (get().online?.anfitriao && enviar({ t: 'forcar' })),
@@ -570,6 +586,17 @@ export const useJogo = create<JogoStore>((set, get) => {
           const g = gs[k];
           if (g && g.fase !== 'fim') {
             const r = alterarEscalacao(g, e, clubeDe(origem), op.esc);
+            tocar(k);
+            resposta = { ok: r.ok, texto: r.erro ?? '' };
+          }
+          break;
+        }
+        case 'penalti': {
+          const gs = gruposAtuais();
+          const k = grupoDoClube(gs, clubeDe(origem));
+          const g = gs[k];
+          if (g && g.fase !== 'fim') {
+            const r = cobrarPenalti(g, e, clubeDe(origem), op.jogadorId);
             tocar(k);
             resposta = { ok: r.ok, texto: r.erro ?? '' };
           }

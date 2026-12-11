@@ -365,7 +365,7 @@ const nomeDoTorneio = (estado: EstadoJogo, p: Partida) =>
 /** Classificação resumida: o clube e os vizinhos de tabela. */
 function MiniClassificacao({ estado }: { estado: EstadoJogo }) {
   const meuId = useTecnico().clubeId;
-  const { irParaAba } = useAcoesPainel();
+  const { verTabela } = useAcoesPainel();
   const camp = campeonatoDo(estado, meuId);
   if (!camp) return null;
   const tabela = classificacaoDe(estado, camp.id);
@@ -373,15 +373,15 @@ function MiniClassificacao({ estado }: { estado: EstadoJogo }) {
     0,
     tabela.findIndex((l) => l.clubeId === meuId),
   );
-  const inicio = Math.max(0, Math.min(eu - 2, tabela.length - 5));
-  const linhas = tabela.slice(inicio, inicio + 5);
+  const inicio = Math.max(0, Math.min(eu - 1, tabela.length - 3));
+  const linhas = tabela.slice(inicio, inicio + 3);
   const zona = (pos: number) =>
     pos <= camp.acessos ? 'zona-acesso' : camp.rebaixamentos > 0 && pos > tabela.length - camp.rebaixamentos ? 'zona-queda' : '';
   return (
     <div className="cartao mini-classificacao">
       <h2 className="com-icone">
         <Trophy size={20} /> Classificação
-        <button className="link ver-todas" onClick={() => irParaAba('classificacao')}>
+        <button className="link ver-todas" onClick={verTabela}>
           Ver tabela <ChevronRight size={16} />
         </button>
       </h2>

@@ -3,6 +3,9 @@ import {
   nomeDoJogo,
   nomeDaData,
   campeonatoDo,
+  chancePenalti,
+  notaFuncao,
+  posicoesDa,
   controladoresGrupo,
   grupoDoClube,
   ladoDe,
@@ -41,6 +44,7 @@ const ICONE: Record<Lance['tipo'], string> = {
   chance: '💨',
   defesa: '🧤',
   trave: '🥅',
+  penalti: '🎯',
   intervalo: '⏱️',
   cansaco: '🥵',
   fim: '🏁',
@@ -102,8 +106,17 @@ export function PartidaAoVivo() {
 
   // Intervalo e lesão abrem as alterações automaticamente.
   const intervalo = ao.fase === 'intervalo';
-  const parada = ao.paradas[0];
-  const paradaMinha = online ? ao.paradas.find((x) => x.clubeId === meuClube) : parada;
+  const paradasTime = ao.paradas.filter((x) => x.motivo !== 'penalti');
+  const parada = paradasTime[0];
+  const paradaMinha = online ? paradasTime.find((x) => x.clubeId === meuClube) : parada;
+  // Pênalti para um time controlado aqui: o técnico escolhe o batedor.
+  const penaltiMeu = ao.paradas.find((x) => x.motivo === 'penalti' && controlados.includes(x.clubeId));
+  // Cobrança sendo mostrada no quadrinho (o jogo espera, fora do online).
+  const [cobrancasVistas, setCobrancasVistas] = useState<Record<string, number>>({});
+  const cobrancaNova =
+    meuJogo.ultimoPenalti && meuJogo.ultimoPenalti.n > (cobrancasVistas[meuJogo.partidaId] ?? 0)
+      ? meuJogo.ultimoPenalti
+      : undefined;
   const alvo = online
     ? intervalo
       ? meuClube && controlados.includes(meuClube) && !sala?.intervalo.includes(online.meu)
@@ -132,7 +145,7 @@ export function PartidaAoVivo() {
           g.paradas.length === 0 &&
           !(sala?.pausas ?? []).some((i) => controladoresGrupo(estado, g).includes(i)),
       )
-    : !pausado && !abrir && ao.fase !== 'fim';
+    : !pausado && !abrir && !penaltiMeu && !cobrancaNova && ao.fase !== 'fim';
 
   useEffect(() => {
     if (!rodando) return;
@@ -159,7 +172,9 @@ export function PartidaAoVivo() {
     const outras = ao.paradas.filter((x) => x.clubeId !== meuClube);
     if (outras.length && !abrir) {
       const quem = outras.map((x) => estado.tecnicos.find((t) => !t.demissao && t.clubeId === x.clubeId)?.nome ?? '?');
-      return `Jogo parado: ${quem.join(', ')} está ajustando o time (${outras[0]!.motivo === 'lesao' ? 'lesão' : 'expulsão'}).`;
+      return outras[0]!.motivo === 'penalti'
+        ? `Pênalti! ${quem.join(', ')} está escolhendo o batedor.`
+        : `Jogo parado: ${quem.join(', ')} está ajustando o time (${outras[0]!.motivo === 'lesao' ? 'lesão' : 'expulsão'}).`;
     }
     const outrasPausas = pausasOnline.filter((i) => i !== online.meu);
     if (outrasPausas.length) return `Jogo parado por ${outrasPausas.map(nomeDoTecnico).join(', ')}.`;
@@ -321,6 +336,25 @@ export function PartidaAoVivo() {
         </div>
       </div>
 
+      {penaltiMeu && !alvo && (
+        <EscolhaPenalti
+          estado={estado}
+          ao={ao}
+          clubeId={penaltiMeu.clubeId}
+          sugerido={penaltiMeu.jogadorId}
+          titulo={
+            controlados.length > 1 ? `${tecnicoDe(penaltiMeu.clubeId)} (${estado.clubes[penaltiMeu.clubeId]!.nome})` : undefined
+          }
+        />
+      )}
+      {cobrancaNova && !penaltiMeu && (
+        <QuadroPenalti
+          key={cobrancaNova.n}
+          estado={estado}
+          cobranca={cobrancaNova}
+          onFim={() => setCobrancasVistas((v) => ({ ...v, [meuJogo.partidaId]: cobrancaNova.n }))}
+        />
+      )}
       {alvo && ao.fase !== 'fim' && (
         <Alteracoes
           key={alvo}
@@ -622,6 +656,7 @@ function Alteracoes({
           clubeId={meuId}
           esc={esc}
           onChange={mudar}
+          gramado={ao.partidas.find((x) => x.mandante === lado || x.visitante === lado)?.gramado}
           partida={{
             reservas: reservasDoLado(ao, meuId, estado),
             maxEmCampo: maximoEmCampo(lado),
@@ -640,6 +675,100 @@ function Alteracoes({
           </button>
         </footer>
       </div>
+    </div>
+  );
+}
+
+/** Pênalti para o meu time: escolho quem bate. */
+function EscolhaPenalti({
+  estado,
+  ao,
+  clubeId,
+  sugerido,
+  titulo,
+}: {
+  estado: EstadoJogo;
+  ao: RodadaAoVivo;
+  clubeId: string;
+  sugerido: string;
+  titulo?: string;
+}) {
+  const cobrar = useJogo((s) => s.cobrarPenaltiNoJogo);
+  const [enviado, setEnviado] = useState(false);
+  const p = ao.partidas.find((x) => x.mandante.clubeId === clubeId || x.visitante.clubeId === clubeId)!;
+  const lado = p.mandante.clubeId === clubeId ? p.mandante : p.visitante;
+  const adv = lado === p.mandante ? p.visitante : p.mandante;
+  const posAdv = posicoesDa(adv.esc);
+  const goleiro = estado.jogadores[adv.esc.titulares.find((id, i) => id && posAdv[i] === 'GOL') ?? ''];
+  const pos = posicoesDa(lado.esc);
+  const jogadores = lado.esc.titulares
+    .map((id, i) => ({ j: estado.jogadores[id], pos: pos[i]! }))
+    .filter((x): x is { j: NonNullable<typeof x.j>; pos: typeof x.pos } => !!x.j && !lado.lesionados.includes(x.j.id))
+    .map((x) => ({ ...x, chance: chancePenalti(x.j, goleiro), nota: notaFuncao(x.j, 'penalti') }))
+    .sort((a, b) => b.chance - a.chance);
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Pênalti">
+      <div className="modal-caixa escolha-penalti">
+        <h2>🎯 Pênalti para o {estado.clubes[clubeId]!.nome}!</h2>
+        <p className="subtitulo">
+          {titulo ? `${titulo}: q` : 'Q'}uem vai bater? {goleiro ? `No gol: ${goleiro.nome} (força ${goleiro.forca}).` : ''}
+        </p>
+        <ul className="lista-batedores">
+          {jogadores.map(({ j, pos: ps, chance, nota }) => (
+            <li key={j.id}>
+              <button className="botao" disabled={enviado} onClick={() => (setEnviado(true), cobrar(clubeId, j.id))}>
+                <span className="pos">{ps}</span>
+                <strong>{j.nome}</strong>
+                {j.id === sugerido && <small className="sugerido">sugerido</small>}
+                <span className="nota-penalti" title="Nota de cobrança de pênalti">
+                  nota {Math.round(nota)}
+                </span>
+                <span className={`chance-penalti ${chance >= 0.8 ? 'alta' : chance >= 0.7 ? 'media' : 'baixa'}`}>
+                  {Math.round(chance * 100)}%
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** Quadrinho da cobrança: o batedor se prepara, depois o resultado. */
+function QuadroPenalti({
+  estado,
+  cobranca,
+  onFim,
+}: {
+  estado: EstadoJogo;
+  cobranca: NonNullable<Jogo['ultimoPenalti']>;
+  onFim: () => void;
+}) {
+  const [fase, setFase] = useState<'preparo' | 'resultado'>('preparo');
+  useEffect(() => {
+    const a = window.setTimeout(() => setFase('resultado'), 2200);
+    const b = window.setTimeout(onFim, 6000);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [onFim]);
+  const clube = estado.clubes[cobranca.clubeId]!;
+  return (
+    <div className="quadro-penalti" role="status" onClick={onFim}>
+      <div className="quadro-penalti-topo">
+        <Escudo clube={clube} tamanho={28} /> Pênalti · {clube.nome}
+        <small>{Math.round(cobranca.chance * 100)}% de chance</small>
+      </div>
+      <div className={`gol-penalti ${fase} ${fase === 'resultado' ? (cobranca.gol ? 'entrou' : 'perdeu') : ''}`}>
+        <span className="trave-penalti" />
+        <span className="bola-penalti">⚽</span>
+      </div>
+      <p className={fase === 'resultado' ? (cobranca.gol ? 'texto-gol' : 'texto-perdeu') : ''}>
+        {fase === 'preparo' ? cobranca.preparo : cobranca.resultado}
+      </p>
+      <small className="dica-fechar">clique para fechar</small>
     </div>
   );
 }

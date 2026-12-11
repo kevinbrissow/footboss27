@@ -4,7 +4,8 @@ import { createContext, useContext } from 'react';
 export interface AcoesPainel {
   abrirMensagens: (id?: number) => void;
   irParaAba: (aba: string) => void;
+  verTabela: () => void;
 }
 
-export const ContextoPainel = createContext<AcoesPainel>({ abrirMensagens: () => {}, irParaAba: () => {} });
+export const ContextoPainel = createContext<AcoesPainel>({ abrirMensagens: () => {}, irParaAba: () => {}, verTabela: () => {} });
 export const useAcoesPainel = () => useContext(ContextoPainel);

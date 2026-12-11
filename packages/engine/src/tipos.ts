@@ -232,6 +232,7 @@ export interface Partida {
 }
 
 export type TipoNoticia =
+  | 'premio'
   | 'goleada'
   | 'virada'
   | 'hat-trick'
@@ -272,6 +273,12 @@ export interface Noticia {
 export type Formacao = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2';
 
 export type Estilo = 'defensivo' | 'equilibrado' | 'ofensivo';
+/** Intensidade da marcação: mais pesada desarma mais, mas leva mais cartão e cansa mais. */
+export type Marcacao = 'leve' | 'normal' | 'pesada' | 'muito-pesada';
+/** Por onde o time concentra os ataques. */
+export type FocoAtaque = 'meio' | 'equilibrado' | 'laterais';
+/** Estado do gramado no jogo. */
+export type Gramado = 'bom' | 'medio' | 'ruim';
 
 export interface Escalacao {
   formacao: Formacao;
@@ -289,7 +296,12 @@ export interface Escalacao {
   capitao?: string;
   cobradorFalta?: string;
   cobradorEscanteio?: string;
+  /** Antigo: o pênalti agora é escolhido na hora, durante o jogo. */
   cobradorPenalti?: string;
+  marcacao?: Marcacao;
+  foco?: FocoAtaque;
+  /** Posicionamento livre: a vaga do campinho (VAGAS_LIVRES) de cada titular. Ausente = a do esquema. */
+  vagas?: string[];
 }
 
 /** Banco de dados inicial: o que é carregado ao começar um jogo novo. */
@@ -318,6 +330,8 @@ export interface EstadoJogo {
   escalacoes: Record<string, Escalacao>;
   /** Campeões das temporadas anteriores. */
   historico: { ano: number; campeonatoId: string; campeaoId: string }[];
+  /** Resumo de cada temporada encerrada (artilharia, assistências, time do ano, Bola de Ouro). */
+  temporadas?: import('./historia').ResumoTemporada[];
   /** Títulos já comemorados na tela ("ano:campeonatoId"). */
   celebracoes?: string[];
   /** Feed de notícias (mais antigas primeiro, limitado às mais recentes). */

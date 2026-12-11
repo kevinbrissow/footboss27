@@ -1,3 +1,4 @@
+import { titulosReais } from './titulos-reais';
 import { calcularClassificacao } from './classificacao';
 import { clubesHumanos } from './confianca';
 import { COPA_ID, NOME_COPA } from './copa';
@@ -64,7 +65,7 @@ function campanhaDe(estado: EstadoJogo, campeonatoId: string, clubeId: string) {
 }
 
 function historiaDe(estado: EstadoJogo, campeonatoId: string, clubeId: string, ano: number) {
-  const anteriores = estado.historico.filter((h) => h.campeonatoId === campeonatoId && h.ano < ano);
+  const anteriores = [...titulosReais(estado), ...estado.historico].filter((h) => h.campeonatoId === campeonatoId && h.ano < ano);
   const anosAnteriores = anteriores.filter((h) => h.campeaoId === clubeId).map((h) => h.ano);
   return {
     vezes: anosAnteriores.length + 1,

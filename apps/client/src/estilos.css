@@ -4426,8 +4426,8 @@ body,
   flex: 0 0 auto;
 }
 .aba-rodada > .coluna:first-child > .mini-classificacao {
-  flex: 1 1 0;
-  min-height: 120px;
+  flex: 0 0 auto;
+  overflow: hidden;
 }
 .aba-rodada .proximo-jogo .confronto .escudo {
   width: 58px !important;
@@ -4502,4 +4502,375 @@ body,
   text-shadow:
     0 0 6px rgba(0, 0, 0, 0.9),
     0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* ------------------------------------------------------------ menu inicial */
+.menu-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(420px, 90vw);
+  margin: 24px auto 8px;
+}
+.menu-principal .botao {
+  justify-content: center;
+  padding: 18px 20px;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+.menu-dica {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  opacity: 0.7;
+  font-size: 0.85rem;
+  margin-top: 12px;
+}
+
+/* ------------------------------------------------------------ tabela em modal e indicador de mercado */
+.modal-tabela {
+  position: relative;
+  width: min(1100px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.fechar-modal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+}
+.topo-banner .topo-dados .indicador-janela {
+  display: flex;
+  flex-direction: column;
+  max-width: 190px;
+}
+.indicador-janela strong {
+  font-size: 1.25rem !important;
+}
+.indicador-janela.aberta strong {
+  color: #4ade80;
+}
+.indicador-janela.fechada strong {
+  color: #f87171;
+}
+.indicador-janela em {
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 0.75rem;
+  opacity: 0.9;
+  line-height: 1.15;
+}
+
+/* ------------------------------------------------------------ funções no botão direito */
+.menu-funcoes {
+  width: 240px;
+  z-index: 400;
+}
+.menu-funcoes button {
+  grid-template-columns: 20px 1fr;
+  align-items: center;
+}
+.menu-funcoes button small {
+  grid-column: 2;
+}
+.marca-funcao {
+  color: #4ade80;
+  font-weight: 700;
+}
+.selos-funcao {
+  position: absolute;
+  top: -4px;
+  left: -2px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+.selos-funcao span {
+  background: #1e3a8a;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 1.3;
+}
+
+/* ------------------------------------------------------------ pênalti */
+.escolha-penalti {
+  width: min(560px, 100%);
+}
+.escolha-penalti h2 {
+  margin: 0 0 4px;
+}
+.lista-batedores {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 5px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.lista-batedores .botao {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 42px 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.lista-batedores .pos {
+  font-weight: 700;
+  opacity: 0.75;
+}
+.lista-batedores .sugerido {
+  background: rgba(var(--verde-rgb), 0.6);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.nota-penalti {
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+.chance-penalti {
+  font-weight: 800;
+  min-width: 44px;
+  text-align: right;
+}
+.chance-penalti.alta {
+  color: #4ade80;
+}
+.chance-penalti.media {
+  color: #facc15;
+}
+.chance-penalti.baixa {
+  color: #f87171;
+}
+.quadro-penalti {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 300;
+  width: min(420px, 92vw);
+  background: #0d1711;
+  border: 2px solid var(--verde-claro, #4ade80);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+  padding: 14px 18px;
+  text-align: center;
+  cursor: pointer;
+  animation: surgir 0.25s ease-out;
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%);
+  }
+}
+.quadro-penalti-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.quadro-penalti-topo small {
+  margin-left: auto;
+  opacity: 0.7;
+  font-weight: 400;
+}
+.gol-penalti {
+  position: relative;
+  height: 90px;
+  margin: 12px auto 6px;
+  width: 240px;
+}
+.trave-penalti {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 6px;
+  height: 52px;
+  border: 4px solid #f1f5f9;
+  border-bottom: 0;
+  background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 255, 255, 0.12) 6px 7px);
+}
+.bola-penalti {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  font-size: 1.6rem;
+  transform: translateX(-50%);
+}
+.gol-penalti.preparo .bola-penalti {
+  animation: respirar 0.8s ease-in-out infinite alternate;
+}
+@keyframes respirar {
+  to {
+    transform: translateX(-50%) scale(1.15);
+  }
+}
+.gol-penalti.entrou .bola-penalti {
+  animation: chute-gol 0.5s ease-out forwards;
+}
+@keyframes chute-gol {
+  to {
+    transform: translate(60px, -62px) scale(0.7);
+  }
+}
+.gol-penalti.perdeu .bola-penalti {
+  animation: chute-fora 0.5s ease-out forwards;
+}
+@keyframes chute-fora {
+  to {
+    transform: translate(110px, -86px) scale(0.6);
+    opacity: 0.6;
+  }
+}
+.quadro-penalti p {
+  min-height: 3em;
+  margin: 6px 0;
+  font-size: 1.05rem;
+}
+.quadro-penalti .texto-gol {
+  color: #4ade80;
+  font-weight: 800;
+}
+.quadro-penalti .texto-perdeu {
+  color: #f87171;
+  font-weight: 800;
+}
+.quadro-penalti .dica-fechar {
+  opacity: 0.5;
+  font-size: 0.72rem;
+}
+
+/* ------------------------------------------------------------ posições livres e opções táticas */
+.vaga-livre {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    background 0.15s;
+  opacity: 0;
+  pointer-events: none;
+}
+.vaga-livre.visivel {
+  opacity: 1;
+  pointer-events: auto;
+  border-color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.8);
+}
+.vaga-livre.alvo,
+.vaga-livre:hover {
+  opacity: 1;
+  background: rgba(var(--verde-rgb), 0.55);
+  border-style: solid;
+  color: #fff;
+}
+.opcao-tatica {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.opcao-tatica .campo {
+  padding: 4px 6px;
+}
+.selo-gramado {
+  font-size: 0.85rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.gramado-bom strong {
+  color: #4ade80;
+}
+.gramado-medio strong {
+  color: #facc15;
+}
+.gramado-ruim strong {
+  color: #f87171;
+}
+.dica-tatica {
+  margin: 4px 0;
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+/* ------------------------------------------------------------ história */
+.modal-historia {
+  width: min(980px, 100%);
+  height: min(780px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+}
+.historia-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.historia-topo h2 {
+  margin: 0;
+  flex: 1;
+}
+.historia-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.historia-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.historia-filtros small {
+  opacity: 0.7;
+}
+.historia-corpo tr.no-jogo td {
+  background: rgba(var(--verde-rgb), 0.18);
+}
+.campo-ideal {
+  display: grid;
+  gap: 18px;
+  padding: 20px 10px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 40px, transparent 40px 80px), linear-gradient(#1f6b34, #17542a);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+.linha-ideal {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.jogador-ideal {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 110px;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.jogador-ideal strong {
+  font-size: 0.9rem;
+}
+.jogador-ideal small {
+  font-size: 0.72rem;
+  opacity: 0.9;
 }

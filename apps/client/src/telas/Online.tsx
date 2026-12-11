@@ -28,6 +28,13 @@ const lerNome = () => {
   }
 };
 
+let opcaoOnline: 'criar' | 'entrar' | null = null;
+/** Abre a tela online já na opção escolhida no menu. */
+export function abrirOnline(opcao: 'criar' | 'entrar') {
+  opcaoOnline = opcao;
+  useJogo.getState().irPara('online');
+}
+
 /** Jogar online: criar uma sala (e hospedar o jogo) ou entrar com o código de um amigo. */
 export function Online() {
   const { status, papel, info } = useOnline();
@@ -43,6 +50,7 @@ function Entrada() {
   const [saves, setSaves] = useState<ResumoSave[] | null>(null);
   // "novo-N" = novo jogo salvo no slot N; "salvo-N" = continua o jogo do slot N.
   const [modo, setModo] = useState('');
+  const [opcao] = useState(() => opcaoOnline);
   useEffect(
     () =>
       void armazenamentoLocal.listar().then((lista) => {
@@ -86,7 +94,7 @@ function Entrada() {
   return (
     <Fundo variante="fundo">
       <main className="painel-vidro online">
-        <h1 className="titulo">JOGAR ONLINE</h1>
+        <h1 className="titulo">{opcao === 'criar' ? 'CRIAR SALA' : opcao === 'entrar' ? 'ENTRAR EM SALA' : 'JOGAR ONLINE'}</h1>
         <p className="subtitulo">
           Quem cria a sala hospeda o jogo no próprio navegador e passa o código para os amigos. Deixe a aba aberta enquanto jogam.
         </p>
@@ -102,68 +110,71 @@ function Entrada() {
         </label>
 
         <div className="online-opcoes">
-          <section className="cartao">
-            <h2 className="com-icone">
-              <Crown size={22} /> Criar sala
-            </h2>
-            <label className="campo-rotulo">
-              Jogo
-              <select className="campo" value={modo} onChange={(e) => setModo(e.target.value)}>
-                {SLOTS.map((s) => {
-                  const save = saves?.find((x) => x.slot === s);
-                  return (
-                    <option key={`n${s}`} value={`novo-${s}`}>
-                      Novo jogo, salvo no slot {s}
-                      {save ? ' (apaga o jogo que está lá)' : ''}
+          {opcao !== 'entrar' && (
+            <section className="cartao">
+              <h2 className="com-icone">
+                <Crown size={22} /> Criar sala
+              </h2>
+              <label className="campo-rotulo">
+                Jogo
+                <select className="campo" value={modo} onChange={(e) => setModo(e.target.value)}>
+                  {SLOTS.map((s) => {
+                    const save = saves?.find((x) => x.slot === s);
+                    return (
+                      <option key={`n${s}`} value={`novo-${s}`}>
+                        Novo jogo, salvo no slot {s}
+                        {save ? ' (apaga o jogo que está lá)' : ''}
+                      </option>
+                    );
+                  })}
+                  {saves?.map((s) => (
+                    <option key={`s${s.slot}`} value={`salvo-${s.slot}`}>
+                      Continuar slot {s.slot}: {s.clube} · {s.ano}, rodada {s.rodada}
                     </option>
-                  );
-                })}
-                {saves?.map((s) => (
-                  <option key={`s${s.slot}`} value={`salvo-${s.slot}`}>
-                    Continuar slot {s.slot}: {s.clube} · {s.ano}, rodada {s.rodada}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {ocupado && <small className="aviso">O jogo salvo nesse slot será substituído.</small>}
-            <button
-              className="botao primario"
-              disabled={semNome || !modo}
-              onClick={() => {
-                lembrar();
-                if (tipo === 'salvo') criarSala(nome, Number(n), Number(n));
-                else criarSala(nome, Number(n));
-              }}
-            >
-              <Plus size={20} /> CRIAR SALA
-            </button>
-          </section>
-
-          <section className="cartao">
-            <h2 className="com-icone">
-              <LogIn size={22} /> Entrar numa sala
-            </h2>
-            <label className="campo-rotulo">
-              Código da sala
-              <input
-                className="campo codigo-sala"
-                value={codigo}
-                maxLength={5}
-                placeholder="ABCDE"
-                onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-              />
-            </label>
-            <button
-              className="botao primario"
-              disabled={semNome || codigo.length !== 5}
-              onClick={() => {
-                lembrar();
-                entrarSala(nome, codigo);
-              }}
-            >
-              <LogIn size={20} /> ENTRAR
-            </button>
-          </section>
+                  ))}
+                </select>
+              </label>
+              {ocupado && <small className="aviso">O jogo salvo nesse slot será substituído.</small>}
+              <button
+                className="botao primario"
+                disabled={semNome || !modo}
+                onClick={() => {
+                  lembrar();
+                  if (tipo === 'salvo') criarSala(nome, Number(n), Number(n));
+                  else criarSala(nome, Number(n));
+                }}
+              >
+                <Plus size={20} /> CRIAR SALA
+              </button>
+            </section>
+          )}
+          {opcao !== 'criar' && (
+            <section className="cartao">
+              <h2 className="com-icone">
+                <LogIn size={22} /> Entrar numa sala
+              </h2>
+              <label className="campo-rotulo">
+                Código da sala
+                <input
+                  className="campo codigo-sala"
+                  value={codigo}
+                  maxLength={5}
+                  placeholder="ABCDE"
+                  onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                />
+              </label>
+              <button
+                className="botao primario"
+                disabled={semNome || codigo.length !== 5}
+                onClick={() => {
+                  lembrar();
+                  entrarSala(nome, codigo);
+                }}
+              >
+                <LogIn size={20} /> ENTRAR
+              </button>
+            </section>
+          )}
         </div>
         {erro && <p className="erro">{erro}</p>}
         <div className="rodape-acoes">

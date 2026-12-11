@@ -1,5 +1,4 @@
-import { forcaDoTime } from './escalacao';
-import { FORMACOES } from './escalacao';
+import { forcaDoTime, posicoesDa } from './escalacao';
 import type { Rng } from './rng';
 import { SETOR_DA_POSICAO, type Clube, type Escalacao, type EventoPartida, type Jogador, type Posicao } from './tipos';
 
@@ -82,7 +81,7 @@ export function simularPartida(
 }
 
 function gerarGols(rng: Rng, qtd: number, clubeId: string, esc: Escalacao, jogadores: Record<string, Jogador>): EventoPartida[] {
-  const posicoes = FORMACOES[esc.formacao];
+  const posicoes = posicoesDa(esc);
   const candidatos = esc.titulares.map((id, i) => ({ id, pos: posicoes[i] ?? 'MC' }));
   const eventos: EventoPartida[] = [];
   for (let g = 0; g < qtd; g++) {
@@ -97,7 +96,7 @@ function gerarGols(rng: Rng, qtd: number, clubeId: string, esc: Escalacao, jogad
 
 function gerarDisciplina(rng: Rng, clubeId: string, esc: Escalacao): EventoPartida[] {
   const eventos: EventoPartida[] = [];
-  const posicoes = FORMACOES[esc.formacao];
+  const posicoes = posicoesDa(esc);
   const linha = esc.titulares.filter((_, i) => SETOR_DA_POSICAO[posicoes[i] ?? 'MC'] !== 'GOL');
   if (linha.length === 0) return eventos;
 

@@ -23,6 +23,7 @@ import {
   DoorOpen,
   Eye,
   Siren,
+  Award,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Escudo } from '../../components/Escudo';
@@ -50,6 +51,7 @@ const ICONES: Record<TipoNoticia, LucideIcon> = {
   janela: DoorOpen,
   bastidores: Eye,
   escandalo: Siren,
+  premio: Award,
 };
 
 const FILTROS = {

@@ -17,6 +17,8 @@ export * from './mercado';
 export * from './copa';
 export * from './datas';
 export * from './clube';
+export * from './titulos-reais';
+export * from './historia';
 export * from './uniformes';
 export * from './financas';
 export * from './patrocinio';

@@ -1,3 +1,4 @@
+import { fecharHistoriaDaTemporada } from './historia';
 import { mensagensDaRodada, suspensaoDaExpulsao } from './vestiario';
 import { eventosAleatorios, eventosDaIA } from './eventos';
 import { bastidoresDaRodada, bastidoresDaTemporada } from './bastidores';
@@ -14,7 +15,7 @@ import { gerarCalendario } from './calendario';
 import { avancarObras, revelarJuniores, temporadaDaBase } from './clube';
 import { avancarCopa, dataDaRodada, gerarCopa } from './copa';
 import { calcularClassificacao } from './classificacao';
-import { escalarAutomatico, MAX_RESERVAS, posicoesValidas } from './escalacao';
+import { escalarAutomatico, FOCOS, MARCACOES, MAX_RESERVAS, posicoesValidas } from './escalacao';
 import {
   COMPOSICAO_ELENCO,
   forcaMediaPorReputacao,
@@ -182,6 +183,8 @@ export function definirEscalacao(estado: EstadoJogo, clubeId: string, esc: Escal
   }
   if (esc.camisa !== undefined && ![0, 1, 2].includes(esc.camisa)) throw new Error('Camisa inválida');
   if (!posicoesValidas(esc)) throw new Error('Posição inválida para uma das vagas');
+  if (esc.marcacao && !MARCACOES[esc.marcacao]) throw new Error('Marcação inválida');
+  if (esc.foco && !FOCOS[esc.foco]) throw new Error('Foco de ataque inválido');
   for (const f of [esc.capitao, esc.cobradorFalta, esc.cobradorEscanteio, esc.cobradorPenalti])
     if (f && !ids.has(f)) throw new Error('Capitão ou cobrador inválido');
   return { ...estado, escalacoes: { ...estado.escalacoes, [clubeId]: structuredClone(esc) } };
@@ -299,6 +302,7 @@ export function encerrarTemporada(anterior: EstadoJogo): EstadoJogo {
   const rng = new Rng(estado.rng);
   const jaDesempregados = estado.tecnicos.filter((t) => t.demissao);
   noticiasFimDeTemporada(estado);
+  fecharHistoriaDaTemporada(estado);
   premiacaoDosCampeonatos(estado);
   acertarPatrocinios(estado);
   confiancaFimDeTemporada(estado);

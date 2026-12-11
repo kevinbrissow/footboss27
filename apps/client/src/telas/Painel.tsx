@@ -1,4 +1,12 @@
-import { campeonatoDo, metaDaDiretoria, momentoDaData, naoLidas, partidasDaRodada, temporadaEncerrada } from '@footboss/engine';
+import {
+  campeonatoDo,
+  metaDaDiretoria,
+  momentoDaData,
+  naoLidas,
+  partidasDaRodada,
+  situacaoJanela,
+  temporadaEncerrada,
+} from '@footboss/engine';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -8,12 +16,12 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
-  Pencil,
   Settings,
   Shield,
   Trophy,
   Users,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -28,6 +36,7 @@ import { useJogo, useTecnico } from '../store/jogo';
 import { Configuracoes } from './Configuracoes';
 import { PreJogo } from './painel/PreJogo';
 import { AbaClassificacao } from './painel/AbaClassificacao';
+import { Historia } from './painel/Historia';
 import { AbaClube } from './painel/AbaClube';
 import { AbaFinancas } from './painel/AbaFinancas';
 import { AbaEstatisticas } from './painel/AbaEstatisticas';
@@ -60,6 +69,8 @@ export function Painel() {
   const [aba, setAba] = useState<Aba>('rodada');
   const [configurando, setConfigurando] = useState(false);
   const [central, setCentral] = useState<{ inicial?: number } | null>(null);
+  const [tabela, setTabela] = useState(false);
+  const [historia, setHistoria] = useState(false);
   const online = useJogo((s) => s.online);
   const sairOnline = useJogo((s) => s.sairOnline);
   const [saindo, setSaindo] = useState(false);
@@ -100,11 +111,13 @@ export function Painel() {
           {novas > 0 && <span className="contador">{novas}</span>}
         </button>
       )}
-      {!online && (
-        <button className="botao icone" title="Editor de clubes e jogadores" onClick={() => irPara('editor')}>
-          <Pencil size={22} />
-        </button>
-      )}
+      <button
+        className="botao icone"
+        title="História: campeões, artilheiros, times ideais e Bola de Ouro"
+        onClick={() => setHistoria(true)}
+      >
+        <Landmark size={22} />
+      </button>
       <button className="botao icone" title="Configurações" onClick={() => setConfigurando(true)}>
         <Settings size={22} />
       </button>
@@ -157,6 +170,23 @@ export function Painel() {
           </div>
         </div>
       )}
+      {historia && <Historia estado={estado} onFechar={() => setHistoria(false)} />}
+      {tabela && (
+        <div
+          className="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Campeonato"
+          onClick={(e) => e.target === e.currentTarget && setTabela(false)}
+        >
+          <div className="modal-caixa modal-tabela">
+            <button className="botao icone fechar-modal" title="Fechar" onClick={() => setTabela(false)}>
+              <X size={20} />
+            </button>
+            <AbaClassificacao />
+          </div>
+        </div>
+      )}
       {!fila && !configurando && <Celebracao estado={estado} />}
     </>
   );
@@ -172,7 +202,9 @@ export function Painel() {
 
   const [cor1, cor2] = clube.cores;
   return (
-    <ContextoPainel.Provider value={{ abrirMensagens: (id) => setCentral({ inicial: id }), irParaAba: setAba }}>
+    <ContextoPainel.Provider
+      value={{ abrirMensagens: (id) => setCentral({ inicial: id }), irParaAba: setAba, verTabela: () => setTabela(true) }}
+    >
       <div className="painel">
         <header className="topo topo-banner" style={{ '--cor1': cor1, '--cor2': cor2 } as React.CSSProperties}>
           <span className="topo-faixas" aria-hidden />
@@ -196,6 +228,7 @@ export function Painel() {
                     : `${Math.min(momento.rodada, rodadasDoCamp)}/${rodadasDoCamp}`}
               </strong>
             </div>
+            <IndicadorJanela />
             <div>
               <small>Caixa</small>
               <strong className={clube.caixa < 0 ? 'negativo' : ''}>{dinheiro(clube.caixa)}</strong>
@@ -224,5 +257,30 @@ export function Painel() {
         {extras}
       </div>
     </ContextoPainel.Provider>
+  );
+}
+
+/** Mercado aberto ou fechado, e quando muda. */
+function IndicadorJanela() {
+  const estado = useJogo((s) => s.estado)!;
+  if (temporadaEncerrada(estado)) return null;
+  const j = situacaoJanela(estado);
+  const prazo =
+    j.faltam === null
+      ? j.aberta
+        ? 'até o fim da temporada'
+        : 'reabre na próxima temporada'
+      : j.aberta
+        ? `até ${j.quando} (${j.faltam <= 1 ? 'última data' : `${j.faltam} datas`})`
+        : `reabre ${j.quando}`;
+  return (
+    <div
+      className={`indicador-janela ${j.aberta ? 'aberta' : 'fechada'}`}
+      title={`Janela de transferências ${j.aberta ? 'aberta' : 'fechada'}: ${prazo}`}
+    >
+      <small>Mercado</small>
+      <strong>{j.aberta ? 'Aberto' : 'Fechado'}</strong>
+      <em>{prazo}</em>
+    </div>
   );
 }

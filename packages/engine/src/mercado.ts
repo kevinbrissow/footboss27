@@ -844,3 +844,25 @@ export function noticiaDeRecusa(
     texto,
   });
 }
+
+export interface SituacaoJanela {
+  aberta: boolean;
+  /** Data em que muda (fecha, se aberta; reabre, se fechada); null = só na próxima temporada. */
+  muda: number | null;
+  /** Quantas datas do calendário faltam para mudar. */
+  faltam: number | null;
+  /** Texto curto da data ("12/jul", etc). */
+  quando: string | null;
+}
+
+/** Situação da janela de transferências agora, para o indicador do topo. */
+export function situacaoJanela(estado: EstadoJogo): SituacaoJanela {
+  const aberta = janelaAberta(rodadaEquivalente(estado, estado.rodadaAtual));
+  const muda = dataDaMudanca(estado, estado.rodadaAtual, aberta);
+  return {
+    aberta,
+    muda,
+    faltam: muda === null ? null : muda - estado.rodadaAtual,
+    quando: muda === null ? null : textoDaData(estado, aberta ? muda - 1 : muda),
+  };
+}

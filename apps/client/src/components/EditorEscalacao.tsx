@@ -3,6 +3,10 @@ import {
   NOME_POSICAO,
   disponivel,
   ESTILOS,
+  FOCOS,
+  GRAMADOS,
+  MARCACOES,
+  VAGAS_LIVRES,
   escalarAutomatico,
   FORMACOES,
   MAX_RESERVAS,
@@ -20,12 +24,16 @@ import {
   type Escalacao,
   type EstadoJogo,
   type Estilo,
+  type FocoAtaque,
+  type Gramado,
+  type Marcacao,
   type Formacao,
   type Jogador,
 } from '@footboss/engine';
 import { Save, Trash2, Wand2 } from 'lucide-react';
 import { Camisa } from './Camisa';
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 /** Posição (x, y em %) de cada vaga no campinho, na mesma ordem de FORMACOES. Ataque para cima. */
 const COORDENADAS: Record<Formacao, [number, number][]> = {
@@ -110,12 +118,12 @@ function coordenadaDa(base: Posicao, atual: Posicao, padrao: [number, number]): 
   return [x, ALTURA[atual]];
 }
 
-type Funcao = 'capitao' | 'falta' | 'escanteio' | 'penalti';
-const FUNCOES: { f: Funcao; campo: 'capitao' | 'cobradorFalta' | 'cobradorEscanteio' | 'cobradorPenalti'; nome: string }[] = [
-  { f: 'capitao', campo: 'capitao', nome: 'Capitão' },
-  { f: 'falta', campo: 'cobradorFalta', nome: 'Faltas' },
-  { f: 'escanteio', campo: 'cobradorEscanteio', nome: 'Escanteios' },
-  { f: 'penalti', campo: 'cobradorPenalti', nome: 'Pênaltis' },
+type Funcao = 'capitao' | 'falta' | 'escanteio';
+/** Funções escolhidas no botão direito da camisa. Pênalti não: o técnico escolhe na hora, durante o jogo. */
+const FUNCOES: { f: Funcao; campo: 'capitao' | 'cobradorFalta' | 'cobradorEscanteio'; nome: string; sigla: string }[] = [
+  { f: 'falta', campo: 'cobradorFalta', nome: 'Batedor de faltas', sigla: 'F' },
+  { f: 'capitao', campo: 'capitao', nome: 'Capitão', sigla: 'C' },
+  { f: 'escanteio', campo: 'cobradorEscanteio', nome: 'Batedor de escanteios', sigla: 'E' },
 ];
 
 interface TaticaSalva {
@@ -135,7 +143,27 @@ const gravarTaticas = (clubeId: string, lista: TaticaSalva[]) =>
 
 const ORDEM_POSICAO = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
 
-type Origem = { tipo: 'vaga'; i: number } | { tipo: 'reserva'; id: string } | { tipo: 'zona'; zona: 'banco' | 'fora' };
+type Origem =
+  | { tipo: 'vaga'; i: number }
+  | { tipo: 'reserva'; id: string }
+  | { tipo: 'zona'; zona: 'banco' | 'fora' }
+  /** Vaga livre do campinho (posicionamento livre). */
+  | { tipo: 'livre'; id: string };
+
+/** Vaga livre mais próxima de cada titular (mesma posição primeiro), sem repetir. */
+function vagasDe(coords: [number, number][], posicoes: readonly Posicao[]): string[] {
+  const usadas = new Set<string>(['G']);
+  const ids = Object.keys(VAGAS_LIVRES);
+  return coords.map(([x, y], i) => {
+    if (i === 0) return 'G';
+    const dist = (id: string) => Math.hypot(VAGAS_LIVRES[id]!.x - x, VAGAS_LIVRES[id]!.y - y);
+    const livres = ids.filter((id) => !usadas.has(id));
+    const mesmas = livres.filter((id) => VAGAS_LIVRES[id]!.pos === posicoes[i]);
+    const id = (mesmas.length ? mesmas : livres).reduce((a, b) => (dist(b) < dist(a) ? b : a));
+    usadas.add(id);
+    return id;
+  });
+}
 interface Arrasto {
   origem: Origem;
   x0: number;
@@ -193,19 +221,27 @@ export function EditorEscalacao({
   esc,
   onChange,
   partida,
+  gramado,
 }: {
   estado: EstadoJogo;
   clubeId: string;
   esc: Escalacao;
   onChange: (esc: Escalacao) => void;
   partida?: ModoPartida;
+  /** Gramado do jogo, quando já se sabe. */
+  gramado?: Gramado;
 }) {
   const elenco = Object.values(estado.jogadores)
     .filter((j) => j.clubeId === clubeId)
     .sort((a, b) => ORDEM_POSICAO.indexOf(a.posicao) - ORDEM_POSICAO.indexOf(b.posicao) || b.forca - a.forca);
   const base = FORMACOES[esc.formacao];
   const posicoes = posicoesDa(esc);
-  const coords = base.map((b, i) => coordenadaDa(b, posicoes[i]!, COORDENADAS[esc.formacao][i]!));
+  const livre = !!esc.vagas && esc.vagas.length === 11;
+  const coords: [number, number][] = livre
+    ? esc.vagas!.map((v) => [VAGAS_LIVRES[v]?.x ?? 50, VAGAS_LIVRES[v]?.y ?? 50])
+    : base.map((b, i) => coordenadaDa(b, posicoes[i]!, COORDENADAS[esc.formacao][i]!));
+  const vagasAtuais = livre ? esc.vagas! : vagasDe(coords, posicoes);
+  const ocupadas = new Set(vagasAtuais);
   const titulares = new Set(esc.titulares);
   // Banco: só quem está nele vai para o jogo; o resto do elenco fica fora da partida.
   const banco = partida
@@ -227,6 +263,17 @@ export function EditorEscalacao({
   const [alvo, setAlvo] = useState<Origem | null>(null);
   const arrastoRef = useRef<Arrasto | null>(null);
   const [foco, setFoco] = useState<string | null>(null);
+  const [menuFuncao, setMenuFuncao] = useState<{ x: number; y: number; id: string } | null>(null);
+  useEffect(() => {
+    if (!menuFuncao) return;
+    const fechar = () => setMenuFuncao(null);
+    window.addEventListener('pointerdown', fechar);
+    window.addEventListener('keydown', fechar);
+    return () => {
+      window.removeEventListener('pointerdown', fechar);
+      window.removeEventListener('keydown', fechar);
+    };
+  }, [menuFuncao]);
   const clube = estado.clubes[clubeId]!;
   const [taticas, setTaticas] = useState<TaticaSalva[]>(() => lerTaticas(clubeId));
   const [nomeTatica, setNomeTatica] = useState('');
@@ -267,6 +314,16 @@ export function EditorEscalacao({
   const emCampoIds = esc.titulares.filter(Boolean);
 
   const trocar = (a: Origem, b: Origem) => {
+    // Para uma vaga livre do campinho: o titular muda de lugar (e de posição).
+    const livreAlvo = a.tipo === 'livre' ? a : b.tipo === 'livre' ? b : null;
+    if (livreAlvo) {
+      const outro = livreAlvo === a ? b : a;
+      if (outro.tipo !== 'vaga' || outro.i === 0 || ocupadas.has(livreAlvo.id)) return;
+      const vagas = [...vagasAtuais];
+      vagas[outro.i] = livreAlvo.id;
+      const { posicoes: _p, ...resto } = esc;
+      return onChange({ ...resto, vagas });
+    }
     const nova = [...esc.titulares];
     let bancoNovo = [...banco];
     const salvar = () => onChange(partida ? { ...esc, titulares: nova } : { ...esc, titulares: nova, reservas: bancoNovo });
@@ -316,7 +373,7 @@ export function EditorEscalacao({
     a.tipo === b.tipo &&
     (a.tipo === 'vaga'
       ? a.i === (b as typeof a).i
-      : a.tipo === 'reserva'
+      : a.tipo === 'reserva' || a.tipo === 'livre'
         ? a.id === (b as typeof a).id
         : a.zona === (b as typeof a).zona);
 
@@ -325,6 +382,7 @@ export function EditorEscalacao({
     if (!selecionado) return setSelecionado(o);
     if (iguais(selecionado, o)) return setSelecionado(null);
     if (o.tipo === 'zona') return;
+    if (o.tipo === 'livre' && selecionado.tipo !== 'vaga') return;
     if (selecionado.tipo === 'reserva' && o.tipo === 'reserva' && (partida || noBanco.has(selecionado.id) === noBanco.has(o.id)))
       return setSelecionado(o);
     trocar(selecionado, o);
@@ -332,8 +390,9 @@ export function EditorEscalacao({
   };
 
   const alvoEm = (x: number, y: number): Origem | null => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-vaga],[data-reserva],[data-zona]');
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-vaga],[data-reserva],[data-zona],[data-livre]');
     if (!el) return null;
+    if (el.dataset.livre !== undefined) return { tipo: 'livre', id: el.dataset.livre };
     if (el.dataset.vaga !== undefined) return { tipo: 'vaga', i: Number(el.dataset.vaga) };
     if (el.dataset.reserva !== undefined) return { tipo: 'reserva', id: el.dataset.reserva };
     return { tipo: 'zona', zona: el.dataset.zona as 'banco' | 'fora' };
@@ -426,7 +485,13 @@ export function EditorEscalacao({
   return (
     <div className="editor-escalacao">
       <div className="editor-controles">
-        <select className="campo" value={esc.formacao} onChange={(e) => trocarFormacao(e.target.value as Formacao)}>
+        <select
+          className="campo"
+          value={livre ? 'livre' : esc.formacao}
+          onChange={(e) => e.target.value !== 'livre' && trocarFormacao(e.target.value as Formacao)}
+          title="Esquemas prontos. Para montar o seu, arraste um jogador para um círculo vazio do campo."
+        >
+          {livre && <option value="livre">Personalizada</option>}
           {(Object.keys(FORMACOES) as Formacao[]).map((f) => (
             <option key={f}>{f}</option>
           ))}
@@ -444,6 +509,39 @@ export function EditorEscalacao({
             </button>
           ))}
         </div>
+        <label className="opcao-tatica" title={MARCACOES[esc.marcacao ?? 'normal'].nome}>
+          Marcação
+          <select
+            className="campo"
+            value={esc.marcacao ?? 'normal'}
+            onChange={(e) => onChange({ ...esc, marcacao: e.target.value as Marcacao })}
+          >
+            {(Object.keys(MARCACOES) as Marcacao[]).map((m) => (
+              <option key={m} value={m}>
+                {MARCACOES[m].nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="opcao-tatica" title={FOCOS[esc.foco ?? 'equilibrado'].dica}>
+          Ataque
+          <select
+            className="campo"
+            value={esc.foco ?? 'equilibrado'}
+            onChange={(e) => onChange({ ...esc, foco: e.target.value as FocoAtaque })}
+          >
+            {(Object.keys(FOCOS) as FocoAtaque[]).map((f) => (
+              <option key={f} value={f}>
+                {FOCOS[f].nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        {gramado && (
+          <span className={`selo-gramado gramado-${gramado}`} title={GRAMADOS[gramado].dica}>
+            Gramado: <strong>{GRAMADOS[gramado].nome}</strong>
+          </span>
+        )}
         {!partida && (
           <div className="escolha-camisa" role="radiogroup" aria-label="Camisa do jogo">
             {NOME_CAMISA.map((nome, i) => (
@@ -474,7 +572,20 @@ export function EditorEscalacao({
         </span>
       </div>
 
-      {vagaSelecionada !== null && POSICOES_ALTERNATIVAS[base[vagaSelecionada]!].length > 1 && (
+      {(esc.marcacao ?? 'normal') !== 'normal' && (
+        <p className="dica-tatica">
+          {esc.marcacao === 'leve'
+            ? 'Marcação leve: menos cartões e menos cansaço, mas o time desarma menos e defende um pouco pior.'
+            : esc.marcacao === 'pesada'
+              ? 'Marcação pesada: desarma mais e defende melhor, mas leva mais cartões e cansa mais.'
+              : 'Marcação muito pesada: defesa forte, mas muitos cartões, risco de vermelho e de pênalti contra, e o time cansa bem mais.'}
+          {(esc.foco ?? 'equilibrado') !== 'equilibrado' ? ` ${FOCOS[esc.foco!].dica}` : ''}
+        </p>
+      )}
+      {(esc.marcacao ?? 'normal') === 'normal' && (esc.foco ?? 'equilibrado') !== 'equilibrado' && (
+        <p className="dica-tatica">{FOCOS[esc.foco!].dica}</p>
+      )}
+      {!livre && vagaSelecionada !== null && POSICOES_ALTERNATIVAS[base[vagaSelecionada]!].length > 1 && (
         <div className="mover-posicao">
           <span>Mover {estado.jogadores[esc.titulares[vagaSelecionada] ?? '']?.nome ?? 'a vaga'} para:</span>
           {POSICOES_ALTERNATIVAS[base[vagaSelecionada]!].map((p) => {
@@ -491,35 +602,9 @@ export function EditorEscalacao({
               </button>
             );
           })}
-          <small>ou toque em outro jogador para trocar</small>
+          <small>ou toque em outro jogador para trocar, ou num círculo vazio do campo para mudar de lugar</small>
         </div>
       )}
-      <div className="funcoes-time">
-        {FUNCOES.map(({ f, campo, nome }) => {
-          const auto = quemExerce({ ...esc, [campo]: undefined }, estado.jogadores, f, emCampoIds);
-          const atual = esc[campo] && emCampoIds.includes(esc[campo]!) ? esc[campo] : '';
-          return (
-            <label key={f}>
-              {nome}
-              <select
-                className="campo"
-                value={atual}
-                onChange={(e) => onChange({ ...esc, [campo]: e.target.value || undefined })}
-              >
-                <option value="">Automático{auto ? ` (${apelido(auto.nome)})` : ''}</option>
-                {emCampoIds.map((id) => {
-                  const j = estado.jogadores[id];
-                  return j ? (
-                    <option key={id} value={id}>
-                      {j.nome} ({j.posicao} {j.forca})
-                    </option>
-                  ) : null;
-                })}
-              </select>
-            </label>
-          );
-        })}
-      </div>
       {!partida && (
         <div className="taticas-salvas">
           <span>Táticas salvas:</span>
@@ -557,6 +642,24 @@ export function EditorEscalacao({
             <rect x="22" y="118" width="56" height="20" />
             <rect x="36" y="131" width="28" height="7" />
           </svg>
+          {Object.entries(VAGAS_LIVRES)
+            .filter(([id]) => id !== 'G' && !ocupadas.has(id))
+            .map(([id, v]) => {
+              const o: Origem = { tipo: 'livre', id };
+              const visivel = (arrasto?.ativo && arrasto.origem.tipo === 'vaga') || vagaSelecionada !== null;
+              return (
+                <button
+                  key={id}
+                  data-livre={id}
+                  className={`vaga-livre${visivel ? ' visivel' : ''}${marcado(o)}`}
+                  style={{ left: `${v.x}%`, top: `${v.y}%` }}
+                  onClick={() => clicar(o)}
+                  title={`${id}: ${NOME_POSICAO[v.pos]}`}
+                >
+                  {id}
+                </button>
+              );
+            })}
           {posicoes.map((pos, i) => {
             const j = estado.jogadores[esc.titulares[i] ?? ''];
             const [x, y] = coords[i]!;
@@ -568,6 +671,10 @@ export function EditorEscalacao({
                 className={`vaga${marcado(o)}${j && (!disponivel(j) || partida?.lesionados.includes(j.id)) ? ' fora' : ''}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onPointerDown={iniciar(o)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  if (j) setMenuFuncao({ x: e.clientX, y: e.clientY, id: j.id });
+                }}
                 onPointerEnter={() => j && setFoco(j.id)}
                 title={
                   j
@@ -594,6 +701,17 @@ export function EditorEscalacao({
                     C
                   </span>
                 )}
+                {j && (
+                  <span className="selos-funcao">
+                    {FUNCOES.filter(
+                      (x) => x.f !== 'capitao' && quemExerce(esc, estado.jogadores, x.f, emCampoIds)?.id === j.id,
+                    ).map((x) => (
+                      <span key={x.f} title={x.nome}>
+                        {x.sigla}
+                      </span>
+                    ))}
+                  </span>
+                )}
                 <span className="nome-vaga">{j ? apelido(j.nome) : 'vazio'}</span>
                 {j && (
                   <span className="info-vaga">
@@ -610,6 +728,43 @@ export function EditorEscalacao({
           })}
         </div>
 
+        {menuFuncao &&
+          estado.jogadores[menuFuncao.id] &&
+          createPortal(
+            <div
+              className="menu-contexto menu-funcoes"
+              role="menu"
+              style={{
+                left: Math.min(menuFuncao.x, window.innerWidth - 250),
+                top: Math.min(menuFuncao.y, window.innerHeight - 170),
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <div className="menu-contexto-topo">
+                <strong>{estado.jogadores[menuFuncao.id]!.nome}</strong>
+              </div>
+              {FUNCOES.map(({ f, campo, nome }) => {
+                const exerce = quemExerce(esc, estado.jogadores, f, emCampoIds)?.id === menuFuncao.id;
+                const escolhido = esc[campo] === menuFuncao.id;
+                return (
+                  <button
+                    key={f}
+                    role="menuitemcheckbox"
+                    aria-checked={exerce}
+                    onClick={() => {
+                      onChange({ ...esc, [campo]: escolhido ? undefined : menuFuncao.id });
+                      setMenuFuncao(null);
+                    }}
+                  >
+                    <span className="marca-funcao">{exerce ? '✔' : ''}</span>
+                    {nome}
+                    {exerce && !escolhido && <small>automático</small>}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )}
         <div className="reservas">
           <h3 data-zona="banco" className={`zona-lista${iguais(alvo, { tipo: 'zona', zona: 'banco' }) ? ' alvo' : ''}`}>
             {partida ? `Banco (${reservas.length})` : `Banco de reservas (${reservas.length}/${MAX_RESERVAS})`}
@@ -636,7 +791,7 @@ export function EditorEscalacao({
       <p className="dica">
         {selecionado
           ? 'Agora toque na posição ou no jogador para trocar.'
-          : `Arraste entre campo, banco e lista: só os ${MAX_RESERVAS} do banco podem entrar no jogo. Toque num titular para mudar a posição dele. Número = rendimento na posição (verde encaixa, amarelo improviso, vermelho fora de posição).`}
+          : `Arraste entre campo, banco e lista: só os ${MAX_RESERVAS} do banco podem entrar no jogo. Toque num titular para mudar a posição dele; botão direito na camisa escolhe capitão e batedores. Número = rendimento na posição (verde encaixa, amarelo improviso, vermelho fora de posição).`}
       </p>
 
       {fantasma && arrasto && (

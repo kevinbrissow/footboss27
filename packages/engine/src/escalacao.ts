@@ -1,6 +1,17 @@
 import { bonusCaracteristicas, bonusEstrela } from './caracteristicas';
 import { fatorEnergia, fatorEscolha } from './energia';
-import { SETOR_DA_POSICAO, type Escalacao, type Estilo, type Formacao, type Jogador, type Posicao, type Setor } from './tipos';
+import {
+  SETOR_DA_POSICAO,
+  type Escalacao,
+  type Estilo,
+  type FocoAtaque,
+  type Formacao,
+  type Gramado,
+  type Jogador,
+  type Marcacao,
+  type Posicao,
+  type Setor,
+} from './tipos';
 
 /** Multiplicadores de ataque e defesa por estilo de jogo. */
 export const ESTILOS: Record<Estilo, { nome: string; ataque: number; defesa: number }> = {
@@ -21,8 +32,81 @@ export function disponivel(j: Jogador): boolean {
   return j.lesao === 0 && j.suspensao === 0 && !(j.ausencia && j.ausencia > 0);
 }
 
+/**
+ * Marcação: defesa (multiplica a defesa), desarme, cartões, vermelho direto, pênaltis cometidos e cansaço.
+ * Mais pesada protege mais, mas o time leva mais cartão e cansa mais.
+ */
+export const MARCACOES: Record<
+  Marcacao,
+  { nome: string; defesa: number; desarme: number; cartao: number; vermelho: number; penalti: number; cansaco: number }
+> = {
+  leve: { nome: 'Leve', defesa: 0.97, desarme: 0.85, cartao: 0.7, vermelho: 0.6, penalti: 0.85, cansaco: 0.95 },
+  normal: { nome: 'Normal', defesa: 1, desarme: 1, cartao: 1, vermelho: 1, penalti: 1, cansaco: 1 },
+  pesada: { nome: 'Pesada', defesa: 1.035, desarme: 1.2, cartao: 1.3, vermelho: 1.5, penalti: 1.15, cansaco: 1.06 },
+  'muito-pesada': { nome: 'Muito pesada', defesa: 1.06, desarme: 1.4, cartao: 1.6, vermelho: 2.5, penalti: 1.35, cansaco: 1.12 },
+};
+
+export const FOCOS: Record<FocoAtaque, { nome: string; dica: string }> = {
+  meio: {
+    nome: 'Pelo meio',
+    dica: 'Tabelas e passes pelo centro: rende com meias de passe, armação, drible e finalização; sofre contra muitos zagueiros e volantes e em gramado ruim.',
+  },
+  equilibrado: { nome: 'Equilibrado', dica: 'Ataca por onde houver espaço.' },
+  laterais: {
+    nome: 'Pelas laterais',
+    dica: 'Jogo aberto e cruzamentos: rende com laterais, pontas e bons cruzadores e com cabeceadores na área; melhor ainda em gramado ruim.',
+  },
+};
+
+export const GRAMADOS: Record<Gramado, { nome: string; dica: string }> = {
+  bom: { nome: 'Bom', dica: 'A bola rola bem: favorece o toque de bola pelo meio.' },
+  medio: { nome: 'Médio', dica: 'Alguns buracos: a bola corre um pouco menos.' },
+  ruim: {
+    nome: 'Ruim',
+    dica: 'Gramado pesado e irregular: passe curto e drible sofrem; cruzamento e bola aérea ganham força, e as divididas rendem mais cartões.',
+  },
+};
+
+/** Vagas do posicionamento livre: posição e lugar no campinho (x da esquerda, y do ataque ao gol, em %). */
+export const VAGAS_LIVRES: Record<string, { pos: Posicao; x: number; y: number }> = {
+  ATE: { pos: 'ATA', x: 31, y: 13 },
+  ATC: { pos: 'ATA', x: 50, y: 13 },
+  ATD: { pos: 'ATA', x: 69, y: 13 },
+  PTE: { pos: 'PE', x: 12, y: 24 },
+  SAE: { pos: 'MEI', x: 31, y: 30 },
+  SAC: { pos: 'MEI', x: 50, y: 30 },
+  SAD: { pos: 'MEI', x: 69, y: 30 },
+  PTD: { pos: 'PD', x: 88, y: 24 },
+  MOE: { pos: 'MC', x: 31, y: 45 },
+  MOC: { pos: 'MC', x: 50, y: 45 },
+  MOD: { pos: 'MC', x: 69, y: 45 },
+  LAE: { pos: 'LE', x: 12, y: 59 },
+  VOE: { pos: 'VOL', x: 31, y: 60 },
+  VOC: { pos: 'VOL', x: 50, y: 60 },
+  VOD: { pos: 'VOL', x: 69, y: 60 },
+  LAD: { pos: 'LD', x: 88, y: 59 },
+  LE: { pos: 'LE', x: 12, y: 72 },
+  ZAE: { pos: 'ZAG', x: 31, y: 75 },
+  ZAC: { pos: 'ZAG', x: 50, y: 75 },
+  ZAD: { pos: 'ZAG', x: 69, y: 75 },
+  LD: { pos: 'LD', x: 88, y: 72 },
+  ZGE: { pos: 'ZAG', x: 31, y: 83 },
+  ZGC: { pos: 'ZAG', x: 50, y: 83 },
+  ZGD: { pos: 'ZAG', x: 69, y: 83 },
+  G: { pos: 'GOL', x: 50, y: 92 },
+};
+
+/** As vagas livres formam um time válido? (11, sem repetir, goleiro no gol e só ele) */
+export function vagasValidas(vagas: readonly string[] | undefined): boolean {
+  if (!vagas) return true;
+  if (vagas.length !== 11 || new Set(vagas).size !== 11) return false;
+  if (!vagas.every((v) => VAGAS_LIVRES[v])) return false;
+  return vagas[0] === 'G' && vagas.slice(1).every((v) => v !== 'G');
+}
+
 /** Posição de cada vaga: a escolhida pelo técnico ou a do esquema. */
-export function posicoesDa(esc: Pick<Escalacao, 'formacao' | 'posicoes'>): readonly Posicao[] {
+export function posicoesDa(esc: Pick<Escalacao, 'formacao' | 'posicoes' | 'vagas'>): readonly Posicao[] {
+  if (esc.vagas && vagasValidas(esc.vagas)) return esc.vagas.map((v) => VAGAS_LIVRES[v]!.pos);
   const base = FORMACOES[esc.formacao];
   const p = esc.posicoes;
   if (!p || p.length !== base.length) return base;
@@ -45,6 +129,7 @@ export const POSICOES_ALTERNATIVAS: Record<Posicao, Posicao[]> = {
 
 /** A posição de cada vaga é válida? (só move para as alternativas da posição do esquema) */
 export function posicoesValidas(esc: Escalacao): boolean {
+  if (esc.vagas) return vagasValidas(esc.vagas);
   if (!esc.posicoes) return true;
   const base = FORMACOES[esc.formacao];
   return esc.posicoes.length === base.length && esc.posicoes.every((p, i) => POSICOES_ALTERNATIVAS[base[i]!].includes(p));
@@ -176,7 +261,13 @@ export function forcaDoTime(esc: Escalacao, jogadores: Record<string, Jogador>, 
   const lider = liderancaDoCapitao(esc, jogadores);
   const ataque = (0.6 * setores.ATA + 0.4 * setores.MEI) * modAtaque * completo * estilo.ataque * lider;
   // O goleiro pesa 20% da defesa (era 30%: um goleirão segurava times fracos demais).
-  const defesa = (0.5 * setores.DEF + 0.3 * setores.MEI + 0.2 * setores.GOL) * modDefesa * completo * estilo.defesa * lider;
+  const defesa =
+    (0.5 * setores.DEF + 0.3 * setores.MEI + 0.2 * setores.GOL) *
+    modDefesa *
+    completo *
+    estilo.defesa *
+    lider *
+    MARCACOES[esc.marcacao ?? 'normal'].defesa;
   return { ataque, defesa, geral: (ataque + defesa) / 2, setores };
 }
 
