@@ -4874,3 +4874,400 @@ body,
   font-size: 0.72rem;
   opacity: 0.9;
 }
+
+/* ================================================================
+   CELULAR (até 760px de largura). Só vale em telas estreitas:
+   o layout do computador não muda. No celular a página rola
+   inteira, as colunas viram uma só e as janelas ocupam a tela.
+   ================================================================ */
+@media (max-width: 760px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+  body {
+    font-size: 15px;
+  }
+  .painel {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    padding: 6px 6px 40px;
+  }
+  .conteudo,
+  .conteudo > * {
+    flex: none;
+    min-height: auto;
+  }
+  .conteudo .cartao {
+    overflow-x: auto;
+    overflow-y: visible;
+    max-height: none;
+    padding: 10px;
+  }
+  .coluna > .cartao,
+  .aba-rodada > .coluna:first-child > .mini-classificacao {
+    flex: none;
+  }
+  .tabela thead th {
+    position: static;
+  }
+
+  /* Tudo em uma coluna */
+  .aba-rodada,
+  .grade-2,
+  .grade-3,
+  .grade-elenco,
+  .editor-grade,
+  .aba-copa,
+  .aba-clube,
+  .estadio-corpo,
+  .aba-financas,
+  .extrato-colunas,
+  .ofertas,
+  .celebracao-conteudo,
+  .celebracao-blocos,
+  .resultado-detalhe,
+  .mensagens-grade,
+  .aba-estatisticas > .grade-estatisticas {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: none !important;
+    height: auto;
+  }
+  .aba-estatisticas .resumo-numeros,
+  .financas-numeros {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .opcoes-quantos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Topo do clube: compacto, dados em grade de 2 */
+  .painel > .topo.topo-banner {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 8px 10px;
+  }
+  .topo-banner .escudo {
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .topo-banner .topo-clube {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .painel > .topo .topo-clube h1,
+  .topo-banner .topo-clube h1 {
+    font-size: 1.4rem;
+  }
+  .topo-banner .topo-tecnico {
+    font-size: 0.85rem;
+  }
+  .topo-banner .topo-camp,
+  .topo-banner .topo-clube .meta {
+    font-size: 0.72rem;
+  }
+  .topo-banner .topo-dados {
+    order: 3;
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .topo-banner .topo-dados > * {
+    padding: 2px 8px;
+    border-left: 2px solid rgba(255, 255, 255, 0.18);
+  }
+  .topo-banner .topo-dados strong {
+    font-size: 1.1rem;
+  }
+  .topo-banner .medidor {
+    min-width: 0;
+  }
+  .topo-banner .topo-dados .indicador-janela {
+    max-width: none;
+  }
+  .topo-banner .topo-botoes {
+    order: 2;
+    gap: 4px;
+  }
+  .topo-banner .topo-botoes .botao.icone {
+    padding: 6px;
+  }
+
+  /* Abas: faixa que rola para o lado */
+  .painel > .abas,
+  .abas.abas-icones {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+  .painel > .abas::-webkit-scrollbar {
+    display: none;
+  }
+  .painel > .abas button {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  /* Início */
+  .aba-rodada {
+    gap: 8px;
+  }
+  .aba-rodada > .cartao,
+  .aba-rodada .cartao {
+    overflow: visible;
+  }
+  .aba-rodada .proximo-jogo .acoes {
+    flex-wrap: wrap;
+  }
+  .noticias,
+  .painel-mensagens ul,
+  .calendario {
+    max-height: 420px;
+    overflow-y: auto;
+  }
+
+  /* Janelas: tela cheia, rolando por dentro */
+  .modal {
+    padding: 0;
+    place-items: stretch;
+  }
+  .modal-caixa,
+  .modal-caixa.pre-jogo,
+  .modal-mensagens,
+  .modal-historia,
+  .modal-tabela {
+    width: 100%;
+    height: 100dvh !important;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: 10px;
+    overflow-y: auto;
+    display: block;
+  }
+  .modal-caixa.pre-jogo footer,
+  .acoes.acoes-fixas {
+    position: sticky;
+    bottom: -10px;
+    margin: 8px -10px -10px;
+    padding: 8px 10px;
+    background: #0b130e;
+    z-index: 5;
+    grid-template-columns: 1fr 1fr;
+  }
+  .acoes-fixas .aviso-fixo {
+    grid-column: 1 / -1;
+  }
+  .pre-jogo-topo {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pre-jogo-topo h2 {
+    font-size: 1.3rem;
+  }
+
+  /* Escalação: controles em cima, campinho na largura toda, banco embaixo */
+  .editor-escalacao {
+    display: block;
+  }
+  .editor-controles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .editor-controles .segmentado button {
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+  .editor-corpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: none;
+  }
+  .campinho {
+    width: 100%;
+    height: auto;
+    max-width: 440px;
+    aspect-ratio: 100 / 125;
+  }
+  .vaga {
+    min-width: 0;
+  }
+  .vaga .info-vaga {
+    display: none;
+  }
+  .nome-vaga {
+    font-size: 0.66rem;
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .camisa-vaga svg,
+  .camisa-vaga img {
+    width: 30px;
+    height: 30px;
+  }
+  .vaga-livre {
+    width: 26px;
+    height: 26px;
+    font-size: 0.5rem;
+  }
+  .reservas ul {
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  .taticas-salvas {
+    flex-wrap: wrap;
+  }
+
+  /* Partida ao vivo: placar em linha, o resto embaixo */
+  .partida-ao-vivo {
+    padding-bottom: 60px;
+  }
+  .partida-ao-vivo .placar-ao-vivo {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding: 8px;
+    gap: 6px;
+  }
+  .partida-ao-vivo .time-placar .escudo {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .partida-ao-vivo .time-placar h2,
+  .partida-ao-vivo .time-placar strong {
+    font-size: 1rem;
+  }
+  .partida-ao-vivo .centro-placar .gols {
+    font-size: 2.4rem;
+  }
+  .partida-ao-vivo .controles-partida {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .partida-ao-vivo > .grade-2 {
+    flex: none;
+  }
+  .partida-ao-vivo > .grade-2 > .cartao,
+  .partida-ao-vivo > .grade-2 > .pilha {
+    overflow: visible;
+  }
+  .narracao {
+    max-height: 50vh;
+    overflow-y: auto;
+  }
+  .quadro-penalti {
+    width: 94vw;
+  }
+  .aba-rodada .coluna {
+    display: flex;
+    height: auto;
+  }
+  .aba-rodada .coluna > *,
+  .aba-rodada > * {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .narracao {
+    flex: none;
+    height: auto;
+    min-height: 120px;
+  }
+  .aba-rodada ul.noticias,
+  .aba-rodada .painel-mensagens ul,
+  .aba-rodada .calendario {
+    flex: none !important;
+    height: auto !important;
+    max-height: 440px;
+    overflow-y: auto;
+  }
+  .aba-rodada .abas.pequenas {
+    flex-wrap: wrap;
+  }
+  .conteudo .cartao.tatica {
+    display: block;
+    overflow: visible;
+  }
+  .editor-escalacao,
+  .editor-corpo,
+  .reservas,
+  .reservas ul,
+  .mensagens-grade,
+  .modal-mensagens > .cartao,
+  .modal-mensagens .mensagens-grade,
+  .historia-corpo {
+    flex: none !important;
+    min-height: 0;
+  }
+  .modal-mensagens > .cartao {
+    display: block;
+  }
+  .partida-ao-vivo .time-placar {
+    min-width: 0;
+  }
+  .partida-ao-vivo .time-placar > * {
+    font-size: 0.95rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modal-caixa.pre-jogo footer .botao,
+  .acoes.acoes-fixas .botao {
+    font-size: 1rem;
+    padding: 10px 12px;
+    min-height: 0;
+  }
+  .modal-caixa.pre-jogo footer .botao.grande,
+  .acoes.acoes-fixas .botao.grande {
+    font-size: 1.05rem;
+  }
+  .grade-2 > *,
+  .partida-ao-vivo > .grade-2 > .pilha > * {
+    min-width: 0;
+  }
+  .energia-em-campo ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .numeros-jogo .rotulo {
+    width: auto;
+    white-space: normal;
+  }
+
+  /* Menu e escolha de clube */
+  .fundo {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    padding: 70px 10px 30px;
+  }
+  .logo-topo {
+    width: 180px;
+  }
+  .menu-principal {
+    width: 100%;
+  }
+  .slot {
+    flex-wrap: wrap;
+  }
+  .menu-contexto,
+  .menu-funcoes {
+    width: min(280px, 92vw);
+  }
+  .versao {
+    position: static;
+    display: block;
+    text-align: center;
+    padding: 6px 0 10px;
+  }
+}
